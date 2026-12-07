@@ -24,9 +24,9 @@
     <PackageVersion Include="Cronos" Version="0.11.1" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.0.0" />
     <!-- Couchbase Provider -->
-    <PackageVersion Include="Couchbase.Extensions.DependencyInjection" Version="3.8.1" />
-    <PackageVersion Include="Couchbase.Extensions.Locks" Version="2.1.0" />
-    <PackageVersion Include="CouchbaseNetClient" Version="3.8.1" />
+    <PackageVersion Include="Couchbase.Extensions.DependencyInjection" Version="3.9.0" />
+    <PackageVersion Include="Couchbase.Extensions.Locks" Version="5.0.1" />
+    <PackageVersion Include="CouchbaseNetClient" Version="3.9.0" />
     <!-- MongoDB Provider -->
     <PackageVersion Include="MongoDB.Bson" Version="3.6.0" />
     <PackageVersion Include="MongoDB.Driver" Version="3.6.0" />
