@@ -217,4 +217,23 @@ public class OpenSearchAwsClientRegistrationTests
         act.Should().Throw<OpenSearchProviderException>()
             .Where( ex => ex.Message.Contains( "ConnectionString" ) );
     }
+
+    // ---- Runtime dependencies of the default credential chain ----
+
+    [TestMethod]
+    public void AwsExtension_ShipsSecurityToken_ForIrsaAndAssumeRole()
+    {
+        // The AWS SDK resolves web-identity (IRSA) and assume-role credentials by
+        // loading AWSSDK.SecurityToken via reflection. Nothing fails at build time if
+        // it is missing; IRSA fails at runtime instead. This test project gets AWS
+        // packages only through the .Aws provider's ProjectReference, so the type
+        // resolving here means the package dependency is still declared.
+        var sts = Type.GetType(
+            "Amazon.SecurityToken.AmazonSecurityTokenServiceClient, AWSSDK.SecurityToken",
+            throwOnError: false );
+
+        sts.Should().NotBeNull(
+            "Hyperbee.Migrations.Providers.OpenSearch.Aws must reference AWSSDK.SecurityToken " +
+            "so the default credential chain can resolve IRSA / assume-role credentials" );
+    }
 }

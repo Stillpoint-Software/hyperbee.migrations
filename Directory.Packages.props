@@ -47,9 +47,19 @@
     <!-- Aerospike Provider -->
     <PackageVersion Include="Aerospike.Client" Version="8.2.0" />
     <!-- OpenSearch Provider -->
-    <PackageVersion Include="OpenSearch.Client" Version="1.8.0" />
-    <PackageVersion Include="OpenSearch.Net" Version="1.8.0" />
-    <PackageVersion Include="OpenSearch.Net.Auth.AwsSigV4" Version="1.8.0" />
+    <PackageVersion Include="OpenSearch.Client" Version="2.4.0" />
+    <PackageVersion Include="OpenSearch.Net" Version="2.4.0" />
+    <PackageVersion Include="OpenSearch.Net.Auth.AwsSigV4" Version="2.4.0" />
+    <!-- AWS SDK v4. These versions become the minimum consumers get, not a cap, so they
+         are the lowest that work together rather than the latest:
+         - AWSSDK.Core 4.1.1.2 is AwsSigV4 2.4.0's floor and the first 4.1 Core its signer
+           works with. It is referenced directly because AWSCredentials is part of the
+           OpenSearch.Aws provider's public API.
+         - AWSSDK.SecurityToken 4.1.1 is the first STS package on that Core floor. The SDK
+           loads it by reflection for IRSA / web-identity / assume-role credentials in the
+           default chain; without it those fail at runtime, not at build. -->
+    <PackageVersion Include="AWSSDK.Core" Version="4.1.1.2" />
+    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.1" />
     <!-- Parsing -->
     <PackageVersion Include="Parlot" Version="1.5.7" />
     <PackageVersion Include="YamlDotNet" Version="16.3.0" />

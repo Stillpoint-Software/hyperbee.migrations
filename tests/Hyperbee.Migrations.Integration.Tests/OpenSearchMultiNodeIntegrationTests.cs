@@ -16,9 +16,9 @@ using OpenSearch.Net;
 // System.Net.Http.HttpMethod. Alias it once at the top so callers can write
 // HttpMethod.GET cleanly without per-call disambiguation.
 using HttpMethod = OpenSearch.Net.HttpMethod;
-// WaitForStatus collides between OpenSearch.Client and OpenSearch.Net; alias
+// The wait_for_status enum (OpenSearch.Net.HealthStatus; WaitForStatus in 1.x); alias
 // the OpenSearch.Net one used by the high-level Cluster.HealthAsync selectors.
-using OscWaitForStatus = OpenSearch.Net.WaitForStatus;
+using OscWaitForStatus = OpenSearch.Net.HealthStatus;
 
 namespace Hyperbee.Migrations.Integration.Tests;
 

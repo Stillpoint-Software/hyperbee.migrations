@@ -8,7 +8,7 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Aws;
 // The signer obtains credentials per request via AWSCredentials.GetCredentials(),
 // so any AWSCredentials implementation that resolves fresh credentials per call
 // (InstanceProfileAWSCredentials, EnvironmentVariablesAWSCredentials,
-// FallbackCredentialsFactory.GetCredentials() — the default chain) automatically
+// DefaultAWSCredentialsIdentityResolver.GetCredentials() — the default chain) automatically
 // satisfies R-21 #4 (per-request credential resolution for IRSA / instance-profile
 // rotation). No extra plumbing required at the provider layer.
 
@@ -28,9 +28,10 @@ public sealed class OpenSearchAwsAuthenticationOptions
 
     /// <summary>
     /// AWS credentials provider. When null (the default), the standard
-    /// <see cref="FallbackCredentialsFactory"/> chain is used — which resolves
-    /// in this order: explicit profile, environment variables, ECS task role,
-    /// EC2 instance profile, IAM Identity Center / SSO, IRSA. Production
+    /// AWS SDK default chain is used
+    /// (<c>Amazon.Runtime.Credentials.DefaultAWSCredentialsIdentityResolver</c>) —
+    /// environment variables, shared profile / IAM Identity Center (SSO), web
+    /// identity (IRSA), ECS task role, EC2 instance profile. Production
     /// deployments typically leave this null and rely on instance-profile or
     /// IRSA credentials supplied by the runtime environment.
     ///

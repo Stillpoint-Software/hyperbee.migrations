@@ -187,7 +187,7 @@ public sealed record OpenSearchTopologySignature : ITopologySignature
         // DoRequestAsync rejects query-strings embedded in the path; the
         // low-level Cat namespace routes the parameter to the request URI
         // correctly via the strongly-typed request-parameters object).
-        var pluginsParams = new CatPluginsRequestParameters { Format = "json" };
+        var pluginsParams = new CatPluginsRequestParameters { Format = CatResponseFormat.Json };
         var pluginsResp = await ll.Cat.PluginsAsync<StringResponse>(
             pluginsParams, cancellationToken ).ConfigureAwait( false );
 

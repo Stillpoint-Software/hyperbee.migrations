@@ -6,8 +6,10 @@ using Hyperbee.Migrations.Providers.OpenSearch.Internal.Bootstrap.Steps;
 using Hyperbee.Migrations.Providers.OpenSearch.Internal.Middleware;
 using Microsoft.Extensions.Logging;
 using OpenSearch.Net;
+using HealthStatus = Hyperbee.Migrations.Providers.OpenSearch.Internal.Ast.HealthStatus;
 using HttpMethod = OpenSearch.Net.HttpMethod;
 using Osc = OpenSearch.Client;
+using WaitForStatus = OpenSearch.Net.HealthStatus;
 
 namespace Hyperbee.Migrations.Providers.OpenSearch.Internal.Dispatch;
 

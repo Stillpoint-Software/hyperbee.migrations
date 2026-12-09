@@ -2,9 +2,9 @@
 using Microsoft.Extensions.Logging;
 using OpenSearch.Client;
 
-// WaitForStatus lives in OpenSearch.Net; alias it directly so the inline
-// switch arms below stay readable.
-using WaitForStatus = OpenSearch.Net.WaitForStatus;
+// The wait_for_status enum lives in OpenSearch.Net (named WaitForStatus in 1.x,
+// HealthStatus from 2.x); alias it so the inline switch arms below stay readable.
+using WaitForStatus = OpenSearch.Net.HealthStatus;
 
 namespace Hyperbee.Migrations.Providers.OpenSearch.Internal.Bootstrap.Steps;
 

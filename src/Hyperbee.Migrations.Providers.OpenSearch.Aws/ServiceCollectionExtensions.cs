@@ -1,6 +1,7 @@
 ﻿#nullable enable
 using Amazon;
 using Amazon.Runtime;
+using Amazon.Runtime.Credentials;
 using Hyperbee.Migrations.Providers.OpenSearch;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -122,10 +123,13 @@ public static class ServiceCollectionExtensions
             }
 
             var region = RegionEndpoint.GetBySystemName( options.Region );
-            var credentials = options.Credentials ?? FallbackCredentialsFactory.GetCredentials();
+            // AWS SDK v4 default chain (FallbackCredentialsFactory in v3, now obsolete).
+            // Web-identity (IRSA) and assume-role entries in the chain need the
+            // AWSSDK.SecurityToken assembly at runtime; this package references it.
+            var credentials = options.Credentials ?? DefaultAWSCredentialsIdentityResolver.GetCredentials();
 
             // R-21 #4: AwsSigV4HttpConnection calls AWSCredentials.GetCredentials()
-            // per request internally. With FallbackCredentialsFactory or any of
+            // per request internally. With the default chain or any of
             // the standard AWSCredentials implementations (InstanceProfile,
             // ECS, IRSA), credentials are re-resolved per request — IRSA
             // rotation and instance-profile rotation work without restart.

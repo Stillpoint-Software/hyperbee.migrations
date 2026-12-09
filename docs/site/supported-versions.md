@@ -61,9 +61,11 @@ not supported.
 | Couchbase.Extensions.Locks                    | 2.1.0   |
 | MongoDB.Driver                                | 3.6.0   |
 | MongoDB.Bson                                  | 3.6.0   |
-| OpenSearch.Client                             | 1.8.0   |
-| OpenSearch.Net                                | 1.8.0   |
-| OpenSearch.Net.Auth.AwsSigV4                  | 1.8.0   |
+| OpenSearch.Client                             | 2.4.0   |
+| OpenSearch.Net                                | 2.4.0   |
+| OpenSearch.Net.Auth.AwsSigV4                  | 2.4.0   |
+| AWSSDK.Core (OpenSearch.Aws only)             | 4.1.1.2 |
+| AWSSDK.SecurityToken (OpenSearch.Aws only)    | 4.1.1   |
 | Npgsql                                        | 10.0.1  |
 | Npgsql.DependencyInjection                    | 10.0.1  |
 
@@ -76,6 +78,12 @@ not supported.
   solution is the unit of upgrade.
 - Patch and minor versions add behavior without breaking source
   compatibility.
+- The client SDK versions above are published as **minimums**, not caps:
+  NuGet resolves the highest version anything in the consuming app asks
+  for. When a client SDK ships a new major version whose types appear in
+  our public API (for example `ConnectionSettings` and `AWSCredentials` on
+  the OpenSearch factories), adopting it is a major release, and per the
+  lockstep rule above every package takes the new major.
 - See [CHANGELOG.md](https://github.com/Stillpoint-Software/hyperbee.migrations/blob/main/CHANGELOG.md)
   for release-by-release detail.
 

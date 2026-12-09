@@ -67,7 +67,9 @@ The boundary tracks an actual technical seam: header-based auth (Basic, ApiKey, 
 
 ## Credential resolution (R-21 #4)
 
-By default, this extension uses the standard AWS credential chain via `Amazon.Runtime.FallbackCredentialsFactory.GetCredentials()`. Resolution order: explicit profile, environment variables, ECS task role, EC2 instance profile, IAM Identity Center / SSO, IRSA.
+By default, this extension uses the standard AWS SDK v4 credential chain via `Amazon.Runtime.Credentials.DefaultAWSCredentialsIdentityResolver.GetCredentials()`: environment variables, shared profile / IAM Identity Center (SSO), web identity (IRSA), ECS task role, EC2 instance profile.
+
+Web-identity (IRSA) and assume-role credentials are resolved through AWS STS, which the SDK loads from the `AWSSDK.SecurityToken` assembly at runtime. This package references `AWSSDK.SecurityToken`, so you do not need to add it yourself.
 
 Per R-21 #4, credentials are resolved **per request** — `AwsSigV4HttpConnection` calls `AWSCredentials.GetCredentials()` on every signing operation. IRSA and instance-profile rotation work without a runner restart. There is no client-construction-time caching of credentials.
 
