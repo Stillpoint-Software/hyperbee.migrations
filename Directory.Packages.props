@@ -26,7 +26,7 @@
     <!-- Couchbase Provider -->
     <PackageVersion Include="Couchbase.Extensions.DependencyInjection" Version="3.8.1" />
     <PackageVersion Include="Couchbase.Extensions.Locks" Version="2.1.0" />
-    <PackageVersion Include="CouchbaseNetClient" Version="3.8.1" />
+    <PackageVersion Include="CouchbaseNetClient" Version="3.10.2" />
     <!-- MongoDB Provider -->
     <PackageVersion Include="MongoDB.Bson" Version="3.6.0" />
     <PackageVersion Include="MongoDB.Driver" Version="3.6.0" />
