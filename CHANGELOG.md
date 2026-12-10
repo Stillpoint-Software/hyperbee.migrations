@@ -5,6 +5,58 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] — Unreleased — OpenSearch client 2.x / AWS SDK v4
+
+**Major release. It only affects OpenSearch users.** The OpenSearch provider moves from the
+OpenSearch .NET client 1.8.0 to 2.4.0. The AWS extension moves from AWS SDK v3 to v4
+and now ships `AWSSDK.SecurityToken`. No other provider changed, but per the lockstep
+versioning policy every package takes the new major.
+
+### Why
+
+`Hyperbee.Migrations.Providers.OpenSearch.Aws` 3.x depended on
+`OpenSearch.Net.Auth.AwsSigV4` 1.8.0, which is built against AWS SDK v3 and asks only for
+"AWSSDK.Core 3.7.400.11 or later". In any app that also uses AWS SDK v4 (the current
+SDK), NuGet resolves AWSSDK.Core 4.x. The v3-built signer then runs on a v4 Core it was never
+compiled for, and on AWSSDK.Core 4.1 **every SigV4-signed OpenSearch request fails**.
+The only workaround was to pin AWSSDK.Core back to 4.0 and suppress the NU1605 downgrade
+warning.
+
+Separately, the default credential chain resolves IRSA / web-identity and assume-role
+credentials through AWS STS, which the SDK loads from the `AWSSDK.SecurityToken`
+assembly by reflection at runtime. 3.x did not reference it. Unless the app happened to,
+IRSA failed at runtime even though the docs said it was supported.
+
+### Changed (breaking)
+
+- **OpenSearch.Client / OpenSearch.Net / OpenSearch.Net.Auth.AwsSigV4: 1.8.0 → 2.4.0.**
+  `ConnectionSettings` and `IOpenSearchClient` appear in the provider's public API (the
+  `configureSettings` hook from 3.2.0, and the registered client), so code compiled
+  against 3.x must be recompiled against the 2.x client. Source changes are small; the one
+  this repo hit is the enum rename `OpenSearch.Net.WaitForStatus` → `OpenSearch.Net.HealthStatus`.
+- **AWS extension: AWS SDK v3 → v4.** `OpenSearchAwsAuthenticationOptions.Credentials` is
+  now an AWS SDK v4 `AWSCredentials`. Minimums: `AWSSDK.Core` 4.1.1.2 (the signer's floor)
+  and `AWSSDK.SecurityToken` 4.1.1.
+- **Default credential chain** now uses `DefaultAWSCredentialsIdentityResolver` (SDK v4)
+  instead of the obsolete `FallbackCredentialsFactory`. The chain's behavior and
+  per-request credential refresh are unchanged.
+
+### Fixed
+
+- **OpenSearch on AWS fails every request when the app uses AWSSDK.Core 4.1.** Fixed by the
+  signer upgrade above.
+- **IRSA / web-identity / assume-role credentials fail at runtime with "AWSSDK.SecurityToken
+  could not be found".** The AWS extension now references `AWSSDK.SecurityToken`.
+
+### Upgrading from 3.x
+
+- If you added workaround pins for `AWSSDK.Core` 4.0.x and/or `AWSSDK.SecurityToken`
+  (typically with `NoWarn="NU1605"`), **remove them**. A pin below 4.1.1.2 now conflicts
+  with this package's minimum, and `AWSSDK.SecurityToken` is supplied for you.
+- If you call `configureSettings` or use `IOpenSearchClient` directly, recompile against
+  OpenSearch.Client 2.x and fix any renamed types.
+- Non-OpenSearch users: bump the version; no code changes.
+
 ## [3.2.0] — 2026-08-26 — Ledger Wire Contract (repairs 3.0.0 / 3.1.0)
 
 **Upgrade if you use OpenSearch or MongoDB.** Two defects shipped in 3.0.0 and persisted
