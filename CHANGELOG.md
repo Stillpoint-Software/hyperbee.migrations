@@ -5,7 +5,7 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0] — Unreleased — OpenSearch client 2.x / AWS SDK v4
+## [4.0.0] — 2026-12-10 — OpenSearch client 2.x / AWS SDK v4
 
 **Major release. It only affects OpenSearch users.** The OpenSearch provider moves from the
 OpenSearch .NET client 1.8.0 to 2.4.0. The AWS extension moves from AWS SDK v3 to v4
