@@ -9,8 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Core Microsoft Extensions -->
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.2" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.2" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.2" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.2" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.2" />
@@ -45,7 +45,7 @@
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.102" />
     <PackageVersion Include="Nerdbank.GitVersioning" Version="3.10.94" />
     <!-- Aerospike Provider -->
-    <PackageVersion Include="Aerospike.Client" Version="8.2.0" />
+    <PackageVersion Include="Aerospike.Client" Version="8.5.0" />
     <!-- OpenSearch Provider -->
     <PackageVersion Include="OpenSearch.Client" Version="2.4.0" />
     <PackageVersion Include="OpenSearch.Net" Version="2.4.0" />
