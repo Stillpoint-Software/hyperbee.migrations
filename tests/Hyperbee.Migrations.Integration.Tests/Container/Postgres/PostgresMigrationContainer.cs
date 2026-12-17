@@ -28,10 +28,9 @@ public class PostgresMigrationContainer
     {
         image ??= await BuildMigrationImageAsync();
 
-        return new ContainerBuilder()
+        return new ContainerBuilder( image )
             .WithCleanUp( true )
             .WithNetwork( network )
-            .WithImage( image )
             // TODO: fix connection string issue with server using IP verses network aliases
             //.WithEnvironment( "Postgresql__ConnectionString", connection.ConnectionString )
             .WithEnvironment( "Postgresql__ConnectionString", "Server=db;Port=5432;Database=postgres;User Id=test;Password=test;" )

@@ -49,8 +49,7 @@ public class CouchbaseMigrationsHost : IMigrationHost
         services.AddCouchbase( opts =>
         {
             opts.ConnectionString = context.ConnectionString;
-            opts.UserName = "Administrator";
-            opts.Password = "password";
+            opts.WithPasswordAuthentication( "Administrator", "password" );
             if ( mgmtPortHint.HasValue )
                 opts.BootstrapHttpPort = mgmtPortHint.Value;
         } );

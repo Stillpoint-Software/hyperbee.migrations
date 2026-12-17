@@ -90,11 +90,9 @@ public sealed class IsolatedCouchbaseContainer : IAsyncDisposable
         instance.ClusterHandle = await Cluster.ConnectAsync( new ClusterOptions
         {
             ConnectionString = instance.ConnectionString,
-            UserName = CouchbaseBuilder.DefaultUsername,
-            Password = CouchbaseBuilder.DefaultPassword,
             BootstrapHttpPort = mgmtPort,
             NetworkResolution = CbNetworkResolution.External
-        } ).ConfigureAwait( false );
+        }.WithPasswordAuthentication( CouchbaseBuilder.DefaultUsername, CouchbaseBuilder.DefaultPassword ) ).ConfigureAwait( false );
 
         await instance.ClusterHandle.WaitUntilReadyAsync(
             TimeSpan.FromMinutes( 2 ),
@@ -131,10 +129,8 @@ public sealed class IsolatedCouchbaseContainer : IAsyncDisposable
         var options = new ClusterOptions
         {
             ConnectionString = connectionString,
-            UserName = CouchbaseBuilder.DefaultUsername,
-            Password = CouchbaseBuilder.DefaultPassword,
             BootstrapHttpPort = mgmtPort
-        };
+        }.WithPasswordAuthentication( CouchbaseBuilder.DefaultUsername, CouchbaseBuilder.DefaultPassword );
 
         var restApi = new CouchbaseRestApiService(
             http,

@@ -44,7 +44,7 @@ internal static partial class StartupExtensions
             c.EnableTls = false;
             // c.WithBuckets( bucket );
             c.WithConnectionString( connectionString );
-            c.WithCredentials( userName, password );
+            c.WithPasswordAuthentication( userName, password );
             //c.MaxHttpConnections = maxHttpConnections;
         } );
 

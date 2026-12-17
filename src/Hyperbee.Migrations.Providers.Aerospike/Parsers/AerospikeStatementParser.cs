@@ -11,6 +11,10 @@ namespace Hyperbee.Migrations.Providers.Aerospike.Parsers;
 
 public class AerospikeStatementParser
 {
+    // Parlot 2 changed ZeroOrOne to return a zero-or-one element list. This keeps the
+    // Parlot 1.x contract the grammar is written against: the match, or default(T).
+    private static Parser<T> ZeroOrOneOrDefault<T>( Parser<T> parser ) => parser.Else( default( T )! );
+
     private static readonly Parser<AerospikeStatementItem> StatementParser = BuildParser();
 
     private static Parser<AerospikeStatementItem> BuildParser()
@@ -78,9 +82,9 @@ public class AerospikeStatementParser
         // IF NOT EXISTS is parsed but does not change behavior — CREATE INDEX is already idempotent.
         // It is accepted purely for AQL-familiarity / muscle-memory.
 
-        var ifNotExistsFlag = ZeroOrOne( @if.SkipAnd( not ).SkipAnd( exists ).Then( static _ => true ) );
-        var recreateFlag = ZeroOrOne( recreate.Then( static _ => true ) );
-        var waitFlag = ZeroOrOne( wait.Then( static _ => true ) );
+        var ifNotExistsFlag = ZeroOrOneOrDefault( @if.SkipAnd( not ).SkipAnd( exists ).Then( static _ => true ) );
+        var recreateFlag = ZeroOrOneOrDefault( recreate.Then( static _ => true ) );
+        var waitFlag = ZeroOrOneOrDefault( wait.Then( static _ => true ) );
 
         // CREATE INDEX [IF NOT EXISTS] [RECREATE] [WAIT] index_name ON namespace.set (bin_name) [STRING|NUMERIC|GEO2DSPHERE]
 
@@ -93,7 +97,7 @@ public class AerospikeStatementParser
             .AndSkip( on )
             .And( dottedRef )
             .And( parenBinName )
-            .And( ZeroOrOne( indexType ) )
+            .And( ZeroOrOneOrDefault( indexType ) )
             .Then( static x => new AerospikeStatementItem(
                 AerospikeStatementType.CreateIndex,
                 default,

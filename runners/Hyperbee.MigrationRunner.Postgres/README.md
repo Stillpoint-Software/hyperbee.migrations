@@ -4,7 +4,7 @@ Command-line migration runner for PostgreSQL. Loads migration assemblies at runt
 
 ## Prerequisites
 
-- .NET 10 SDK
+- .NET 11 SDK (the runner targets net11.0 and net10.0)
 - A running PostgreSQL instance
 
 ## Configuration

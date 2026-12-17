@@ -299,7 +299,7 @@ internal class CouchbaseRecordStore : IMigrationRecordStore
             .ConfigureAwait( false );
     }
 
-    public async Task<IReadOnlySet<string>> IntersectWithAppliedAsync(
+    public async Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
         IEnumerable<string> candidateIds,
         CancellationToken cancellationToken = default )
     {
@@ -342,7 +342,7 @@ internal class CouchbaseRecordStore : IMigrationRecordStore
         return found;
     }
 
-    public async Task<IReadOnlySet<long>> IntersectWithSquashedAsync(
+    public async Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
     {

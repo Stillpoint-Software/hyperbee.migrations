@@ -593,7 +593,7 @@ public class RunnerTests
             var hit = new HashSet<string>(
                 candidates.Where( id => existing.Contains( id ) ),
                 StringComparer.Ordinal );
-            return Task.FromResult<IReadOnlySet<string>>( hit );
+            return Task.FromResult<IReadOnlyCollection<string>>( hit );
         } );
 
         return recordStore;

@@ -33,7 +33,7 @@ public class PostgresTestContainer
         // reset by peer" during the SCRAM handshake. On a heavily loaded
         // CI runner the gap is wide enough to surface as test flakiness;
         // pg_isready waits for postgres to actually accept logins.
-        var postgresContainer = new PostgreSqlBuilder()
+        var postgresContainer = new PostgreSqlBuilder( "postgres:15.1" )
             .WithNetwork( network )
             .WithNetworkAliases( "db" )
             .WithDatabase( "postgres" )

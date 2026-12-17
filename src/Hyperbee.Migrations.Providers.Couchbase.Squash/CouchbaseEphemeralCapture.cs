@@ -83,10 +83,8 @@ public sealed class CouchbaseEphemeralCapture : IAsyncDisposable
         var clusterOptions = new ClusterOptions
         {
             ConnectionString = rawFixture.ConnectionString,
-            UserName = username,
-            Password = password,
             BootstrapHttpPort = mgmtPort
-        };
+        }.WithPasswordAuthentication( username, password );
 
         var cluster = await Cluster.ConnectAsync( clusterOptions ).ConfigureAwait( false );
         try

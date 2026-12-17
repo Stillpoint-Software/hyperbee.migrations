@@ -138,7 +138,7 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
         await command.ExecuteNonQueryAsync();
     }
 
-    public async Task<IReadOnlySet<string>> IntersectWithAppliedAsync(
+    public async Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
         IEnumerable<string> candidateIds,
         CancellationToken cancellationToken = default )
     {
@@ -164,7 +164,7 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
         return found;
     }
 
-    public async Task<IReadOnlySet<long>> IntersectWithSquashedAsync(
+    public async Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
     {

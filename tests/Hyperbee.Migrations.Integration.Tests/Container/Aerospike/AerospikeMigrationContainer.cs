@@ -34,10 +34,9 @@ public class AerospikeMigrationContainer
     {
         imageName ??= await BuildMigrationImageAsync();
 
-        return new ContainerBuilder()
+        return new ContainerBuilder( imageName )
             .WithCleanUp( true )
             .WithNetwork( network )
-            .WithImage( imageName )
             .WithEnvironment( "Aerospike__ConnectionString", "db:3000" )
             .WithEnvironment( "Migrations__FromPaths__0", "./Hyperbee.Migrations.Aerospike.Samples.dll" )
             .WithEnvironment( "Migrations__Lock__Enabled", "true" )

@@ -2,26 +2,32 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Couchbase;
+using Couchbase.Core.IO.Authentication.Authenticators;
 using Microsoft.Extensions.Options;
 
 namespace Hyperbee.Migrations.Providers.Couchbase.Services
 {
     internal class CouchbaseAuthenticationHandler : DelegatingHandler
     {
-        private readonly IAuthenticationHeaderProvider _authenticationHeaderProvider;
+        private readonly IAuthenticator _authenticator;
 
         public CouchbaseAuthenticationHandler( IOptions<ClusterOptions> options )
         {
-            var userName = options.Value.UserName;
-            var password = options.Value.Password;
-
-            _authenticationHeaderProvider = new BasicAuthenticationHeaderProvider( userName, password );
+            _authenticator = options.Value.Authenticator ?? LegacyPasswordAuthenticator( options.Value );
         }
 
-        protected override async Task<HttpResponseMessage> SendAsync( HttpRequestMessage request, CancellationToken cancellationToken )
+        // Hosts configured before CouchbaseNetClient 3.10 set the deprecated UserName /
+        // Password properties and leave Authenticator null. Honor them so those hosts
+        // keep working; WithPasswordAuthentication hosts take the branch above.
+#pragma warning disable CS0618
+        private static PasswordAuthenticator LegacyPasswordAuthenticator( ClusterOptions options ) =>
+            new( options.UserName, options.Password );
+#pragma warning restore CS0618
+
+        protected override Task<HttpResponseMessage> SendAsync( HttpRequestMessage request, CancellationToken cancellationToken )
         {
-            request.Headers.Authorization = await _authenticationHeaderProvider.GetHeaderAsync( request.Options ).ConfigureAwait( false );
-            return await base.SendAsync( request, cancellationToken ).ConfigureAwait( false );
+            _authenticator.AuthenticateHttpRequest( request );
+            return base.SendAsync( request, cancellationToken );
         }
     }
 }

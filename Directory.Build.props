@@ -10,8 +10,6 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" />
   </ItemGroup>
 
   <!-- SourceLink / build hygiene -->
@@ -42,7 +40,44 @@
   <!-- Global project properties - .NET 10 LTS First Strategy -->
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Primary target: .NET 10 (next LTS), with .NET 9 for current support, .NET 8 for compatibility -->
-    <TargetFrameworks>net10.0;net9.0;net8.0</TargetFrameworks>
+    <!--
+      Primary target: .NET 10 (LTS), with .NET 11 (STS) for current support.
+      net8.0 and net9.0 are gone as targets: both reached end of support on
+      2026-11-10, and Microsoft.Extensions 11.x no longer ships assets for either.
+      netstandard2.1 is the compatibility floor, and a net8.0 or net9.0 consumer
+      falls back to it.
+
+      Provider packages whose database client publishes no netstandard asset
+      (Aerospike, Couchbase, Postgres, and their Squash packages) override this
+      with net11.0;net10.0;net8.0 in their own csproj, so net8.0 and net9.0
+      consumers keep an asset. Executables and test projects pin net11.0;net10.0,
+      because netstandard2.1 is a contract and can host neither.
+    -->
+    <TargetFrameworks>net11.0;net10.0;netstandard2.1</TargetFrameworks>
+  </PropertyGroup>
+
+  <!--
+    The SDK defaults netstandard2.1 to C# 8. net10.0 and net11.0 already default to
+    the SDK's latest, so this only affects netstandard.
+  -->
+  <PropertyGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!--
+    PolySharp generates the compiler-required types netstandard2.1 lacks as
+    internal types in each assembly that references it: IsExternalInit and
+    CallerArgumentExpressionAttribute, plus the three that `required` members need
+    (RequiredMemberAttribute, CompilerFeatureRequiredAttribute,
+    SetsRequiredMembersAttribute). On net10.0 and net11.0, where the framework has
+    them, it emits [TypeForwardedTo] instead. That forwarder is what keeps init
+    accessors binding when code compiled against the netstandard2.1 asset runs on a
+    net10.0+ asset; without it the call throws MissingMethodException.
+
+    Only these five types are generated. Everything else PolySharp can polyfill is
+    left off so no unused internal types land in the assemblies.
+  -->
+  <PropertyGroup>
+    <PolySharpIncludeGeneratedTypes>System.Runtime.CompilerServices.IsExternalInit;System.Runtime.CompilerServices.CallerArgumentExpressionAttribute;System.Runtime.CompilerServices.RequiredMemberAttribute;System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute;System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute</PolySharpIncludeGeneratedTypes>
   </PropertyGroup>
 </Project>

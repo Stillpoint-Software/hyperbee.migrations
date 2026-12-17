@@ -52,11 +52,32 @@
       <PackagePath>\</PackagePath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <PackageReference Update="Microsoft.CodeAnalysis.CSharp.Scripting" />
     <PackageReference Update="Microsoft.SourceLink.GitHub">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
+
+  <!--
+    netstandard2.1 serves net8.0 and net9.0 consumers. The 11.x Microsoft.Extensions
+    lines declare no support for either, so this build pins the 10.0.x lines, which
+    declare net8.0 and net9.0 support and ship a netstandard asset. (8.0.x would be too
+    low: CouchbaseNetClient 3.10 already requires 10.0.1 or later.) net10.0 and net11.0 stay on
+    the central version.
+  -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <PackageReference Update="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Logging.Abstractions" VersionOverride="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PolySharp" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- NetstandardShims.cs compiles only into netstandard2.1; see the core project. -->
+  <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.1'">
+    <Compile Remove="NetstandardShims.cs" />
+  </ItemGroup>
+
 
 </Project>

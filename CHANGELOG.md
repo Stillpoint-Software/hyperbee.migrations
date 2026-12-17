@@ -5,6 +5,67 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] — Unreleased — Dependency refresh, net11.0 + netstandard2.1
+
+**Major release.** Every package dependency is on its latest version
+([#133](https://github.com/Stillpoint-Software/hyperbee.migrations/issues/133)), the target
+frameworks change, and `IMigrationRecordStore` changes shape. Per the lockstep versioning
+policy every package takes the new major.
+
+### Why
+
+net8.0 and net9.0 reached end of support on 2026-11-10, and the 11.x lines of
+Microsoft.Extensions, Npgsql and Serilog no longer ship assets for them. The libraries now
+target the current runtimes and keep net8.0 and net9.0 applications working through a
+downlevel build, the pattern the other Hyperbee packages use.
+
+### Changed (breaking)
+
+- **Target frameworks.** Libraries target `net11.0;net10.0;netstandard2.1`. A net8.0 or
+  net9.0 application resolves the netstandard2.1 build. The Aerospike, Couchbase and
+  Postgres providers (and their Squash packages) target `net11.0;net10.0;net8.0` instead,
+  because Aerospike.Client 8.6, Couchbase.Extensions.Locks 5 and Npgsql 10/11 publish no
+  netstandard build. Executables (runners, CLI) target `net11.0;net10.0`.
+- **`IMigrationRecordStore`.** `IntersectWithAppliedAsync` and `IntersectWithSquashedAsync`
+  return `IReadOnlyCollection<T>` instead of `IReadOnlySet<T>`, which netstandard2.1 lacks.
+  Custom record stores must change the return type and should return a `HashSet<T>`: the
+  runner calls `Contains`, which stays O(1) only on an `ICollection<T>`.
+- **Npgsql 11 (net10.0 / net11.0).** `AddNpgsqlDataSource` moved into `Npgsql` itself. An
+  application on net10.0+ that also references `Npgsql.DependencyInjection` gets an
+  ambiguous-call error (CS0121) and should drop that reference. The net8.0 build stays on
+  Npgsql 10.0.4 with `Npgsql.DependencyInjection`.
+- **Roslyn.** No package depends on `Microsoft.CodeAnalysis.CSharp.Scripting` any more: no
+  code used the scripting API. The five providers that parse migration source for squash
+  depend on `Microsoft.CodeAnalysis.CSharp` 5.13.0; the core depends on no Roslyn package.
+  An application that used the scripting API through this transitive reference must
+  reference it directly.
+
+### Fixed
+
+- **Couchbase REST calls with `WithPasswordAuthentication`.** The REST handler read only the
+  deprecated `ClusterOptions.UserName` / `Password`, so a host configured with the current
+  API sent no usable credentials. The handler now uses the configured authenticator and
+  falls back to the deprecated properties.
+- **Vulnerable transitive packages.** `System.Text.Json` 10.0.2 (GHSA-jhxf-6qff-p2jg, High),
+  `SSH.NET` 2025.1.0 (GHSA-q939-rpr3-3284, High) and `Microsoft.Build.Tasks.Git` 10.0.102
+  (GHSA-23fw-v26w-5gfq, Moderate) are gone. The Snappier and SharpCompress pins, and the
+  transitive pinning that applied them, are removed: MongoDB.Driver 3.14.1 and
+  CouchbaseNetClient 3.10.2 already depend on fixed versions.
+
+### Dependencies
+
+- Microsoft.Extensions.* 10.0.2 → 11.0.1 (downlevel builds pin 10.0.16, the newest line that
+  declares net8.0 / net9.0 support); Serilog.Extensions.Hosting / Settings.Configuration → 11.0.1.
+- Npgsql 10.0.1 → 11.0.0; MongoDB.Driver 3.6.0 → 3.14.1; CouchbaseNetClient 3.8.1 → 3.10.2;
+  Couchbase.Extensions.Locks 2.1.0 → 5.0.1; Aerospike.Client 8.2.0 → 8.6.0;
+  AWSSDK.Core / SecurityToken → 4.1.100.
+- Parlot 1.5.7 → 2.5.1 (internal: `ZeroOrOne` now returns a list, so the parsers use an
+  `Else(default)` helper that keeps the 1.x behavior); YamlDotNet 16.3.0 → 18.1.1;
+  Cronos 0.11.1 → 0.13.0.
+- Test and build tooling (MSTest, Testcontainers, NSubstitute, coverlet, SourceLink and
+  others) to latest. New: PolySharp (build-time only), `Microsoft.Bcl.TimeProvider` and
+  `System.Runtime.Loader` on netstandard2.1.
+
 ## [4.0.0] — 2026-12-10 — OpenSearch client 2.x / AWS SDK v4
 
 **Major release. It only affects OpenSearch users.** The OpenSearch provider moves from the

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- Overrides the repo-wide TFMs: netstandard2.1 can host neither an executable nor a test. -->
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <RootNamespace>Hyperbee.Migrations.Cli.Tests</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -20,7 +22,6 @@
     <ProjectReference Include="..\..\runners\Hyperbee.Migrations.Cli\Hyperbee.Migrations.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Update="Microsoft.CodeAnalysis.CSharp.Scripting" />
     <PackageReference Update="Microsoft.SourceLink.GitHub">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

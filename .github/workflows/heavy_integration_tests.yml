@@ -93,7 +93,7 @@ on:
         required: true
         default: net10.0
         type: choice
-        options: [net10.0, net9.0, net8.0]
+        options: [net11.0, net10.0]
 
 permissions:
   contents: read
@@ -153,9 +153,8 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
+            11.0.x
             10.0.x
-            9.0.x
-            8.0.x
 
       - name: Warm MCR base images (bounded retry, off the test hot path)
         # Pull the runner-image bases here so a throttle window is ridden out as

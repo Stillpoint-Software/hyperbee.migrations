@@ -87,8 +87,7 @@ public class MultiNodeOpenSearchTestContainer
         for ( var i = 0; i < NodeCount; i++ )
         {
             var nodeName = nodeNames[i];
-            var builder = new ContainerBuilder()
-                .WithImage( ImageTag )
+            var builder = new ContainerBuilder( ImageTag )
                 .WithNetwork( network )
                 .WithNetworkAliases( nodeName )
                 .WithPortBinding( OpenSearchPort, true )    // host-side port assigned
