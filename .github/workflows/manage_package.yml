@@ -91,8 +91,11 @@ jobs:
           # each is versioned from its own folder's history, and only packages
           # whose version is not on nuget.org yet are pushed.
           per_project_versions: 'true'
-          # When NUGET_USER is unset the action falls back to the API key, so this is
-          # inert until a Trusted Publishing policy exists on nuget.org.
+          # NUGET_USER is an organization secret visible to every repository, so this
+          # always publishes through Trusted Publishing and the API key is never used.
+          # It needs the nuget.org policy named hyperbee.migrations (repository
+          # Stillpoint-Software/hyperbee.migrations, workflow manage_package.yml, push and
+          # unlist scopes); without it the token exchange fails with HTTP 401.
           nuget_user: ${{ secrets.NUGET_USER }}
           nuget_api_key: ${{ secrets.NUGET_API_KEY }}
 
