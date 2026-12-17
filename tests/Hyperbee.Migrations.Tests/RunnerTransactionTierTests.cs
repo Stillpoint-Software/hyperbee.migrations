@@ -55,8 +55,8 @@ public class RunnerTransactionTierTests
             return Task.FromResult( WriteOutcome.Created );
         }
 
-        public Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync( IEnumerable<string> candidateIds, CancellationToken cancellationToken = default )
-            => Task.FromResult<IReadOnlyCollection<string>>( candidateIds.Where( _ids.Contains ).ToHashSet( StringComparer.Ordinal ) );
+        public Task<ReadOnlyIdSet> IntersectWithAppliedAsync( IEnumerable<string> candidateIds, CancellationToken cancellationToken = default )
+            => Task.FromResult<ReadOnlyIdSet>( candidateIds.Where( _ids.Contains ).ToHashSet( StringComparer.Ordinal ) );
 
         private void Track( string id )
         {

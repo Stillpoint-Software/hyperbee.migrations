@@ -312,7 +312,7 @@ internal class AerospikeRecordStore : IMigrationRecordStore
         ).ConfigureAwait( false );
     }
 
-    public async Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
+    public async Task<ReadOnlyIdSet> IntersectWithAppliedAsync(
         IEnumerable<string> candidateIds,
         CancellationToken cancellationToken = default )
     {
@@ -343,7 +343,7 @@ internal class AerospikeRecordStore : IMigrationRecordStore
         return found;
     }
 
-    public async Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
+    public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
     {

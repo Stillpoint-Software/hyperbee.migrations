@@ -5,40 +5,43 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [5.0.0] — Unreleased — Dependency refresh, net11.0 + netstandard2.1
+## [4.1.0] — Unreleased — Dependency refresh, net11.0 + netstandard2.1
 
-**Major release.** Every package dependency is on its latest version
-([#133](https://github.com/Stillpoint-Software/hyperbee.migrations/issues/133)), the target
-frameworks change, and `IMigrationRecordStore` changes shape. Per the lockstep versioning
-policy every package takes the new major.
+Every package dependency is on its latest version
+([#133](https://github.com/Stillpoint-Software/hyperbee.migrations/issues/133)) except
+Npgsql, which stays on 10.x; Npgsql 11 comes in a Postgres-only major release. The packages
+now target net11.0 and net10.0, and net8.0 and net9.0 applications keep working through a
+downlevel build. For almost every application this is a drop-in update: no code changes.
 
 ### Why
 
 net8.0 and net9.0 reached end of support on 2026-11-10, and the 11.x lines of
-Microsoft.Extensions, Npgsql and Serilog no longer ship assets for them. The libraries now
-target the current runtimes and keep net8.0 and net9.0 applications working through a
-downlevel build, the pattern the other Hyperbee packages use.
+Microsoft.Extensions and Serilog no longer ship assets for them. The libraries now target
+the current runtimes and keep net8.0 and net9.0 applications working through a downlevel
+build, the pattern the other Hyperbee packages use.
 
-### Changed (breaking)
+### Changed
 
 - **Target frameworks.** Libraries target `net11.0;net10.0;netstandard2.1`. A net8.0 or
   net9.0 application resolves the netstandard2.1 build. The Aerospike, Couchbase and
   Postgres providers (and their Squash packages) target `net11.0;net10.0;net8.0` instead,
-  because Aerospike.Client 8.6, Couchbase.Extensions.Locks 5 and Npgsql 10/11 publish no
+  because Aerospike.Client 8.6, Couchbase.Extensions.Locks 5 and Npgsql publish no
   netstandard build. Executables (runners, CLI) target `net11.0;net10.0`.
-- **`IMigrationRecordStore`.** `IntersectWithAppliedAsync` and `IntersectWithSquashedAsync`
-  return `IReadOnlyCollection<T>` instead of `IReadOnlySet<T>`, which netstandard2.1 lacks.
-  Custom record stores must change the return type and should return a `HashSet<T>`: the
-  runner calls `Contains`, which stays O(1) only on an `ICollection<T>`.
-- **Npgsql 11 (net10.0 / net11.0).** `AddNpgsqlDataSource` moved into `Npgsql` itself. An
-  application on net10.0+ that also references `Npgsql.DependencyInjection` gets an
-  ambiguous-call error (CS0121) and should drop that reference. The net8.0 build stays on
-  Npgsql 10.0.4 with `Npgsql.DependencyInjection`.
 - **Roslyn.** No package depends on `Microsoft.CodeAnalysis.CSharp.Scripting` any more: no
   code used the scripting API. The five providers that parse migration source for squash
   depend on `Microsoft.CodeAnalysis.CSharp` 5.13.0; the core depends on no Roslyn package.
-  An application that used the scripting API through this transitive reference must
-  reference it directly.
+  An application that used the scripting API only through this transitive reference must
+  now reference it directly.
+
+### Who needs to change code
+
+Only an application that implements its own `IMigrationRecordStore`, runs on net8.0 or
+net9.0, and overrides `IntersectWithAppliedAsync` or `IntersectWithSquashedAsync`. On those
+frameworks the two methods now return `IReadOnlyCollection<T>`, because the netstandard2.1
+build they resolve has no `IReadOnlySet<T>`. Change the return type, and keep returning a
+`HashSet<T>`. On net10.0 and net11.0 both methods still return `IReadOnlySet<T>`, and both
+have default implementations, so a record store that does not override them is unaffected
+on every framework.
 
 ### Fixed
 
@@ -56,7 +59,7 @@ downlevel build, the pattern the other Hyperbee packages use.
 
 - Microsoft.Extensions.* 10.0.2 → 11.0.1 (downlevel builds pin 10.0.16, the newest line that
   declares net8.0 / net9.0 support); Serilog.Extensions.Hosting / Settings.Configuration → 11.0.1.
-- Npgsql 10.0.1 → 11.0.0; MongoDB.Driver 3.6.0 → 3.14.1; CouchbaseNetClient 3.8.1 → 3.10.2;
+- Npgsql 10.0.1 → 10.0.4 (11.x deferred, see above); MongoDB.Driver 3.6.0 → 3.14.1; CouchbaseNetClient 3.8.1 → 3.10.2;
   Couchbase.Extensions.Locks 2.1.0 → 5.0.1; Aerospike.Client 8.2.0 → 8.6.0;
   AWSSDK.Core / SecurityToken → 4.1.100.
 - Parlot 1.5.7 → 2.5.1 (internal: `ZeroOrOne` now returns a list, so the parsers use an

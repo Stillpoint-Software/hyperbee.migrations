@@ -600,7 +600,7 @@ public class MigrationRunner
     private async Task ScanForInterruptedMigrationsAsync(
         IEnumerable<MigrationDescriptor> migrations,
         IReadOnlyDictionary<long, string> recordIdByVersion,
-        IReadOnlyCollection<string> appliedAtStart,
+        ReadOnlyIdSet appliedAtStart,
         CancellationToken cancellationToken )
     {
         // Map sentinel id -> descriptor for every migration that could have

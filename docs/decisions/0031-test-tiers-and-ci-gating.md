@@ -1,7 +1,7 @@
 ﻿# ADR-0031: Test Tiers and What Gates CI
 
 **Status:** Accepted
-**Date:** 2026-08-26 (test frameworks amended 2026-12-16 for 5.0.0)
+**Date:** 2026-08-26 (test frameworks amended 2026-12-16 for 4.1.0)
 **Amends:** ADR-0010 (Dual-Tier Testing Strategy)
 **Related ADRs:** ADR-0029 (Ledger Wire Contract is Library-Owned)
 
