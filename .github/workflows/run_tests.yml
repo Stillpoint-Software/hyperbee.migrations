@@ -59,6 +59,21 @@ jobs:
             echo "configuration=Debug" >> "$GITHUB_OUTPUT"
           fi
 
+  # Each package carries its own version.json (ADR-0032). This fails a pull request
+  # that adds a package without one, or that raises a package's major version
+  # without raising every package that references it.
+  package-versions:
+    needs: discover
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.discover.outputs.branch_name }}
+
+      - name: Check per-package version.json files
+        run: python3 .github/scripts/check_package_versions.py
+
   # ------------------------------------------------------------------ unit
   unit-tests:
     needs: discover
