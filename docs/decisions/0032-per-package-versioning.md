@@ -6,7 +6,7 @@
 
 ## Context
 
-Through 4.1.0 every package shipped at one version. A single root `version.json` held it, `create_release.yml` set it through the shared `set_version.yml`, and the shared pack step stamped it onto every package with `-p:PackageVersion`. The CHANGELOG called this the lockstep versioning policy; no ADR recorded it.
+Through 4.0.0 every package shipped at one version. A single root `version.json` held it, `create_release.yml` set it through the shared `set_version.yml`, and the shared pack step stamped it onto every package with `-p:PackageVersion`. The CHANGELOG called this the lockstep versioning policy; no ADR recorded it.
 
 Most changes touch one provider. 4.0.0 changed only OpenSearch, yet all twelve packages took the new major. A Postgres fix forced a release of the MongoDB, Aerospike, Couchbase and OpenSearch packages with no change in them. Consumers saw version bumps that carried nothing, and a major bump in one provider claimed a breaking change in all the others.
 
@@ -48,7 +48,7 @@ Rule 4 exists because of how the dependency floor is written. A provider's packa
 
 **Neutral:**
 - The root `version.json` still applies to the runners, samples and tests, and still supplies `publicReleaseRefSpec` to every package through `inherit`.
-- 4.1.0 was the last lockstep release. Every `version.json` starts at `4.1` with the offset, so each package computes 4.1.0 until it changes, and the first release under this ADR republishes nothing.
+- 4.1.0 is the first release under this ADR. Every `version.json` starts at `4.1` with the offset, so each package computes 4.1.0 until it changes, and that first release publishes all 12 packages at 4.1.0. After it, a release publishes only the packages that changed.
 - The first package-scoped major is Npgsql 11 in `Hyperbee.Migrations.Providers.Postgres` and `.Postgres.Squash`: those two go to 5.0 while every other package stays on 4.1.
 
 ## Alternatives Considered
