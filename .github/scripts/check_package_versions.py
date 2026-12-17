@@ -4,12 +4,13 @@
 Every package under src/ is versioned on its own by Nerdbank.GitVersioning, so:
 
 1. Each src/<Project>/ needs its own version.json that sets a version, inherits
-   the root file, and filters on its own folder plus the shared Directory.*.props.
+   the root file, and filters on its own folder plus the shared build inputs
+   (Directory.Build.props, Directory.Packages.props and build/).
    A package without one would silently take the root version instead.
 2. A package's major version must not trail the major of any package it
-   references. A provider built against core 6.x but versioned 5.x would keep
-   declaring a "core >= 5.x" floor that NuGet satisfies with 6.0, which breaks at
-   runtime when core's 6.0 is binary-incompatible. Bump the dependent's major in
+   references. A provider built against core 6.x but versioned 4.x would keep
+   declaring a "core >= 4.x" floor that NuGet satisfies with 5.0, which breaks at
+   runtime when core's 5.0 is binary-incompatible. Bump the dependent's major in
    the same pull request as the dependency's.
 
 Exits 1 and prints every violation, so one run lists all of them.
@@ -20,7 +21,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-REQUIRED_FILTERS = {".", ":/Directory.Build.props", ":/Directory.Packages.props"}
+REQUIRED_FILTERS = {".", ":/Directory.Build.props", ":/Directory.Packages.props", ":/build"}
 
 
 def major(version: str) -> int:

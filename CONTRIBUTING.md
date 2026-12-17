@@ -148,11 +148,11 @@ We use trunk-based GitHub flow:
 
 Each package is versioned on its own (ADR-0032). Every project under `src/` has its
 own `version.json`, and its patch number counts the commits that touched its folder,
-`Directory.Build.props` or `Directory.Packages.props`. Nobody sets patch versions.
+`Directory.Build.props`, `Directory.Packages.props` or `build/`. Nobody sets patch versions.
 
 - **A minor or major bump** is part of your pull request: edit that package's
-  `version.json` `"version"` (for example `"5.0"` to `"5.1"`). That commit computes
-  `5.1.0`.
+  `version.json` `"version"` (for example `"4.1"` to `"4.2"`). That commit computes
+  `4.2.0`.
 - **A major bump of a package others reference** (in practice, `Hyperbee.Migrations`)
   raises the major of every package that references it, in the same pull request.
   The `package-versions` CI job fails otherwise.

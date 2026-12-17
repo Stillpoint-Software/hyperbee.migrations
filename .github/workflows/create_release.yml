@@ -6,7 +6,7 @@
 #
 # Packages are versioned independently (ADR-0032). Each project under src/ has its
 # own version.json, and Nerdbank.GitVersioning derives the patch number from the
-# commits that touched that project's folder (or the shared Directory.*.props). So
+# commits that touched that project's folder (or the shared Directory.*.props and build/). So
 # this workflow sets no versions: an unchanged package computes the version that is
 # already published and is left out. A minor or major bump is a pull request that
 # edits that package's version.json.

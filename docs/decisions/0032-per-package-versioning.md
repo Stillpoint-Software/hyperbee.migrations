@@ -6,20 +6,20 @@
 
 ## Context
 
-Through 5.0.0 every package shipped at one version. A single root `version.json` held it, `create_release.yml` set it through the shared `set_version.yml`, and the shared pack step stamped it onto every package with `-p:PackageVersion`. The CHANGELOG called this the lockstep versioning policy; no ADR recorded it.
+Through 4.1.0 every package shipped at one version. A single root `version.json` held it, `create_release.yml` set it through the shared `set_version.yml`, and the shared pack step stamped it onto every package with `-p:PackageVersion`. The CHANGELOG called this the lockstep versioning policy; no ADR recorded it.
 
 Most changes touch one provider. 4.0.0 changed only OpenSearch, yet all twelve packages took the new major. A Postgres fix forced a release of the MongoDB, Aerospike, Couchbase and OpenSearch packages with no change in them. Consumers saw version bumps that carried nothing, and a major bump in one provider claimed a breaking change in all the others.
 
 ## Decision
 
-**Rule 1: every package under `src/` has its own `version.json`.** It inherits the root file, sets the package's `major.minor`, sets `versionHeightOffset` to -1, and filters on its own folder and the two shared build files:
+**Rule 1: every package under `src/` has its own `version.json`.** It inherits the root file, sets the package's `major.minor`, sets `versionHeightOffset` to -1, and filters on its own folder and the shared build inputs: `Directory.Build.props`, `Directory.Packages.props` and `build/`, which holds source compiled into every project:
 
 ```json
 {
   "inherit": true,
-  "version": "5.0",
+  "version": "4.1",
   "versionHeightOffset": -1,
-  "pathFilters": [ ".", ":/Directory.Build.props", ":/Directory.Packages.props" ]
+  "pathFilters": [ ".", ":/Directory.Build.props", ":/Directory.Packages.props", ":/build" ]
 }
 ```
 
@@ -29,9 +29,9 @@ Nerdbank.GitVersioning then computes the patch number from the commits that touc
 
 **Rule 3: a minor or major bump is a pull request that edits that package's `version.json`.** No workflow sets versions.
 
-**Rule 4: a package's major version never trails the major of a package it references.** When core takes a breaking change and goes to 6.0, every package that references core goes to 6.0 in the same pull request. `.github/scripts/check_package_versions.py` enforces this and Rule 1 on every pull request.
+**Rule 4: a package's major version never trails the major of a package it references.** When core takes a breaking change and goes to 5.0, every package that references core goes to 5.0 in the same pull request. `.github/scripts/check_package_versions.py` enforces this and Rule 1 on every pull request.
 
-Rule 4 exists because of how the dependency floor is written. A provider's package declares the version of core it was built against as a minimum, for example `Hyperbee.Migrations >= 5.0.3`. NuGet satisfies that minimum with 6.0. If 6.0 is binary-incompatible, the 5.x provider then fails at runtime.
+Rule 4 exists because of how the dependency floor is written. A provider's package declares the version of core it was built against as a minimum, for example `Hyperbee.Migrations >= 4.1.3`. NuGet satisfies that minimum with 5.0. If 5.0 is binary-incompatible, the 4.x provider then fails at runtime.
 
 ## Consequences
 
@@ -41,18 +41,19 @@ Rule 4 exists because of how the dependency floor is written. A provider's packa
 - A package can never be published against unreleased changes in a package it references. Both are packed from the same commit, and the changed dependency gets a new version, so it is pushed in the same release.
 
 **Negative:**
-- Maintainers no longer choose patch numbers. A package's patch number counts commits to its folder, so it can jump, for example from 5.0.2 to 5.0.7.
-- A change to `Directory.Build.props` or `Directory.Packages.props` gives every package a new version, even when a dependency bump affects one provider. This is conservative rather than wrong: each package's dependency set did change.
+- Maintainers no longer choose patch numbers. A package's patch number counts commits to its folder, so it can jump, for example from 4.1.2 to 4.1.7.
+- A change to `Directory.Build.props`, `Directory.Packages.props` or `build/` gives every package a new version, even when a dependency bump affects one provider. This is conservative rather than wrong: each package's dependency set did change.
 - Every package packs the root `LICENSE` and `assets/icon.png`, which are outside the path filters. A change to them alone ships with each package's next release, not on its own. Each package's `README.md` lives in its own folder, so a README change does give that package a new version.
 - Packages of one product line carry different versions. Consumers mixing providers rely on the dependency floors, not on matching numbers.
 
 **Neutral:**
 - The root `version.json` still applies to the runners, samples and tests, and still supplies `publicReleaseRefSpec` to every package through `inherit`.
-- 5.0.0 was the last lockstep release. Every `version.json` starts at `5.0` with the offset, so each package computes 5.0.0 until it changes, and the first release under this ADR republishes nothing.
+- 4.1.0 was the last lockstep release. Every `version.json` starts at `4.1` with the offset, so each package computes 4.1.0 until it changes, and the first release under this ADR republishes nothing.
+- The first package-scoped major is Npgsql 11 in `Hyperbee.Migrations.Providers.Postgres` and `.Postgres.Squash`: those two go to 5.0 while every other package stays on 4.1.
 
 ## Alternatives Considered
 
-- **Keep one version, publish only changed packages.** Smallest tooling change, but semantic versioning stops meaning anything: a breaking change in Postgres would move the shared counter to 6.0, and MongoDB's next release would claim a major version with no breaking change in it.
+- **Keep one version, publish only changed packages.** Smallest tooling change, but semantic versioning stops meaning anything: a breaking change in Postgres would move the shared counter to 5.0, and MongoDB's next release would claim a major version with no breaking change in it.
 - **Hand-set version per package, release by choosing packages.** Keeps patch numbers tidy. It also lets a provider ship against core changes that are not released yet, because nothing ties the two together, and that fails at runtime. A guard could close the gap, at the cost of more machinery than Rule 1 needs.
 - **Add core's folder to every provider's path filters.** Every core change would then republish every provider, which is the problem this ADR removes. Rule 4 covers the one case where it matters, a core major bump.
 
