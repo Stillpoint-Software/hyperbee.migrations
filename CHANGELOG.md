@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.1.0] — Unreleased — Dependency refresh, net11.0 + netstandard2.1
 
+**From 4.1.0, each package has its own version** ([ADR-0032](docs/decisions/0032-per-package-versioning.md)).
+Every package starts at 4.1.0. From here a release publishes only the packages that changed,
+so a Postgres fix ships a new `Hyperbee.Migrations.Providers.Postgres` and nothing else.
+Mixing versions is expected: each provider's package declares the lowest
+`Hyperbee.Migrations` it needs. Entries after 4.1.0 name the packages they apply to.
+
 Every package dependency is on its latest version
 ([#133](https://github.com/Stillpoint-Software/hyperbee.migrations/issues/133)) except
 Npgsql, which stays on 10.x; Npgsql 11 comes in a Postgres-only major release. The packages

@@ -144,6 +144,24 @@ We use trunk-based GitHub flow:
   "Test tiers" above.
 - Squash-merge is the default.
 
+## Versioning and releases
+
+Each package is versioned on its own (ADR-0032). Every project under `src/` has its
+own `version.json`, and its patch number counts the commits that touched its folder,
+`Directory.Build.props` or `Directory.Packages.props`. Nobody sets patch versions.
+
+- **A minor or major bump** is part of your pull request: edit that package's
+  `version.json` `"version"` (for example `"5.0"` to `"5.1"`). That commit computes
+  `5.1.0`.
+- **A major bump of a package others reference** (in practice, `Hyperbee.Migrations`)
+  raises the major of every package that references it, in the same pull request.
+  The `package-versions` CI job fails otherwise.
+- **To release,** run the *Create Release* workflow on `main`. It drafts a GitHub
+  release listing each package whose version is not on nuget.org yet. Review the
+  draft and publish it; *Manage Package* then pushes exactly those packages and tags
+  each one `<PackageId>/v<Version>`.
+- **CHANGELOG entries** name the packages they apply to.
+
 ## Coding conventions
 
 - C# style: spaced parens, e.g. `AddPostgresMigrations( options => ... )`.
@@ -187,6 +205,8 @@ The expected shape:
   including a `Dockerfile`.
 - Add a site doc page at `docs/site/<provider>.md` following the canonical
   shape used by existing provider pages.
+- Add a `version.json` next to each new package's `.csproj`, copied from an existing
+  provider (ADR-0032). The `package-versions` CI job fails without it.
 - Add a package README following the canonical short shape used by existing
   provider packages. Include the standard **Multi-provider hosts** section
   pointing at the typed runner + the operator guide.
