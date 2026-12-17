@@ -1,0 +1,173 @@
+name: Manage Package
+
+on:
+  release:
+    types: [published]
+
+  # Manual unlisting. It shares this file with publishing because the nuget.org
+  # Trusted Publishing policy for this repository names manage_package.yml, and a
+  # policy matches exactly one workflow file. One file keeps it to one policy per repo.
+  workflow_dispatch:
+    inputs:
+      package_id:
+        description: "NuGet package ID to unlist (e.g., Hyperbee.Migrations.Providers.Postgres)"
+        required: true
+        type: string
+      package_version:
+        description: "Exact version to unlist (e.g., 5.0.3)"
+        required: true
+        type: string
+      dry_run:
+        description: "Sign in and stop before unlisting"
+        required: false
+        default: true
+        type: boolean
+
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+      && format('Unlist · {0} · {1}', inputs.package_id, inputs.package_version)
+      || format('Pack and Publish · {0}', github.event.release.tag_name) }}
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: write
+  statuses: write
+
+jobs:
+  # The release path. Gating set-config skips tests and publish as well, because
+  # they need it; a manual run reaches only the unlist job.
+  set-config:
+    if: github.event_name == 'release'
+    uses: Stillpoint-Software/shared-workflows/.github/workflows/determine_build_configuration.yml@main
+    with:
+      trigger: release
+      target_branch: ${{ github.event.release.target_commitish }}
+      override_build_configuration: ''
+      prerelease: ${{ github.event.release.prerelease }} # true/false from the release
+
+  tests:
+    needs: set-config
+    uses: Stillpoint-Software/shared-workflows/.github/workflows/run_tests.yml@main
+    with:
+      branch: ${{ github.event.release.target_commitish }}
+      solution_name: ${{ vars.SOLUTION_NAME }}
+      # Keep in step with the test projects' <TargetFrameworks>. netstandard2.1
+      # is built but has no test host; run_tests.yml covers it on the .NET 8
+      # runtime for every pull request.
+      frameworks: '["net11.0", "net10.0"]'
+
+  publish:
+    needs: [set-config, tests]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      # Trusted Publishing swaps a GitHub OIDC token for a short-lived NuGet key, and
+      # the token has to be minted in THIS repository's job, because that is the
+      # identity nuget.org matches against its trust policy. Permissions can only be
+      # reduced down a call chain, so this has to be granted here.
+      id-token: write
+
+    outputs:
+      published: ${{ steps.pack.outputs.published_packages }}
+
+    steps:
+      # fetch-depth: 0 because nbgv needs history to compute each package's version.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: Stillpoint-Software/shared-workflows/.github/actions/pack-and-publish@main
+        id: pack
+        with:
+          solution_name: ${{ vars.SOLUTION_NAME }}
+          build_configuration: ${{ needs.set-config.outputs.build_configuration }}
+          # The 11.0 SDK is required to pack the net11.0 target framework.
+          dotnet_version: |
+            11.0.x
+            10.0.x
+          # Each package under src/ carries its own version.json (ADR-0032), so
+          # each is versioned from its own folder's history, and only packages
+          # whose version is not on nuget.org yet are pushed.
+          per_project_versions: 'true'
+          # When NUGET_USER is unset the action falls back to the API key, so this is
+          # inert until a Trusted Publishing policy exists on nuget.org.
+          nuget_user: ${{ secrets.NUGET_USER }}
+          nuget_api_key: ${{ secrets.NUGET_API_KEY }}
+
+  # Records what actually shipped: one tag per published package, at the commit the
+  # release was built from, and the list appended to the GitHub release's notes.
+  record:
+    needs: publish
+    if: github.event_name == 'release' && needs.publish.outputs.published != ''
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Tag published packages and update the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED: ${{ needs.publish.outputs.published }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          {
+            echo ""
+            echo "## Published to NuGet"
+            echo ""
+          } > published.md
+
+          while read -r id version; do
+            [[ -z "$id" ]] && continue
+            tag="${id}/v${version}"
+            if git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
+              echo "Tag ${tag} already exists (ok)."
+            else
+              git tag -a "${tag}" -m "${id} ${version}" "${GITHUB_SHA}"
+              git push origin "refs/tags/${tag}"
+            fi
+            echo "- [${id} ${version}](https://www.nuget.org/packages/${id}/${version})" >> published.md
+          done <<< "${PUBLISHED}"
+
+          gh release view "${RELEASE_TAG}" --json body -q .body > notes.md
+          cat published.md >> notes.md
+          gh release edit "${RELEASE_TAG}" --notes-file notes.md
+
+  result:
+    needs: [publish, tests]
+    if: always() && github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+       - run: echo "Tests result = ${{ needs.tests.result }}"
+       - run: echo "Pack & Publish result = ${{ needs.publish.result }}"
+
+  # The manual path: unlist one version through Trusted Publishing. The policy must
+  # include the "Unlist or relist package versions" scope.
+  unlist:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      # The OIDC token is minted in this job, so it carries this repository and
+      # manage_package.yml, which is what the nuget.org policy matches.
+      id-token: write
+
+    steps:
+      - uses: Stillpoint-Software/shared-workflows/.github/actions/unlist-package@main
+        with:
+          package_id: ${{ inputs.package_id }}
+          package_version: ${{ inputs.package_version }}
+          dry_run: ${{ inputs.dry_run }}
+          nuget_user: ${{ secrets.NUGET_USER }}
