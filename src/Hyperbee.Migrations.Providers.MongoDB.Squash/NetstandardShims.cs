@@ -1,4 +1,4 @@
-// Compiled only into the netstandard2.1 build; the project file removes it from every
+﻿// Compiled only into the netstandard2.1 build; the project file removes it from every
 // other target. This assembly has no InternalsVisibleTo from Hyperbee.Migrations, so it
 // cannot use the core's shims and carries the ones it calls. See
 // src/Hyperbee.Migrations/NetstandardShims.cs for the conventions.

@@ -1,4 +1,4 @@
-// Compiled only into the netstandard2.1 build. The project removes this file from
+﻿// Compiled only into the netstandard2.1 build. The project removes this file from
 // every other target, the way dotnet/runtime conditions its own polyfills, so the
 // rule lives in the project file and not in a #if here.
 //

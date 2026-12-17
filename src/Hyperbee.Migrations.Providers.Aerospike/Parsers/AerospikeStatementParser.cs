@@ -13,7 +13,7 @@ public class AerospikeStatementParser
 {
     // Parlot 2 changed ZeroOrOne to return a zero-or-one element list. This keeps the
     // Parlot 1.x contract the grammar is written against: the match, or default(T).
-    private static Parser<T> ZeroOrOneOrDefault<T>( Parser<T> parser ) => parser.Else( default(T)! );
+    private static Parser<T> ZeroOrOneOrDefault<T>( Parser<T> parser ) => parser.Else( default( T )! );
 
     private static readonly Parser<AerospikeStatementItem> StatementParser = BuildParser();
 

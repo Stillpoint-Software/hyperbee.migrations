@@ -44,7 +44,7 @@ public sealed class OpenSearchStatementParser
 {
     // Parlot 2 changed ZeroOrOne to return a zero-or-one element list. This keeps the
     // Parlot 1.x contract the grammar is written against: the match, or default(T).
-    private static Parser<T> ZeroOrOneOrDefault<T>( Parser<T> parser ) => parser.Else( default(T)! );
+    private static Parser<T> ZeroOrOneOrDefault<T>( Parser<T> parser ) => parser.Else( default( T )! );
 
     // .Eof() anchors the top-level parser so that any unconsumed trailing
     // tokens are reported as a parse error rather than silently dropped.
