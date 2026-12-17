@@ -25,6 +25,10 @@ jobs:
     with:
       branch: ${{ github.event.release.target_commitish }}
       solution_name: ${{ vars.SOLUTION_NAME }}
+      # Keep in step with the test projects' <TargetFrameworks>. The shared default
+      # is net8.0/net9.0/net10.0, which these projects no longer build, so leaving
+      # it unset fails the release before anything is packed.
+      frameworks: '["net11.0", "net10.0"]'
   
   publish:
     needs: [set-config, tests]
