@@ -1,4 +1,4 @@
-// Compiled into every project by Directory.Build.props.
+﻿// Compiled into every project by Directory.Build.props.
 //
 // IMigrationRecordStore's IntersectWith* methods return IReadOnlySet<T>, as they did
 // in 4.0. The netstandard2.1 build has no IReadOnlySet<T>, so there, and only there,
