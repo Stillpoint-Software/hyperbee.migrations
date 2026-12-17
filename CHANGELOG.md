@@ -5,7 +5,7 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.1.0] — Unreleased — Dependency refresh, net11.0 + netstandard2.1
+## [4.1.0] — 2026-12-17 — Dependency refresh, net11.0 + netstandard2.1
 
 **From 4.1.0, each package has its own version** ([ADR-0032](docs/decisions/0032-per-package-versioning.md)).
 Every package starts at 4.1.0. From here a release publishes only the packages that changed,

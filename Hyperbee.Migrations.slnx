@@ -32,10 +32,8 @@
     <File Path=".github/workflows/create_test_report.yml" />
     <File Path=".github/workflows/format.yml" />
     <File Path=".github/workflows/issue_branch.yml" />
-    <File Path=".github/workflows/pack_publish.yml" />
+    <File Path=".github/workflows/manage_package.yml" />
     <File Path=".github/workflows/run_tests.yml" />
-    <File Path="unlist-nuget.yml" />
-    <File Path="unlist_package.yml" />
   </Folder>
   <Folder Name="/Solution Tests/">
     <Project Path="tests/Hyperbee.Migrations.Cli.Tests/Hyperbee.Migrations.Cli.Tests.csproj" />
