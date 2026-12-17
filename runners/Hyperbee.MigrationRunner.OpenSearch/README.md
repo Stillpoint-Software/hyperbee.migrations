@@ -4,7 +4,7 @@ Command-line migration runner for OpenSearch. Loads migration assemblies at runt
 
 ## Prerequisites
 
-- .NET 10 SDK
+- .NET 11 SDK (the runner targets net11.0 and net10.0)
 - A running OpenSearch cluster (single-node or multi-node; OpenSearch 2.0+)
 
 ## Configuration

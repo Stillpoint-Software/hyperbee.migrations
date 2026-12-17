@@ -32,7 +32,7 @@ public class MongoDbTestContainer
         // retention path entirely; downstream consumers read via
         // MongoDbTestContainer.ConnectionString rather than assuming a
         // fixed host:port.
-        var mongoDbContainer = new MongoDbBuilder()
+        var mongoDbContainer = new MongoDbBuilder( "mongo:6.0" )
             .WithNetwork( network )
             .WithNetworkAliases( "db" )
             .WithUsername( "test" )

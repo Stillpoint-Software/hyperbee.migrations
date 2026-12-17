@@ -41,8 +41,7 @@ public class AerospikeTestContainer
         // 86400s (24h) is a benign default for records that don't set
         // their own TTL — the lock record's explicit expiration=60
         // overrides this for the single record that actually cares.
-        var aerospikeContainer = new ContainerBuilder()
-            .WithImage( "aerospike/aerospike-server:latest" )
+        var aerospikeContainer = new ContainerBuilder( "aerospike/aerospike-server:latest" )
             .WithNetwork( network )
             .WithNetworkAliases( "db" )
             .WithPortBinding( 3100, 3000 )

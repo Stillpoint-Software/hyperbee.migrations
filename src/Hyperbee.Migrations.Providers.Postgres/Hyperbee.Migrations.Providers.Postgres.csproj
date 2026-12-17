@@ -19,11 +19,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting"  />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Npgsql" />
-    <PackageReference Include="Npgsql.DependencyInjection"  />
   </ItemGroup>
 
   <ItemGroup>
@@ -49,11 +49,50 @@
       <PackagePath>\</PackagePath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <PackageReference Update="Microsoft.CodeAnalysis.CSharp.Scripting" />
     <PackageReference Update="Microsoft.SourceLink.GitHub" >
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
+
+  <!--
+    Overrides the repo-wide net11.0;net10.0;netstandard2.1. Npgsql 11 publishes net10.0 only; Npgsql 10.0.4 is the newest line with a net8.0 asset,
+    so this package cannot offer netstandard2.1. It ships net8.0 instead, so net8.0
+    and net9.0 consumers keep an asset.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!--
+      Build-only packages (SourceLink's System.IO.Hashing) and CouchbaseNetClient's
+      CBNET1001 warn on net8.0. Check the net8.0 dependency group by hand when adding
+      a runtime package here.
+    -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <!-- net8.0: pins the newest lines that still declare net8.0 support. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!--
+      The core's netstandard2.1 asset depends on Microsoft.Bcl.TimeProvider, and central
+      transitive pinning would lift it to 11.x, which has no net8.0 asset. Its
+      netstandard2.0 build then defines a second TimeProvider (CS0433). 10.0.16 ships a
+      net8.0 facade that forwards to the BCL type.
+    -->
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" VersionOverride="10.0.16" />
+    <!--
+      Npgsql 11 folded AddNpgsqlDataSource into Npgsql itself, so net10.0 and net11.0
+      need no separate package (referencing it there makes the call ambiguous, CS0121).
+      The net8.0 build stays on Npgsql 10.0.4 and still needs it.
+    -->
+    <PackageReference Include="Npgsql.DependencyInjection" />
+    <PackageReference Update="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Hosting" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Logging.Abstractions" VersionOverride="10.0.16" />
+    <PackageReference Update="Npgsql" VersionOverride="10.0.4" />
+  </ItemGroup>
+
 
 </Project>

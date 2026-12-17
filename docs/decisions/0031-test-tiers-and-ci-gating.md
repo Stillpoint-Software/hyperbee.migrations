@@ -1,7 +1,7 @@
 ﻿# ADR-0031: Test Tiers and What Gates CI
 
 **Status:** Accepted
-**Date:** 2026-08-26
+**Date:** 2026-08-26 (test frameworks amended 2026-12-16 for 5.0.0)
 **Amends:** ADR-0010 (Dual-Tier Testing Strategy)
 **Related ADRs:** ADR-0029 (Ledger Wire Contract is Library-Owned)
 
@@ -33,11 +33,11 @@ Three tiers, with explicit membership rules and positive selection in CI.
 
 ### Tier 1 — Unit
 
-No I/O of any kind. Runs on net8.0, net9.0, net10.0 on every PR. `Hyperbee.Migrations.Tests`, `Hyperbee.Migrations.Squash.Tests`, `Hyperbee.Migrations.Cli.Tests`.
+No I/O of any kind. Runs on net11.0 and net10.0 on every PR, and on the .NET 8 runtime (`-p:TestOnNet8=true`), which exercises the netstandard2.1 and net8.0 library builds that net8.0 and net9.0 applications resolve. `Hyperbee.Migrations.Tests`, `Hyperbee.Migrations.Squash.Tests`, `Hyperbee.Migrations.Cli.Tests`.
 
 ### Tier 2 — Wire
 
-Real provider client, real serializer, real request construction; only the transport is faked (`InMemoryConnection` for OpenSearch; rendered filters and serializer output for MongoDB and Couchbase). No network, no container. Lives in the unit projects and runs on all three target frameworks with Tier 1.
+Real provider client, real serializer, real request construction; only the transport is faked (`InMemoryConnection` for OpenSearch; rendered filters and serializer output for MongoDB and Couchbase). No network, no container. Lives in the unit projects and runs on every Tier 1 framework.
 
 This is where request shape, field naming, and type inference are asserted — the ADR-0029 defect class. Per ADR-0029 Rule 3 every provider carries wire tests for its ledger operations.
 
@@ -74,13 +74,13 @@ Excluded, with the reason measured rather than inherited:
 - **2 multi-node classes** (6 tests) need three OpenSearch JVMs. Criterion 3.
 - **3 Couchbase squash classes** (6 tests) pass, but take **5–6.5 minutes** — five to six times every other cell combined — because `IsolatedCouchbaseContainer` waits out the GSI indexer's initial rebalance, for which the code allows up to 12 minutes. Criterion 4. Note this is the *only* exclusion on speed, and that Couchbase has no cheap alternative: every one of its integration classes either builds an image or uses the isolated container.
 
-The Gating matrix runs one target framework. These tests assert behavior against a real server, which does not vary by TFM, and Tiers 1 and 2 already cover all three.
+The Gating matrix runs one target framework. These tests assert behavior against a real server, which does not vary by TFM, and Tiers 1 and 2 already cover every library build.
 
 ### Three triggers, one purpose each
 
 | Trigger | Runs | Wall clock | Failure means |
 | --- | --- | --- | --- |
-| Pull request | Tiers 1 + 2, all TFMs; Gating tier, net10.0 | ~2 min | Do not merge |
+| Pull request | Tiers 1 + 2 on net11.0, net10.0 and the .NET 8 runtime; Gating tier, net10.0 | ~2 min | Do not merge |
 | Manual dispatch | The `LocalOnly` suite minus `Flaky`, any provider/TFM | ~10 min | Investigate; possibly a re-run |
 
 A push-to-`main` trigger was built for the heavy suite and then removed before shipping. The reasoning for it stands -- "run them locally" is a convention and conventions do not catch regressions -- but measuring the suite before automating it showed it is not dependably green (see Consequences). Automating a suite that is not dependably green produces a signal people learn to ignore, and an ignored signal is worse than an absent one, which is the same argument this ADR makes for keeping the PR gate small. The trigger is three commented lines in `heavy_integration_tests.yml`, to be enabled once the intermittency is fixed.
@@ -115,7 +115,7 @@ Losing coverage now costs a red build, not silence. Deleting the last gating tes
   So the position is honest but unfinished: the trigger exists and works, the suite does not yet deserve it. Fixing the two issues -- deterministic lock acquisition instead of a container race, and isolating the Aerospike intermittency -- is what unlocks post-merge automation.
 - **A Couchbase regression against a live cluster is caught one merge late, not pre-merge.** This is the single real coverage difference the split creates. What is still caught pre-merge for Couchbase: everything in Tiers 1 and 2, including `CouchbaseLedgerWireTests`, which pins the N1QL field names against the ledger serializer's actual output — the ADR-0029 defect class. What is not: squash determinism and verification against a real cluster. Closing it pre-merge means paying 5–6.5 minutes on every PR, or making `IsolatedCouchbaseContainer`'s startup cheaper; the second is the real fix if this ever bites.
 - **The `LocalOnly` suite is only as good as someone remembering to dispatch it.** That is the weakness the post-merge trigger was meant to remove, and it remains open until the suite is stable enough to automate. Image pulls and Couchbase warmup mean even a fixed suite will go red for infrastructure reasons sometimes, which is survivable on a manual or post-merge run and would not be pre-merge.
-- One TFM in the integration tier means a genuinely TFM-specific driver behavior against a live server would be missed. Judged remote, and Tiers 1 and 2 cover all three.
+- One TFM in the integration tier means a genuinely TFM-specific driver behavior against a live server would be missed. Judged remote, and Tiers 1 and 2 cover every library build.
 
 **Neutral:**
 - ADR-0010's two-tier framing is amended, not superseded: unit and Testcontainers integration both remain. This names the wire tier it omitted and splits integration by cost.

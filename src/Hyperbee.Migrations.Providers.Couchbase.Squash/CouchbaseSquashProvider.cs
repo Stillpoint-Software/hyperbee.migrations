@@ -78,10 +78,8 @@ public sealed class CouchbaseSquashProvider : ISquashProvider
 
         var liveOptions = new ClusterOptions
         {
-            ConnectionString = context.ConnectionString,
-            UserName = username,
-            Password = password
-        };
+            ConnectionString = context.ConnectionString
+        }.WithPasswordAuthentication( username, password );
 
         // Optional mgmt-port override. Required when the connection
         // string uses non-default Testcontainers-style mapped ports

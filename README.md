@@ -55,7 +55,7 @@ and the [squashing migrations guide](https://stillpoint-software.github.io/hyper
 | **OpenSearch** | `Hyperbee.Migrations.Providers.OpenSearch` | OpenSearch DSL   | `op_type=create` + realtime GET |
 | **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | session-level advisory lock     |
 
-Targets **.NET 8, 9, and 10**. Each provider package is shipped independently on NuGet.
+Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 applications. The Aerospike, Couchbase and Postgres providers ship a **net8.0** build instead of netstandard2.1, because their database clients publish no netstandard build. Each provider package is shipped independently on NuGet.
 
 ## Install
 
@@ -169,7 +169,7 @@ See [Multi-Provider Hosts](https://stillpoint-software.github.io/hyperbee.migrat
 
 ## Building from source
 
-Requires .NET 8, 9, and 10 SDKs (the solution multi-targets all three for compatibility testing).
+Requires the .NET 11 SDK (the solution builds net11.0, net10.0, netstandard2.1 and net8.0). The .NET 8 runtime is needed only for the `-p:TestOnNet8=true` test run, which exercises the netstandard2.1 and net8.0 builds.
 
 ```bash
 git clone https://github.com/Stillpoint-Software/hyperbee.migrations.git

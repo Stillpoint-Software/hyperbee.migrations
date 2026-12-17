@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- Overrides the repo-wide TFMs: netstandard2.1 can host neither an executable nor a test. -->
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
@@ -35,4 +37,31 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
+  <!--
+    Opt-in: run the suite on the .NET 8 runtime, the way a net8.0 application uses
+    these packages. Hyperbee.Migrations and the MongoDB and OpenSearch providers
+    resolve their netstandard2.1 builds, so this is the run that executes the
+    netstandard shims; Aerospike, Couchbase and Postgres resolve their net8.0 builds.
+    Microsoft.Extensions resolves to the 10.0.x lines the netstandard2.1 and net8.0
+    builds declare, as it would for a net8.0 consumer.
+    Needs the .NET 8 runtime.
+
+      dotnet test tests/Hyperbee.Migrations.Squash.Tests -p:TestOnNet8=true
+  -->
+  <PropertyGroup Condition="'$(TestOnNet8)' == 'true'">
+    <TargetFrameworks>net8.0</TargetFrameworks>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TestOnNet8)' == 'true'">
+    <!-- 11.x has no net8.0 asset; its netstandard build would define a second TimeProvider. -->
+    <PackageReference Update="Microsoft.Bcl.TimeProvider" VersionOverride="10.0.16" />
+  </ItemGroup>
+
+  <!-- The CLI is an executable (net11.0;net10.0 only); its tests run in the normal passes. -->
+  <ItemGroup Condition="'$(TestOnNet8)' == 'true'">
+    <ProjectReference Remove="..\..\runners\Hyperbee.Migrations.Cli\Hyperbee.Migrations.Cli.csproj" />
+    <Compile Remove="FleetManifestLoaderTests.cs" />
+  </ItemGroup>
+
 </Project>

@@ -45,8 +45,7 @@ public class OpenSearchTestContainer
         // requires the initial admin password (OpenSearch 2.12+). HTTP/SSL is disabled to
         // simplify test client construction; production deploys use TLS.
 
-        var openSearchContainer = new ContainerBuilder()
-            .WithImage( ImageTag )
+        var openSearchContainer = new ContainerBuilder( ImageTag )
             .WithNetwork( network )
             .WithNetworkAliases( "opensearch" )
             .WithPortBinding( OpenSearchPort, true )

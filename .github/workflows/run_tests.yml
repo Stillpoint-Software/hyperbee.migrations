@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [net8.0, net9.0, net10.0]
+        framework: [net11.0, net10.0]
 
     steps:
       - name: Checkout
@@ -78,9 +78,11 @@ jobs:
       - name: Setup .NET SDKs
         uses: actions/setup-dotnet@v5
         with:
+          # 11.0.x builds net11.0; 8.0.x supplies the .NET 8 runtime for the
+          # TestOnNet8 step, which runs the netstandard2.1 builds.
           dotnet-version: |
+            11.0.x
             10.0.x
-            9.0.x
             8.0.x
 
       - name: Restore + Build (Hyperbee.Migrations.sln)
@@ -106,6 +108,23 @@ jobs:
               -c ${{ needs.discover.outputs.configuration }} \
               -f ${{ matrix.framework }} \
               --logger "trx;LogFileName=$(basename "$proj" .csproj)-${{ matrix.framework }}.trx" \
+              --results-directory ./TestResults
+            echo "::endgroup::"
+          done
+
+      # The netstandard2.1 builds (core, MongoDB, OpenSearch) and the net8.0 builds
+      # (Aerospike, Couchbase, Postgres) only run here: the suites execute on the
+      # .NET 8 runtime and resolve those assets, as a net8.0 consumer would.
+      - name: Unit tests on .NET 8 (netstandard2.1 and net8.0 assets)
+        if: matrix.framework == 'net10.0'
+        run: |
+          for proj in tests/Hyperbee.Migrations.Tests/Hyperbee.Migrations.Tests.csproj \
+                      tests/Hyperbee.Migrations.Squash.Tests/Hyperbee.Migrations.Squash.Tests.csproj; do
+            echo "::group::Unit on .NET 8: $proj"
+            dotnet test "$proj" \
+              -c ${{ needs.discover.outputs.configuration }} \
+              -p:TestOnNet8=true \
+              --logger "trx;LogFileName=$(basename "$proj" .csproj)-net8.0.trx" \
               --results-directory ./TestResults
             echo "::endgroup::"
           done
@@ -176,9 +195,8 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
+            11.0.x
             10.0.x
-            9.0.x
-            8.0.x
 
       # No MCR base-image warm step here. That existed because the runner
       # Dockerfiles begin with `FROM mcr.microsoft.com/dotnet/*` and an

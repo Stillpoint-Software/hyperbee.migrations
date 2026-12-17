@@ -31,10 +31,9 @@ public class MongoDbMigrationContainer
     {
         image ??= await BuildMigrationImageAsync();
 
-        return new ContainerBuilder()
+        return new ContainerBuilder( image )
             .WithCleanUp( true )
             .WithNetwork( network )
-            .WithImage( image )
             // TODO: fix connection string issue with server using IP verses network aliases
             .WithEnvironment( "MongoDb__ConnectionString", "mongodb://test:test@db:27017/" )
             .WithEnvironment( "Migrations__FromPaths__0", "./Hyperbee.Migrations.MongoDB.Samples.dll" )

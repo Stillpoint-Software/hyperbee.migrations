@@ -219,7 +219,7 @@ public class RecordStoreContractTests
         }
     }
 
-    private static async Task<IReadOnlySet<string>> CallIntersectAppliedDIM(
+    private static async Task<IReadOnlyCollection<string>> CallIntersectAppliedDIM(
         IMigrationRecordStore store, IEnumerable<string> candidateIds, CancellationToken ct )
     {
         if ( candidateIds == null )
@@ -235,7 +235,7 @@ public class RecordStoreContractTests
         return found;
     }
 
-    private static Task<IReadOnlySet<long>> CallIntersectSquashedDIM(
+    private static Task<IReadOnlyCollection<long>> CallIntersectSquashedDIM(
         IMigrationRecordStore store, IEnumerable<long> versions, CancellationToken ct )
     {
         if ( versions == null )

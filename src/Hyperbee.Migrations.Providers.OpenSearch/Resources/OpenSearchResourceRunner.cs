@@ -656,7 +656,9 @@ public class OpenSearchResourceRunner<TMigration> where TMigration : Migration
         }
 
         var activeTags = activeRaw
-            .Split( ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries )
+            .Split( ',' )
+            .Select( t => t.Trim() ) // RemoveEmptyEntries | TrimEntries, spelled out: netstandard2.1 has no TrimEntries
+            .Where( t => t.Length > 0 )
             .ToHashSet( StringComparer.Ordinal );
 
         var match = fileContexts.Any( tag => activeTags.Contains( tag ) );

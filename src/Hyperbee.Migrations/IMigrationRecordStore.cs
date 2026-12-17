@@ -57,8 +57,15 @@ public interface IMigrationRecordStore
     /// sentinel rows (<see cref="MigrationRecordKind.InProgress"/>) by their
     /// derived ids. Do NOT "optimize" an implementation to filter by
     /// <c>Kind = Migration</c> — that would silently break sentinel detection.
+    /// <para>
+    /// Return a <see cref="HashSet{T}"/>. The runner calls <c>Contains</c> on the
+    /// result, and <c>Enumerable.Contains</c> is O(1) only when the collection
+    /// implements <see cref="ICollection{T}"/>. The return type is
+    /// <see cref="IReadOnlyCollection{T}"/> rather than <c>IReadOnlySet&lt;T&gt;</c>
+    /// because the netstandard2.1 build has no <c>IReadOnlySet&lt;T&gt;</c>.
+    /// </para>
     /// </remarks>
-    async Task<IReadOnlySet<string>> IntersectWithAppliedAsync(
+    async Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
         IEnumerable<string> candidateIds,
         CancellationToken cancellationToken = default )
     {
@@ -91,7 +98,11 @@ public interface IMigrationRecordStore
     /// Reached only when the runner is reconciling a <c>Kind=Squash</c>
     /// descriptor; v2 stores without squashes never enter this path.
     /// </exception>
-    Task<IReadOnlySet<long>> IntersectWithSquashedAsync(
+    /// <remarks>
+    /// Return a <see cref="HashSet{T}"/>, for the reason given on
+    /// <see cref="IntersectWithAppliedAsync"/>.
+    /// </remarks>
+    Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
     {

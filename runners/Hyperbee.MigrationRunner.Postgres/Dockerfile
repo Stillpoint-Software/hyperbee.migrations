@@ -7,7 +7,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# SDK 11 is needed to restore: the projects also target net11.0. The image ships net10.0 (LTS).
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 # Disable Nerdbank.GitVersioning inside Docker builds
 ENV NBGV_DisableVersioning=true

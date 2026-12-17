@@ -40,8 +40,10 @@ clarifications, obvious bugs) do not need a prior issue.
 
 You need:
 
-- .NET 8, 9, and 10 SDKs installed side-by-side. The solution multi-targets all
-  three and tests run on each TFM.
+- .NET 11 SDK. The solution builds net11.0, net10.0, netstandard2.1 and net8.0;
+  tests run on net11.0 and net10.0.
+- .NET 8 runtime, for `dotnet test ... -p:TestOnNet8=true`, the run that exercises the
+  netstandard2.1 and net8.0 builds.
 - Docker engine, for Testcontainers-based integration tests.
 - Optional: local installs of Aerospike, Couchbase, MongoDB, OpenSearch, or
   PostgreSQL. Testcontainers will spin these up automatically when integration
@@ -78,8 +80,8 @@ which one you are adding to.
 
 | Tier | What it is | Where | CI |
 | --- | --- | --- | --- |
-| Unit | No I/O | `Hyperbee.Migrations.Tests`, `.Squash.Tests`, `.Cli.Tests` | Every PR, net8/9/10 |
-| Wire | Real client + real serializer, faked transport | Same projects (`*LedgerWireTests`) | Every PR, net8/9/10 |
+| Unit | No I/O | `Hyperbee.Migrations.Tests`, `.Squash.Tests`, `.Cli.Tests` | Every PR: net11, net10, and the .NET 8 runtime (`TestOnNet8`) |
+| Wire | Real client + real serializer, faked transport | Same projects (`*LedgerWireTests`) | Every PR: net11, net10, and the .NET 8 runtime (`TestOnNet8`) |
 | Integration | Real containers | `Hyperbee.Migrations.Integration.Tests` | See below |
 
 **Reach for the wire tier first.** A substituted client never serializes, so it
@@ -135,7 +137,8 @@ We use trunk-based GitHub flow:
 - Branch from `main`.
 - Branch naming: `devs/<your-name>/<short-description>` for example
   `devs/jdoe/postgres-jsonb-support`.
-- Open the PR against `main`. CI runs unit + wire tests on net8, net9, and net10,
+- Open the PR against `main`. CI runs unit + wire tests on net11 and net10, and on
+  the .NET 8 runtime against the netstandard2.1 and net8.0 builds,
   plus the `Gating` integration tier (Postgres, MongoDB, OpenSearch, Aerospike,
   multi-provider) on net10. The `LocalOnly` suite runs after merge — see
   "Test tiers" above.

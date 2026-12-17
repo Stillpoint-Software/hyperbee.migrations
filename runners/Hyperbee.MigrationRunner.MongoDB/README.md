@@ -4,7 +4,7 @@ Command-line migration runner for MongoDB. Loads migration assemblies at runtime
 
 ## Prerequisites
 
-- .NET 10 SDK
+- .NET 11 SDK (the runner targets net11.0 and net10.0)
 - A running MongoDB instance
 
 ## Configuration

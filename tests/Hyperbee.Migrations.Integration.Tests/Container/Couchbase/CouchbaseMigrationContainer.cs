@@ -29,10 +29,9 @@ public class CouchbaseMigrationContainer
     {
         image ??= await BuildMigrationImageAsync();
 
-        return new ContainerBuilder()
+        return new ContainerBuilder( image )
             .WithCleanUp( true )
             .WithNetwork( network )
-            .WithImage( image )
             .WithEnvironment( "Couchbase__ConnectionString", connectionString )
             .WithEnvironment( "Couchbase__UserName", CouchbaseBuilder.DefaultUsername )
             .WithEnvironment( "Couchbase__Password", CouchbaseBuilder.DefaultPassword )

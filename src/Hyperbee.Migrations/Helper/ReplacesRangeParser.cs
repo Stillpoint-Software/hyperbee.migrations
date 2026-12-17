@@ -22,7 +22,9 @@ internal static class ReplacesRangeParser
         if ( string.IsNullOrWhiteSpace( input ) )
             return result;
 
-        var terms = input.Split( ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries );
+        // Trim, then drop empties: the RemoveEmptyEntries | TrimEntries semantics,
+        // spelled out because netstandard2.1 has no TrimEntries.
+        var terms = input.Split( ',' ).Select( t => t.Trim() ).Where( t => t.Length > 0 );
         foreach ( var term in terms )
         {
             var dash = term.IndexOf( '-' );

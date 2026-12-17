@@ -28,6 +28,7 @@
     </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Couchbase.Extensions.DependencyInjection" />
     <PackageReference Include="Couchbase.Extensions.Locks" />
     <PackageReference Include="CouchbaseNetClient" />
@@ -51,10 +52,43 @@
       <PackagePath>\</PackagePath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <PackageReference Update="Microsoft.CodeAnalysis.CSharp.Scripting" />
     <PackageReference Update="Microsoft.SourceLink.GitHub">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
+  <!--
+    Overrides the repo-wide net11.0;net10.0;netstandard2.1. Couchbase.Extensions.Locks 5.x publishes net8.0 and net10.0 only (newest netstandard release: 2.0.0),
+    so this package cannot offer netstandard2.1. It ships net8.0 instead, so net8.0
+    and net9.0 consumers keep an asset.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!--
+      Build-only packages (SourceLink's System.IO.Hashing) and CouchbaseNetClient's
+      CBNET1001 warn on net8.0. Check the net8.0 dependency group by hand when adding
+      a runtime package here.
+    -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <!-- net8.0: pins the newest lines that still declare net8.0 support. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!--
+      The core's netstandard2.1 asset depends on Microsoft.Bcl.TimeProvider, and central
+      transitive pinning would lift it to 11.x, which has no net8.0 asset. Its
+      netstandard2.0 build then defines a second TimeProvider (CS0433). 10.0.16 ships a
+      net8.0 facade that forwards to the BCL type.
+    -->
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Hosting" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Http" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Logging.Abstractions" VersionOverride="10.0.16" />
+  </ItemGroup>
+
+
 </Project>

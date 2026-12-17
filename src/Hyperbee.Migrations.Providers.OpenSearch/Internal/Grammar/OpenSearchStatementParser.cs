@@ -42,6 +42,10 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Internal.Grammar;
 
 public sealed class OpenSearchStatementParser
 {
+    // Parlot 2 changed ZeroOrOne to return a zero-or-one element list. This keeps the
+    // Parlot 1.x contract the grammar is written against: the match, or default(T).
+    private static Parser<T> ZeroOrOneOrDefault<T>( Parser<T> parser ) => parser.Else( default(T)! );
+
     // .Eof() anchors the top-level parser so that any unconsumed trailing
     // tokens are reported as a parse error rather than silently dropped.
     // Without it, e.g. `CREATE INDEX users NO WAIT` would succeed as the
@@ -218,9 +222,9 @@ public sealed class OpenSearchStatementParser
         var createIndex = create
             .SkipAnd( index )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( ifNotExists ) )
-            .And( ZeroOrOne( bodyRef ) )
-            .And( ZeroOrOne( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( ifNotExists ) )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
+            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
             .Then( static x => (StatementAst) new CreateIndexAst(
                 IndexName: x.Item1,
                 IfNotExists: x.Item2,
@@ -233,13 +237,13 @@ public sealed class OpenSearchStatementParser
         // (UNSAFE / NO WAIT modifiers shared from above.)
 
         var reindexCore = reindex
-            .SkipAnd( ZeroOrOne( unsafeWithJustification ) )
+            .SkipAnd( ZeroOrOneOrDefault( unsafeWithJustification ) )
             .AndSkip( from )
             .And( identifier )
             .AndSkip( to )
             .And( identifier )
-            .And( ZeroOrOne( bodyRef ) )
-            .And( ZeroOrOne( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
+            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
             .Then( static x =>
             {
                 var unsafeReason = x.Item1; // null if not present
@@ -264,7 +268,7 @@ public sealed class OpenSearchStatementParser
         var dropIndex = drop
             .SkipAnd( index )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( ifExists ) )
+            .And( ZeroOrOneOrDefault( ifExists ) )
             .Then( static x => (StatementAst) new DropIndexAst(
                 IndexName: x.Item1,
                 IfExists: x.Item2
@@ -276,7 +280,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( mapping )
             .SkipAnd( on )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( bodyRef ) )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
             .Then( static x => (StatementAst) new UpdateMappingAst(
                 IndexName: x.Item1,
                 Body: x.Item2
@@ -290,9 +294,9 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( settings )
             .SkipAnd( on )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( closeFlag ) )
-            .And( ZeroOrOne( bodyRef ) )
-            .And( ZeroOrOne( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( closeFlag ) )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
+            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
             .Then( static x => (StatementAst) new UpdateSettingsAst(
                 IndexName: x.Item1,
                 Close: x.Item2,
@@ -337,8 +341,8 @@ public sealed class OpenSearchStatementParser
         var waitForHealth = wait
             .SkipAnd( @for )
             .SkipAnd( healthThreshold )
-            .And( ZeroOrOne( onIndex ) )
-            .And( ZeroOrOne( timeoutClause ) )
+            .And( ZeroOrOneOrDefault( onIndex ) )
+            .And( ZeroOrOneOrDefault( timeoutClause ) )
             .Then( static x => (StatementAst) new WaitForHealthAst(
                 Threshold: x.Item1,
                 IndexName: x.Item2,
@@ -352,7 +356,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( task )
             .SkipAnd( identifier )
             .AndSkip( complete )
-            .And( ZeroOrOne( timeoutClause ) )
+            .And( ZeroOrOneOrDefault( timeoutClause ) )
             .Then( static x => (StatementAst) new WaitUntilTaskAst(
                 TaskId: x.Item1,
                 Timeout: x.Item2 == TimeSpan.Zero ? null : x.Item2
@@ -367,7 +371,7 @@ public sealed class OpenSearchStatementParser
             .And( identifier )           // old index
             .AndSkip( to )
             .And( identifier )           // new index
-            .And( ZeroOrOne( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
             .Then( static x => (StatementAst) new AliasSwapAst(
                 Alias: x.Item1,
                 OldIndex: x.Item2,
@@ -404,7 +408,7 @@ public sealed class OpenSearchStatementParser
         var createTemplate = create
             .SkipAnd( template )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( bodyRef ) )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
             .Then( static x => (StatementAst) new CreateTemplateAst(
                 TemplateName: x.Item1,
                 Body: x.Item2
@@ -415,7 +419,7 @@ public sealed class OpenSearchStatementParser
         var createComponent = create
             .SkipAnd( component )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( bodyRef ) )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
             .Then( static x => (StatementAst) new CreateComponentAst(
                 ComponentName: x.Item1,
                 Body: x.Item2
@@ -426,7 +430,7 @@ public sealed class OpenSearchStatementParser
         var dropTemplate = drop
             .SkipAnd( template )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( ifExists ) )
+            .And( ZeroOrOneOrDefault( ifExists ) )
             .Then( static x => (StatementAst) new DropTemplateAst(
                 TemplateName: x.Item1,
                 IfExists: x.Item2
@@ -437,7 +441,7 @@ public sealed class OpenSearchStatementParser
         var dropComponent = drop
             .SkipAnd( component )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( ifExists ) )
+            .And( ZeroOrOneOrDefault( ifExists ) )
             .Then( static x => (StatementAst) new DropComponentAst(
                 ComponentName: x.Item1,
                 IfExists: x.Item2
@@ -448,7 +452,7 @@ public sealed class OpenSearchStatementParser
         var createPolicy = create
             .SkipAnd( policy )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( bodyRef ) )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
             .Then( static x => (StatementAst) new CreatePolicyAst(
                 PolicyId: x.Item1,
                 Body: x.Item2
@@ -461,7 +465,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( identifier )
             .AndSkip( to )
             .And( indexPattern )
-            .And( ZeroOrOne( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
             .Then( static x => (StatementAst) new ApplyPolicyAst(
                 PolicyId: x.Item1,
                 IndexPattern: x.Item2,
@@ -477,7 +481,7 @@ public sealed class OpenSearchStatementParser
         var dropPolicy = drop
             .SkipAnd( policy )
             .SkipAnd( identifier )
-            .And( ZeroOrOne( ifExists ) )
+            .And( ZeroOrOneOrDefault( ifExists ) )
             .Then( static x => (StatementAst) new DropPolicyAst(
                 PolicyId: x.Item1,
                 IfExists: x.Item2
@@ -494,7 +498,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( from )
             .SkipAnd( index )
             .SkipAnd( indexPattern )
-            .And( ZeroOrOne( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
             .Then( static x => (StatementAst) new DetachPolicyAst(
                 IndexPattern: x.Item1,
                 NoWaitJustification: x.Item2
@@ -541,9 +545,9 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( identifier )                           // src
             .AndSkip( to )
             .And( identifier )                               // dst
-            .And( ZeroOrOne( migrateBodySource ) )
-            .And( ZeroOrOne( viaAlias ) )
-            .And( ZeroOrOne( timeoutClause ) )
+            .And( ZeroOrOneOrDefault( migrateBodySource ) )
+            .And( ZeroOrOneOrDefault( viaAlias ) )
+            .And( ZeroOrOneOrDefault( timeoutClause ) )
             .Then( static x =>
             {
                 var src = x.Item1;
