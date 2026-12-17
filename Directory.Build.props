@@ -33,6 +33,12 @@
   </PropertyGroup>
 
   <!-- Pull README & LICENSE into the package root -->
+  <!-- IReadOnlySet<T> on net10.0+, IReadOnlyCollection<T> on the netstandard2.1 build.
+       See the file for why every project needs it. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)build/ReadOnlySetAliases.cs" Link="Properties/ReadOnlySetAliases.cs" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Link="README.md" />
     <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="\" Link="LICENSE" />

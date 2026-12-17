@@ -84,7 +84,7 @@ public sealed class OpenSearchSnapshotCanonicalizer : ISnapshotCanonicalizer
     // an operator's body containing a field of the same name is also stripped;
     // documented as a v3.0 limitation. Path-specific overrides can be added
     // post-v3.0 if operator feedback warrants.
-    internal static readonly IReadOnlyCollection<string> Ephemerals = new HashSet<string>( StringComparer.Ordinal )
+    internal static readonly ReadOnlyIdSet Ephemerals = new HashSet<string>( StringComparer.Ordinal )
     {
         "creation_date",
         "uuid",

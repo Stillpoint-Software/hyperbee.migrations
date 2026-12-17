@@ -165,7 +165,7 @@ internal class MongoDBRecordStore : IMigrationRecordStore
     internal static FilterDefinition<MigrationRecord> BuildAppliedFilter( string[] recordIds )
         => Builders<MigrationRecord>.Filter.In( x => x.Id, recordIds );
 
-    public async Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
+    public async Task<ReadOnlyIdSet> IntersectWithAppliedAsync(
         IEnumerable<string> candidateIds,
         CancellationToken cancellationToken = default )
     {
@@ -205,7 +205,7 @@ internal class MongoDBRecordStore : IMigrationRecordStore
         return found;
     }
 
-    public async Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
+    public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
     {

@@ -78,17 +78,17 @@ public class ReconciliationTests
             return Task.FromResult( WriteOutcome.Created );
         }
 
-        public Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
+        public Task<ReadOnlyIdSet> IntersectWithAppliedAsync(
             IEnumerable<string> candidateIds,
             CancellationToken cancellationToken = default )
         {
             var found = new HashSet<string>(
                 candidateIds.Where( id => Rows.ContainsKey( id ) ),
                 StringComparer.Ordinal );
-            return Task.FromResult<IReadOnlyCollection<string>>( found );
+            return Task.FromResult<ReadOnlyIdSet>( found );
         }
 
-        public Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
+        public Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
             IEnumerable<long> versions,
             CancellationToken cancellationToken = default )
         {
@@ -104,7 +104,7 @@ public class ReconciliationTests
                         covered.Add( v );
                 }
             }
-            return Task.FromResult<IReadOnlyCollection<long>>( covered );
+            return Task.FromResult<ReadOnlyVersionSet>( covered );
         }
 
         private sealed class NullDisposable : IDisposable

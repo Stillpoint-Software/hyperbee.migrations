@@ -462,7 +462,7 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
         }
     }
 
-    public async Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
+    public async Task<ReadOnlyIdSet> IntersectWithAppliedAsync(
         IEnumerable<string> candidateIds,
         CancellationToken cancellationToken = default )
     {
@@ -519,7 +519,7 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
         return found;
     }
 
-    public async Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
+    public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
     {

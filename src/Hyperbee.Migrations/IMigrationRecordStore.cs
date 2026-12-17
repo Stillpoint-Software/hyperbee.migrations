@@ -58,14 +58,14 @@ public interface IMigrationRecordStore
     /// derived ids. Do NOT "optimize" an implementation to filter by
     /// <c>Kind = Migration</c> — that would silently break sentinel detection.
     /// <para>
-    /// Return a <see cref="HashSet{T}"/>. The runner calls <c>Contains</c> on the
-    /// result, and <c>Enumerable.Contains</c> is O(1) only when the collection
-    /// implements <see cref="ICollection{T}"/>. The return type is
-    /// <see cref="IReadOnlyCollection{T}"/> rather than <c>IReadOnlySet&lt;T&gt;</c>
-    /// because the netstandard2.1 build has no <c>IReadOnlySet&lt;T&gt;</c>.
+    /// Returns <c>IReadOnlySet&lt;T&gt;</c> on net10.0 and later. The netstandard2.1
+    /// build, which net8.0 and net9.0 applications use, has no <c>IReadOnlySet&lt;T&gt;</c>
+    /// and returns <see cref="IReadOnlyCollection{T}"/> instead. Return a
+    /// <see cref="HashSet{T}"/> either way: the runner calls <c>Contains</c> on the
+    /// result, and <c>Enumerable.Contains</c> is O(1) only on an <see cref="ICollection{T}"/>.
     /// </para>
     /// </remarks>
-    async Task<IReadOnlyCollection<string>> IntersectWithAppliedAsync(
+    async Task<ReadOnlyIdSet> IntersectWithAppliedAsync(
         IEnumerable<string> candidateIds,
         CancellationToken cancellationToken = default )
     {
@@ -102,7 +102,7 @@ public interface IMigrationRecordStore
     /// Return a <see cref="HashSet{T}"/>, for the reason given on
     /// <see cref="IntersectWithAppliedAsync"/>.
     /// </remarks>
-    Task<IReadOnlyCollection<long>> IntersectWithSquashedAsync(
+    Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
     {

@@ -26,7 +26,9 @@
     <PackageVersion Include="MongoDB.Bson" Version="3.14.1" />
     <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
     <!-- Postgres Provider -->
-    <PackageVersion Include="Npgsql" Version="11.0.0" />
+    <!-- Npgsql 11 puts Npgsql types in Hyperbee.Migrations.Providers.Postgres's public API
+         under a new major, so it waits for a Postgres-only major release (ADR-0032). -->
+    <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Npgsql.DependencyInjection" Version="10.0.4" />
     <!-- Logging (Serilog) -->
     <PackageVersion Include="Serilog" Version="4.4.2" />

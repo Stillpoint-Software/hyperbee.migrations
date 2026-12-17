@@ -84,7 +84,7 @@ public sealed class MongoDBSnapshotCanonicalizer : ISnapshotCanonicalizer
 
     // Ephemerals stripped at every nesting level inside any JSON body.
     // Per the docstring above; matched by simple-name regardless of JSON path.
-    internal static readonly IReadOnlyCollection<string> Ephemerals = new HashSet<string>( StringComparer.Ordinal )
+    internal static readonly ReadOnlyIdSet Ephemerals = new HashSet<string>( StringComparer.Ordinal )
     {
         "uuid",
         "readOnly",
