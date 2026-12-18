@@ -23,8 +23,12 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting"  />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
-    <PackageReference Include="Npgsql" />
-    <PackageReference Include="Npgsql.DependencyInjection" />
+    <!--
+      Npgsql 11 publishes net10.0 only. The central version stays at 10.0.4, the net8.0
+      floor, because a change to Directory.Packages.props republishes every package
+      (ADR-0032). The net8.0 block below keeps 10.0.4.
+    -->
+    <PackageReference Include="Npgsql" VersionOverride="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -57,10 +61,9 @@
   </ItemGroup>
 
   <!--
-    Overrides the repo-wide net11.0;net10.0;netstandard2.1. Npgsql publishes no
-    netstandard build (10.x targets net8.0, net9.0 and net10.0), so this package
-    cannot offer netstandard2.1. It ships net8.0 instead, so net8.0 and net9.0
-    consumers keep an asset.
+    Overrides the repo-wide net11.0;net10.0;netstandard2.1. Npgsql 11 publishes net10.0 only; Npgsql 10.0.4 is the newest line with a net8.0 asset,
+    so this package cannot offer netstandard2.1. It ships net8.0 instead, so net8.0
+    and net9.0 consumers keep an asset.
   -->
   <PropertyGroup>
     <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
@@ -84,9 +87,16 @@
       net8.0 facade that forwards to the BCL type.
     -->
     <PackageReference Include="Microsoft.Bcl.TimeProvider" VersionOverride="10.0.16" />
+    <!--
+      Npgsql 11 folded AddNpgsqlDataSource into Npgsql itself, so net10.0 and net11.0
+      need no separate package (referencing it there makes the call ambiguous, CS0121).
+      The net8.0 build stays on Npgsql 10.0.4 and still needs it.
+    -->
+    <PackageReference Include="Npgsql.DependencyInjection" />
     <PackageReference Update="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="10.0.16" />
     <PackageReference Update="Microsoft.Extensions.Hosting" VersionOverride="10.0.16" />
     <PackageReference Update="Microsoft.Extensions.Logging.Abstractions" VersionOverride="10.0.16" />
+    <PackageReference Update="Npgsql" VersionOverride="10.0.4" />
   </ItemGroup>
 
 

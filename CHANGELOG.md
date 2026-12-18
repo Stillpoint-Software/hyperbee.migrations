@@ -5,6 +5,31 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — Postgres 5.0.0: Npgsql 11
+
+Applies to `Hyperbee.Migrations.Providers.Postgres` and
+`Hyperbee.Migrations.Providers.Postgres.Squash`, which move to 5.0.0. Every other package
+stays on 4.1.0. This is a major release because Npgsql types such as `NpgsqlDataSource` are
+part of the Postgres provider's public API.
+
+### Changed
+
+- **Npgsql 11.0.0 on net10.0 and net11.0.** The net8.0 build, which net8.0 and net9.0
+  applications use, stays on Npgsql 10.0.4, because Npgsql 11 ships no net8.0 asset.
+- **No `Npgsql.DependencyInjection` dependency on net10.0 and net11.0.** Npgsql 11 includes
+  `AddNpgsqlDataSource` itself. The net8.0 build still depends on
+  `Npgsql.DependencyInjection` 10.0.4.
+
+### Who needs to change code
+
+- **Apps on net10.0 or net11.0 that reference `Npgsql.DependencyInjection` directly:**
+  remove that reference. With it and Npgsql 11 both present, `AddNpgsqlDataSource` is
+  ambiguous (CS0121).
+- **Apps on net10.0 or net11.0 that pin Npgsql 10.x:** move to Npgsql 11. Otherwise NuGet
+  reports a package downgrade (NU1605).
+- **Code that calls Npgsql directly:** check Npgsql 11's breaking changes in its release notes.
+- **Apps on net8.0 or net9.0:** no change.
+
 ## [4.1.0] — 2026-12-17 — Dependency refresh, net11.0 + netstandard2.1
 
 **From 4.1.0, each package has its own version** ([ADR-0032](docs/decisions/0032-per-package-versioning.md)).

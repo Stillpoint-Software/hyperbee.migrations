@@ -17,17 +17,23 @@ central package list in `Directory.Packages.props`.
 
 ## .NET runtimes
 
-| Runtime          | Status    |
-|------------------|-----------|
-| .NET 8.0 (LTS)   | Supported |
-| .NET 9.0 (STS)   | Supported |
-| .NET 10.0 (LTS)  | Supported |
+| Runtime          | Status    | Build the application resolves |
+|------------------|-----------|--------------------------------|
+| .NET 11.0 (STS)  | Supported | `net11.0`                      |
+| .NET 10.0 (LTS)  | Supported | `net10.0`                      |
+| .NET 9.0 (STS)   | Works     | `netstandard2.1` or `net8.0`   |
+| .NET 8.0 (LTS)   | Works     | `netstandard2.1` or `net8.0`   |
 
-The core library and every provider package multi-target `net8.0`,
-`net9.0`, and `net10.0`. The unit test matrix runs against all three
-target frameworks on every push and pull request, so a passing build
-implies coverage on the full set rather than just the most recent
-runtime.
+The core library and the MongoDB and OpenSearch packages target `net11.0`,
+`net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, and Postgres
+packages target `net11.0`, `net10.0`, and `net8.0`, because their database
+clients publish no netstandard build. .NET 8.0 and 9.0 reached end of
+support on 2026-11-10; applications on them keep working through those
+downlevel builds.
+
+CI runs the unit tests on `net11.0` and `net10.0`, and again on the .NET 8
+runtime against the downlevel builds. Integration tests run on `net10.0`
+(ADR-0031).
 
 ## Provider servers
 
@@ -41,49 +47,53 @@ the floor as a soft guarantee and validate against their own fixtures.
 | Provider   | Tested against                          | Minimum supported | Notes                                                                                                                                                              |
 |------------|-----------------------------------------|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Aerospike  | `aerospike/aerospike-server:latest` (CE 7+) | 6.x               | Lock and ledger sets are created on first run. The namespace must allow records with TTL -- set `DEFAULT_TTL > 0` if using the official Docker image (see test container).         |
-| Couchbase  | `couchbase/server:enterprise-7.6.4` (Testcontainers default) | 7.0               | Provider creates bucket / scope / collection on first run. The configured user needs roles with bucket-create and collection-create.                               |
-| MongoDB    | `mongo:7.0` (Testcontainers default)    | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
+| Couchbase  | `couchbase:community-7.6.2`             | 7.0               | Provider creates bucket / scope / collection on first run. The configured user needs roles with bucket-create and collection-create.                               |
+| MongoDB    | `mongo:6.0`                             | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
 | OpenSearch | `opensearchproject/opensearch:2.18.0`   | 2.0               | AWS Managed OpenSearch is supported via the AWS extension package using SigV4 auth. The bootstrap probes `_plugins/_ism` vs `_opendistro/_ism` for AWS domain compatibility. |
-| PostgreSQL | `postgres:15.1` (Testcontainers default) | 14                | The configured role needs `CREATE` on the target schema during `InitializeAsync` so the runner can create its ledger table.                                        |
+| PostgreSQL | `postgres:15.1`                         | 14                | The configured role needs `CREATE` on the target schema during `InitializeAsync` so the runner can create its ledger table.                                        |
 
 ## Client SDK package versions
 
-These are the central-managed versions in `Directory.Packages.props`.
+These are the central-managed versions in `Directory.Packages.props`,
+except Npgsql 11, which the two Postgres packages set in their own project
+files.
 Override at the project level only when a specific consumer constraint
 requires it; mismatches between the runner and the provider library are
 not supported.
 
 | Package                                       | Version |
 |-----------------------------------------------|---------|
-| Aerospike.Client                              | 8.2.0   |
-| CouchbaseNetClient                            | 3.8.1   |
-| Couchbase.Extensions.DependencyInjection      | 3.8.1   |
-| Couchbase.Extensions.Locks                    | 2.1.0   |
-| MongoDB.Driver                                | 3.6.0   |
-| MongoDB.Bson                                  | 3.6.0   |
+| Aerospike.Client                              | 8.6.0   |
+| CouchbaseNetClient                            | 3.10.2  |
+| Couchbase.Extensions.DependencyInjection      | 3.10.2  |
+| Couchbase.Extensions.Locks                    | 5.0.1   |
+| MongoDB.Driver                                | 3.14.1  |
+| MongoDB.Bson                                  | 3.14.1  |
 | OpenSearch.Client                             | 2.4.0   |
 | OpenSearch.Net                                | 2.4.0   |
 | OpenSearch.Net.Auth.AwsSigV4                  | 2.4.0   |
-| AWSSDK.Core (OpenSearch.Aws only)             | 4.1.1.2 |
-| AWSSDK.SecurityToken (OpenSearch.Aws only)    | 4.1.1   |
-| Npgsql                                        | 10.0.1  |
-| Npgsql.DependencyInjection                    | 10.0.1  |
+| AWSSDK.Core (OpenSearch.Aws only)             | 4.1.100 |
+| AWSSDK.SecurityToken (OpenSearch.Aws only)    | 4.1.100 |
+| Npgsql (`net10.0`, `net11.0`)                 | 11.0.0  |
+| Npgsql (`net8.0`)                             | 10.0.4  |
+| Npgsql.DependencyInjection (`net8.0` only)    | 10.0.4  |
 
 ## NuGet versioning policy
 
-- The library uses semantic versioning. Major versions ship breaking API
-  changes.
-- Provider packages move in lockstep with the core `Hyperbee.Migrations`
-  package on major version bumps, so a single major across the whole
-  solution is the unit of upgrade.
+- Each package uses semantic versioning and has its own version
+  (ADR-0032). A release publishes only the packages that changed, so the
+  packages in one application can carry different versions.
+- Each provider package declares the lowest `Hyperbee.Migrations` it
+  needs. A provider's major version never trails the major of the core
+  package it references.
 - Patch and minor versions add behavior without breaking source
   compatibility.
 - The client SDK versions above are published as **minimums**, not caps:
   NuGet resolves the highest version anything in the consuming app asks
   for. When a client SDK ships a new major version whose types appear in
   our public API (for example `ConnectionSettings` and `AWSCredentials` on
-  the OpenSearch factories), adopting it is a major release, and per the
-  lockstep rule above every package takes the new major.
+  the OpenSearch factories), adopting it is a major release of that
+  provider only. Npgsql 11 moved the Postgres packages to 5.0 this way.
 - See [CHANGELOG.md](https://github.com/Stillpoint-Software/hyperbee.migrations/blob/main/CHANGELOG.md)
   for release-by-release detail.
 
