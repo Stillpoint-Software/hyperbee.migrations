@@ -5,10 +5,11 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] — dependency patches
+## [4.1.1 / Postgres 5.0.1] — 2026-12-19 — Dependency patches
 
-Every package gets a new patch version, because each package's version filter includes
-`Directory.Packages.props` (ADR-0032). No API changes.
+Every package moves to a new patch version: 4.1.1, and 5.0.1 for the two Postgres
+packages, because each package's version filter includes `Directory.Packages.props`
+(ADR-0032). No API changes.
 
 ### Changed
 
