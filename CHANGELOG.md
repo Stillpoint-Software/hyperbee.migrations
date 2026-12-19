@@ -5,6 +5,18 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — dependency patches
+
+Every package gets a new patch version, because each package's version filter includes
+`Directory.Packages.props` (ADR-0032). No API changes.
+
+### Changed
+
+- **MongoDB.Driver and MongoDB.Bson 3.14.1 → 3.14.2**, used by the MongoDB providers.
+- **AWSSDK.Core 4.1.100 → 4.1.100.2 and AWSSDK.SecurityToken 4.1.100 → 4.1.100.1**, used by
+  `Hyperbee.Migrations.Providers.OpenSearch.Aws`.
+- **FluentAssertions 8.11.0 → 8.12.0**, in the tests only; no package ships it.
+
 ## [Postgres 5.0.0] — 2026-12-18 — Npgsql 11
 
 Applies to `Hyperbee.Migrations.Providers.Postgres` and
