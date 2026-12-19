@@ -18,6 +18,9 @@
     <Deterministic>true</Deterministic>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- FluentAssertions 8.12+ otherwise copies an AI-agent skill into .agents/ at the
+         repo root on every build, leaving an untracked folder behind. -->
+    <FluentAssertionsSkill>false</FluentAssertionsSkill>
   </PropertyGroup>
 
   <!-- Package metadata applied only to packable projects -->
