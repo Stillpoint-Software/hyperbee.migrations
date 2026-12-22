@@ -52,5 +52,6 @@
   <Project Path="src/Hyperbee.Migrations.Providers.MongoDB.Squash/Hyperbee.Migrations.Providers.MongoDB.Squash.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Postgres/Hyperbee.Migrations.Providers.Postgres.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Postgres.Squash/Hyperbee.Migrations.Providers.Postgres.Squash.csproj" />
+  <Project Path="src/Hyperbee.Migrations.Providers.Sqlite/Hyperbee.Migrations.Providers.Sqlite.csproj" />
   <Project Path="src/Hyperbee.Migrations/Hyperbee.Migrations.csproj" />
 </Solution>

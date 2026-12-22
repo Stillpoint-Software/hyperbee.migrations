@@ -5,6 +5,42 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — SQLite provider
+
+Adds a sixth provider. Every other package also takes a new patch version, because this
+change edits `Directory.Packages.props` and each package's version filter includes it
+(ADR-0032).
+
+### Added
+
+- **`Hyperbee.Migrations.Providers.Sqlite`**, built on `Microsoft.Data.Sqlite`. Ledger
+  table, lock table with expired-lock takeover, raw `.sql` and `.pql` resources via
+  `SqliteResourceRunner`, and transaction-scoped apply (ADR-0028) over a single
+  connection. Targets `net11.0;net10.0;netstandard2.1`, so net8.0 and net9.0 consumers
+  resolve the netstandard asset.
+- **`AddSqliteConnection( connectionString )`**, which registers the
+  `SqliteConnectionFactory` the runner opens connections from. `Microsoft.Data.Sqlite`
+  ships no data-source type and no DI extension, so unlike the other five providers there
+  is no consumer-registered client to pick up; subclass `SqliteConnectionFactory` to apply
+  connection-scoped pragmas.
+
+### Not included
+
+- **Squash code generation for SQLite.** `IntersectWithSquashedAsync` and the rest of the
+  ledger primitives are implemented, so a ledger carrying `Kind=Squash` rows reconciles
+  correctly, but there is no SQLite snapshot strategy, statement splitter, classifier or
+  topology signature, so `hyperbee-migrations squash` has no SQLite provider to dispatch
+  to.
+
+### Notes
+
+- **There is no `SchemaName` option.** SQLite has no schemas; the database file named by
+  the connection string is the namespace. Set `TableName`, `LockName` and `ReplacesName`
+  when the ledger shares a file with application tables.
+- **`Replaces` is a child table, not a column.** SQLite has no array type, so the
+  `bigint[]` the Postgres ledger uses is normalized into
+  `migration_ledger_replaces (record_id, version)`, indexed on `version`.
+
 ## [4.1.1 / Postgres 5.0.1] — 2026-12-19 — Dependency patches
 
 Every package moves to a new patch version: 4.1.1, and 5.0.1 for the two Postgres

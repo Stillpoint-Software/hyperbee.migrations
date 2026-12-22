@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Squashing Migrations
-nav_order: 14
+nav_order: 15
 ---
 
 # Squashing Migrations
