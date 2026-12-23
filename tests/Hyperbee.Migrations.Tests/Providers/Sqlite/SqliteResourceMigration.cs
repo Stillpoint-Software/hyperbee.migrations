@@ -1,4 +1,4 @@
-namespace Hyperbee.Migrations.Tests.Providers.Sqlite;
+﻿namespace Hyperbee.Migrations.Tests.Providers.Sqlite;
 
 // Fixture for SqliteResourceRunner: it exists so Migration.VersionedName<T> resolves
 // the embedded `widget.sql` resource. The tests construct SqliteResourceRunner

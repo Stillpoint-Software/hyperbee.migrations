@@ -1,4 +1,4 @@
-using Hyperbee.Migrations.Resources;
+﻿using Hyperbee.Migrations.Resources;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 

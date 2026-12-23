@@ -1,4 +1,4 @@
-namespace Hyperbee.Migrations.Providers.Sqlite;
+﻿namespace Hyperbee.Migrations.Providers.Sqlite;
 
 /// <summary>
 /// Options for the SQLite provider.

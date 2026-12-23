@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Hyperbee.Migrations.Providers.Sqlite;
 using Hyperbee.Migrations.Providers.Sqlite.Resources;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -51,7 +51,7 @@ public class SqliteTransactionScopeTests
             }
 
             // The journal write, enrolled in the same transaction.
-            ( await store.WriteAsync( Record( "1000.widgets" ), WritePrecondition.MustNotExist ) )
+            (await store.WriteAsync( Record( "1000.widgets" ), WritePrecondition.MustNotExist ))
                 .Should().Be( WriteOutcome.Created );
 
             await scope.RollbackAsync();

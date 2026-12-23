@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Hyperbee.Migrations.Providers.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -48,8 +48,8 @@ public class SqliteRecordStoreTests
             "('migration_ledger', 'migration_ledger_replaces', 'migration_ledger_lock', 'ix_migration_ledger_replaces_version')" )
             .Should().Be( 4 );
 
-        ( await store.WriteAsync( Record( "1000.first" ) ) ).Should().Be( WriteOutcome.Created );
-        ( await store.ExistsAsync( "1000.first" ) ).Should().BeTrue();
+        (await store.WriteAsync( Record( "1000.first" ) )).Should().Be( WriteOutcome.Created );
+        (await store.ExistsAsync( "1000.first" )).Should().BeTrue();
     }
 
     // The adoption path this provider exists for: a ledger table a hand-written
@@ -75,7 +75,7 @@ public class SqliteRecordStoreTests
         var store = CreateStore( database );
         await store.InitializeAsync();
 
-        ( await store.WriteAsync( Record( "1000.adopted", checksum: "sha256:adopted" ) ) )
+        (await store.WriteAsync( Record( "1000.adopted", checksum: "sha256:adopted" ) ))
             .Should().Be( WriteOutcome.Created );
 
         var read = await store.ReadAsync( "1000.adopted" );
@@ -122,7 +122,7 @@ public class SqliteRecordStoreTests
         outcome.Should().Be( WriteOutcome.PreconditionFailed );
 
         // And the stored row is still the original: a failed precondition writes nothing.
-        ( await store.ReadAsync( "1000.drift" ) ).Checksum.Should().Be( "sha256:original" );
+        (await store.ReadAsync( "1000.drift" )).Checksum.Should().Be( "sha256:original" );
     }
 
     // ---- IntersectWithAppliedAsync ----------------------------------------
@@ -224,7 +224,7 @@ public class SqliteRecordStoreTests
         var read = await store.ReadAsync( "1005.squash" );
         read.Replaces.Should().BeEquivalentTo( new[] { 1000L, 1001L } );
 
-        ( await store.IntersectWithSquashedAsync( [1002L] ) ).Should().BeEmpty();
+        (await store.IntersectWithSquashedAsync( [1002L] )).Should().BeEmpty();
     }
 
     // MUTANT KILLED: delete only the ledger row and leave the child rows behind.
@@ -241,7 +241,7 @@ public class SqliteRecordStoreTests
         await store.DeleteAsync( "1005.squash" );
 
         database.ScalarCount( "SELECT count(*) FROM migration_ledger_replaces" ).Should().Be( 0 );
-        ( await store.IntersectWithSquashedAsync( [1000L] ) ).Should().BeEmpty();
+        (await store.IntersectWithSquashedAsync( [1000L] )).Should().BeEmpty();
     }
 
     // ---- locking -----------------------------------------------------------

@@ -1,4 +1,4 @@
-using Hyperbee.Migrations.Providers.Sqlite;
+﻿using Hyperbee.Migrations.Providers.Sqlite;
 using Microsoft.Data.Sqlite;
 
 namespace Hyperbee.Migrations.Tests.Providers.Sqlite;
