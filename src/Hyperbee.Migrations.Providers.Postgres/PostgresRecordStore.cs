@@ -33,33 +33,29 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
     {
         _logger.LogDebug( "Running {action}", nameof( CreateLockAsync ) );
 
-        var getLockCommand = _dataSource.CreateCommand( GetMigrationLock() );
-        var migrationLock = await getLockCommand.ExecuteScalarAsync();
-        if ( migrationLock is DateTimeOffset releaseOn )
-        {
-            _logger.LogWarning( "{action} Lock already exists", nameof( CreateLockAsync ) );
-
-            if ( releaseOn < DateTime.UtcNow )
-            {
-                _logger.LogInformation( "{action} Lock expired on {releaseOn}", nameof( CreateLockAsync ), releaseOn );
-                var command = _dataSource.CreateCommand( DeleteMigrationLock() );
-                command.ExecuteNonQuery();
-            }
-            else
-            {
-                throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
-            }
-        }
+        // The acquired row's locked_on, which identifies this acquisition on release. A
+        // takeover needs the previous release_on to have passed, so a successor's
+        // locked_on is always later than ours.
+        DateTime? lockedOn = null;
 
         try
         {
-            var command = _dataSource.CreateCommand( InsertMigrationLock( _options.LockMaxLifetime ) );
-            await command.ExecuteNonQueryAsync();
+            await using var command = _dataSource.CreateCommand( AcquireMigrationLock( _options.LockMaxLifetime ) );
+            await using var reader = await command.ExecuteReaderAsync().ConfigureAwait( false );
+
+            if ( await reader.ReadAsync().ConfigureAwait( false ) )
+                lockedOn = reader.GetFieldValue<DateTime>( 0 );
         }
         catch ( Exception ex )
         {
             _logger.LogError( ex, "{action} unable to create database lock", nameof( CreateLockAsync ) );
             throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable.", ex );
+        }
+
+        if ( lockedOn == null )
+        {
+            _logger.LogWarning( "{action} Lock already exists", nameof( CreateLockAsync ) );
+            throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
         }
 
         return new Disposable( () =>
@@ -68,7 +64,8 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
 
             try
             {
-                var command = _dataSource.CreateCommand( DeleteMigrationLock() );
+                using var command = _dataSource.CreateCommand( ReleaseMigrationLock() );
+                command.Parameters.AddWithValue( "lockedOn", NpgsqlDbType.Timestamp, lockedOn.Value );
                 command.ExecuteNonQuery();
             }
             catch ( Exception ex )
@@ -319,12 +316,21 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
 
     private string DeleteMigrationRecord( string recordId ) => $"DELETE FROM {MigrationTableName} WHERE record_id = '{recordId}'";
 
-    private string GetMigrationLock() => $"SELECT release_on FROM {LockTableName} LIMIT 1";
+    // One statement, so the expiry check and the write it guards cannot interleave with
+    // another runner. Inserts when the table is empty and takes the row over only when it
+    // has expired; a live lock returns no row. Expiry is judged by the server's clock.
+    private string AcquireMigrationLock( TimeSpan maxLifetime ) =>
+        $"""
+         INSERT INTO {LockTableName} AS held (id, locked_on, release_on)
+         VALUES (1, NOW(), NOW() + INTERVAL '{maxLifetime.TotalSeconds} SECONDS')
+         ON CONFLICT (id) DO UPDATE SET locked_on = EXCLUDED.locked_on, release_on = EXCLUDED.release_on
+             WHERE held.release_on < NOW()
+         RETURNING locked_on
+         """;
 
-    private string InsertMigrationLock( TimeSpan maxLifetime ) => $"INSERT INTO {LockTableName} (id, locked_on, release_on) VALUES (1, NOW(), NOW() + INTERVAL '{maxLifetime.TotalSeconds} SECONDS')";
-
-    private string DeleteMigrationLock() => $"DELETE FROM {LockTableName}";
-
+    // Scoped to one acquisition, so a runner that outlived its lock cannot delete the
+    // row its successor now holds.
+    private string ReleaseMigrationLock() => $"DELETE FROM {LockTableName} WHERE id = 1 AND locked_on = @lockedOn";
 
     private sealed class Disposable( Action dispose ) : IDisposable
     {
