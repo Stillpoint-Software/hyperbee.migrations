@@ -72,7 +72,7 @@ Three tables, created idempotently by `InitializeAsync`:
 | --- | --- |
 | `migration_ledger` | One row per applied migration: `record_id`, `run_on`, `checksum`, `kind` |
 | `migration_ledger_replaces` | One row per (squash record, replaced version) pair, indexed on `version` |
-| `migration_ledger_lock` | At most one row, id 1, with `locked_on` and `release_on` |
+| `migration_ledger_lock` | At most one row, id 1, with `owner`, `locked_on` and `release_on` |
 
 SQLite has no array type, so the `Replaces` set that Postgres keeps in a `bigint[]` column is normalized into its own table here. Transitive squash reconciliation then becomes an indexed join rather than an array-overlap scan.
 
@@ -84,7 +84,14 @@ If a table with the configured name already exists -- a hand-written runner's jo
 
 ## Locking
 
-The lock table works as it does for Postgres: a single row with an expiry, taken over by the next runner once `release_on` has passed. SQLite serializes writers within one database, but that guarantee is per write, not per run -- two processes can still interleave whole migrations -- so the lock remains load-bearing rather than merely consistent with the other providers.
+The lock table holds a single row with an expiry, taken over by the next runner once `release_on` has passed. SQLite serializes writers within one database, but that guarantee is per write, not per run -- two processes can still interleave whole migrations -- so the lock remains load-bearing rather than merely consistent with the other providers.
+
+Two details differ from the Postgres provider, both of which matter when runners overlap:
+
+- **Acquisition is a single statement.** An `INSERT ... ON CONFLICT (id) DO UPDATE ... WHERE release_on < @now` inserts the row when the table is empty and takes it over only when the stored expiry has already passed. Zero rows affected means a live lock, which raises `MigrationLockUnavailableException`. Reading the row and then writing it as separate statements would let two runners that both read an expired row each decide to take it over.
+- **Each acquisition carries an `owner` token**, and release is `DELETE ... WHERE id = 1 AND owner = @owner`. A runner that outlived its own lock therefore cannot delete the row its successor has taken over.
+
+Release runs from a synchronous `Dispose`, but it still opens its connection through `SqliteConnectionFactory.OpenConnectionAsync`, so a subclass's pragmas apply to it like any other connection.
 
 ## Transaction-scoped apply
 

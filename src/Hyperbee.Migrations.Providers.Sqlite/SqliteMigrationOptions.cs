@@ -27,7 +27,10 @@ public class SqliteMigrationOptions : MigrationOptions
     /// <summary>The ledger table. One row per applied migration.</summary>
     public string TableName { get; set; }
 
-    /// <summary>The lock table. At most one row, id 1.</summary>
+    /// <summary>
+    /// The lock table. At most one row, id 1, carrying the holder's owner token
+    /// alongside its acquisition and expiry timestamps.
+    /// </summary>
     public string LockName { get; set; }
 
     /// <summary>
@@ -39,6 +42,8 @@ public class SqliteMigrationOptions : MigrationOptions
 
     /// <summary>
     /// How long a lock row stays valid before another runner may take it over.
+    /// Takeover is a single statement guarded on the stored expiry, so exactly one
+    /// of several runners that all find the row expired acquires it.
     /// </summary>
     public TimeSpan LockMaxLifetime { get; set; }
 

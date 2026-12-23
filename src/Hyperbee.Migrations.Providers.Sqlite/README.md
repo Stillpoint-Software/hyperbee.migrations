@@ -66,7 +66,7 @@ Data Source=file:migrations?mode=memory&cache=shared
 | --- | --- | --- |
 | Ledger namespace | `SchemaName` + table | the database file; no schemas, so no `SchemaName` option |
 | `Replaces` storage | `bigint[]` column, GIN array-overlap query | child table `migration_ledger_replaces`, indexed join |
-| Lock | lock table, expired-lock takeover | same |
+| Lock | lock table, expired-lock takeover | same table shape plus an `owner` token; acquisition is one `ON CONFLICT ... WHERE release_on < now` statement and release is scoped to the owner |
 | Transaction-scoped apply | yes | yes |
 | Squash code generation | `pg_dump` snapshot strategy | **not implemented** |
 

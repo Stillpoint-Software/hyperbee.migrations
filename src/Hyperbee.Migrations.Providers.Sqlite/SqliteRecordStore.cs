@@ -176,6 +176,16 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
     {
         _logger.LogDebug( "Running {action}", nameof( CreateLockAsync ) );
 
+        // Each acquisition carries its own token. Release is scoped to that token, so a
+        // runner that outlived its own lock cannot delete the row its successor took
+        // over. The row is pinned to id 1, so the token is what distinguishes holders.
+        var owner = Guid.NewGuid().ToString( "N" );
+
+        // A diagnostic read, kept only to preserve the log messages the other providers
+        // emit. It is deliberately NOT a guard: by the time the acquire below runs,
+        // another runner may have taken the row over, and the acquire's own WHERE
+        // clause is what decides the outcome. A stale read can therefore only make the
+        // log text stale, never let two runners hold the lock.
         await using ( var connection = await _connectionFactory.OpenConnectionAsync().ConfigureAwait( false ) )
         {
             await using var getLockCommand = connection.CreateCommand();
@@ -189,37 +199,42 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
                 _logger.LogWarning( "{action} Lock already exists", nameof( CreateLockAsync ) );
 
                 if ( releaseOn < DateTimeOffset.UtcNow )
-                {
                     _logger.LogInformation( "{action} Lock expired on {releaseOn}", nameof( CreateLockAsync ), releaseOn );
-                    await ExecuteAsync( connection, DeleteMigrationLock(), CancellationToken.None ).ConfigureAwait( false );
-                }
-                else
-                {
-                    throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
-                }
             }
         }
+
+        int rows;
 
         try
         {
             await using var connection = await _connectionFactory.OpenConnectionAsync().ConfigureAwait( false );
             await using var command = connection.CreateCommand();
 
-            // id is a fixed 1, so a second runner that gets past the read above loses
-            // here on the primary key rather than overwriting the holder's row.
-            command.CommandText = $"INSERT INTO \"{LockTableName}\" (id, locked_on, release_on) VALUES (1, @lockedOn, @releaseOn)";
+            // Acquisition is one statement, so the read of release_on and the write that
+            // depends on it cannot interleave with another runner. The row is inserted
+            // when the table is empty, and taken over only when the stored release_on is
+            // already in the past. A live lock matches neither branch and reports zero
+            // rows affected.
+            command.CommandText = InsertMigrationLock();
 
             var now = DateTimeOffset.UtcNow;
+            command.Parameters.AddWithValue( "@owner", owner );
             command.Parameters.AddWithValue( "@lockedOn", FormatTimestamp( now ) );
             command.Parameters.AddWithValue( "@releaseOn", FormatTimestamp( now + _options.LockMaxLifetime ) );
+            command.Parameters.AddWithValue( "@now", FormatTimestamp( now ) );
 
-            await command.ExecuteNonQueryAsync().ConfigureAwait( false );
+            rows = await command.ExecuteNonQueryAsync().ConfigureAwait( false );
         }
         catch ( Exception ex )
         {
+            // A genuine database error still surfaces the way it did before: wrapped,
+            // with the driver exception as the inner exception.
             _logger.LogError( ex, "{action} unable to create database lock", nameof( CreateLockAsync ) );
             throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable.", ex );
         }
+
+        if ( rows == 0 )
+            throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
 
         return new Disposable( () =>
         {
@@ -227,10 +242,10 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
 
             try
             {
-                using var connection = new SqliteConnection( _connectionFactory.ConnectionString );
-                connection.Open();
+                using var connection = OpenConnectionForRelease();
                 using var command = connection.CreateCommand();
                 command.CommandText = DeleteMigrationLock();
+                command.Parameters.AddWithValue( "@owner", owner );
                 command.ExecuteNonQuery();
             }
             catch ( Exception ex )
@@ -240,6 +255,18 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
             }
         } );
     }
+
+    // IDisposable is synchronous and SqliteConnectionFactory only opens
+    // asynchronously, so the release path has to block on the async open. It must go
+    // through the factory: a consumer's override is where connection-scoped pragmas
+    // (busy_timeout, an encryption key) are applied, and a release that opened its own
+    // SqliteConnection would silently skip them. Task.Run runs the await on the thread
+    // pool, where SynchronizationContext.Current is null, so a UI or legacy ASP.NET
+    // context cannot deadlock on the continuation.
+    private SqliteConnection OpenConnectionForRelease() =>
+        Task.Run( () => _connectionFactory.OpenConnectionAsync( CancellationToken.None ) )
+            .GetAwaiter()
+            .GetResult();
 
     public async Task<bool> ExistsAsync( string recordId )
     {
@@ -569,14 +596,33 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
          CREATE TABLE IF NOT EXISTS "{LockTableName}"
          (
              id         INTEGER PRIMARY KEY,
+             owner      TEXT NOT NULL,
              locked_on  TEXT NOT NULL,
              release_on TEXT NOT NULL
          );
          """;
 
-    private string GetMigrationLock() => $"SELECT release_on FROM \"{LockTableName}\" LIMIT 1";
+    private string GetMigrationLock() => $"SELECT release_on FROM \"{LockTableName}\" WHERE id = 1";
 
-    private string DeleteMigrationLock() => $"DELETE FROM \"{LockTableName}\"";
+    // Insert when the table is empty; take over only when the stored release_on is
+    // already in the past. SQLite compares the ISO-8601 UTC text lexicographically,
+    // which is the same order as chronologically, so the predicate needs no date
+    // functions. Zero rows affected means a live lock, which is the only case the
+    // caller treats as unavailable.
+    private string InsertMigrationLock() =>
+        $"""
+         INSERT INTO "{LockTableName}" (id, owner, locked_on, release_on)
+         VALUES (1, @owner, @lockedOn, @releaseOn)
+         ON CONFLICT (id) DO UPDATE SET
+             owner      = excluded.owner,
+             locked_on  = excluded.locked_on,
+             release_on = excluded.release_on
+         WHERE "{LockTableName}".release_on < @now
+         """;
+
+    // Scoped to the acquisition's own token, so a runner whose lock has already been
+    // taken over cannot delete its successor's row.
+    private string DeleteMigrationLock() => $"DELETE FROM \"{LockTableName}\" WHERE id = 1 AND owner = @owner";
 
     // ---- helpers ----------------------------------------------------------
 

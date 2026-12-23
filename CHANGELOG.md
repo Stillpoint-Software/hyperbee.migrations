@@ -14,7 +14,7 @@ change edits `Directory.Packages.props` and each package's version filter includ
 ### Added
 
 - **`Hyperbee.Migrations.Providers.Sqlite`**, built on `Microsoft.Data.Sqlite`. Ledger
-  table, lock table with expired-lock takeover, raw `.sql` and `.pql` resources via
+  table, lock table with atomic expired-lock takeover, raw `.sql` and `.pql` resources via
   `SqliteResourceRunner`, and transaction-scoped apply (ADR-0028) over a single
   connection. Targets `net11.0;net10.0;netstandard2.1`, so net8.0 and net9.0 consumers
   resolve the netstandard asset.
@@ -40,6 +40,13 @@ change edits `Directory.Packages.props` and each package's version filter includ
 - **`Replaces` is a child table, not a column.** SQLite has no array type, so the
   `bigint[]` the Postgres ledger uses is normalized into
   `migration_ledger_replaces (record_id, version)`, indexed on `version`.
+- **The lock row carries an `owner` token, and takeover is one statement.** Acquisition is
+  `INSERT ... ON CONFLICT (id) DO UPDATE ... WHERE release_on < @now`, so two runners that
+  both see an expired lock cannot both take it over; release is
+  `DELETE ... WHERE id = 1 AND owner = @owner`, so a runner that outlived its own lock
+  cannot remove its successor's row. Release also opens its connection through
+  `SqliteConnectionFactory.OpenConnectionAsync`, so a subclass's connection-scoped pragmas
+  apply to it.
 
 ## [4.1.1 / Postgres 5.0.1] — 2026-12-19 — Dependency patches
 

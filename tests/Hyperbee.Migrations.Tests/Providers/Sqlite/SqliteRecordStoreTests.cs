@@ -246,14 +246,14 @@ public class SqliteRecordStoreTests
 
     // ---- locking -----------------------------------------------------------
 
-    // MUTANT KILLED: invert the expiry comparison in CreateLockAsync
-    // (`releaseOn > DateTimeOffset.UtcNow`). A live lock then reads as expired, gets
-    // deleted, and the second runner acquires it.
+    // MUTANT KILLED: invert the guard in InsertMigrationLock
+    // (`WHERE release_on > @now`). A live lock then matches the takeover branch and
+    // the second runner acquires it.
     //
-    // Not covered: the `id INTEGER PRIMARY KEY` pin on the lock row, which is the
-    // backstop for two runners interleaving between the read and the insert. That
-    // needs a genuine race, and ADR-0031 quarantines race-dependent tests as Flaky
-    // rather than counting them as coverage.
+    // The guard lives in SQL, not in the client, so acquisition is a single statement
+    // and no read-then-write seam remains for two runners to interleave through.
+    // Inverting the client-side comparison in the diagnostic read above changes only
+    // the log text and is deliberately NOT a mutant this test claims to kill.
     [TestMethod]
     public async Task CreateLockAsync_RefusesASecondLiveLock()
     {
@@ -266,9 +266,9 @@ public class SqliteRecordStoreTests
         await Assert.ThrowsExactlyAsync<MigrationLockUnavailableException>( () => store.CreateLockAsync() );
     }
 
-    // MUTANT KILLED: narrow the expiry comparison to
-    // `releaseOn < DateTimeOffset.MinValue`, i.e. never take a lock over. A crashed
-    // runner's stale row would block every later run forever.
+    // MUTANT KILLED: falsify the guard in InsertMigrationLock
+    // (`WHERE release_on < @now AND 0 = 1`), i.e. never take a lock over. A crashed
+    // runner's stale row would then block every later run forever.
     [TestMethod]
     public async Task CreateLockAsync_TakesOverAnExpiredLock()
     {
@@ -283,6 +283,135 @@ public class SqliteRecordStoreTests
             taken.Should().NotBeNull();
         }
 
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 0 );
+    }
+
+    // Acquisition is one statement whose WHERE clause decides the outcome, so a runner
+    // whose own lock has already been taken over cannot overwrite the row.
+    //
+    // MUTANT KILLED: drop `WHERE "{LockTableName}".release_on < @now` from
+    // InsertMigrationLock, making takeover unconditional. The stale runner then
+    // overwrites the live holder's row and this acquire succeeds instead of throwing.
+    //
+    // This one passes on the pre-fix code too: there, the pre-read sees the live row
+    // and throws. The pre-fix race needs the read and the unconditional DELETE to
+    // interleave, and those shared one connection with no seam between them, so a
+    // named mutant is the only deterministic way to pin this behaviour.
+    [TestMethod]
+    public async Task CreateLockAsync_RefusesAStaleRunnerThatLostItsLockToASuccessor()
+    {
+        using var database = new SqliteTempDatabase();
+        var bootstrap = CreateStore( database );
+        await bootstrap.InitializeAsync();
+
+        // The stale runner: its lifetime is already past, so its row invites takeover.
+        var stale = CreateStore( database, new SqliteMigrationOptions { LockMaxLifetime = TimeSpan.FromSeconds( -1 ) } );
+        using var staleHandle = await stale.CreateLockAsync();
+
+        // The successor takes it over and holds a live lock.
+        var successor = CreateStore( database );
+        using var successorHandle = await successor.CreateLockAsync();
+
+        await Assert.ThrowsExactlyAsync<MigrationLockUnavailableException>( () => stale.CreateLockAsync() );
+
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 1 );
+    }
+
+    // Two runners contend for one expired lock, interleaved at the only seam the
+    // acquire path has: between the diagnostic read and the acquire statement. The
+    // gated runner reads the row as expired, the other runner takes it over, and the
+    // gated runner then resolves against the database rather than against what it read.
+    // Exactly one of them ends up holding the lock. Deterministic, no sleeps.
+    //
+    // MUTANT KILLED: let the acquire trust the diagnostic read -- i.e. remove the
+    // WHERE guard so a reader that saw "expired" always wins. Both runners then hold
+    // the lock, the gated one having overwritten the winner's row.
+    [TestMethod]
+    public async Task CreateLockAsync_HasExactlyOneWinnerWhenTakeoverInterleaves()
+    {
+        using var database = new SqliteTempDatabase();
+        var bootstrap = CreateStore( database );
+        await bootstrap.InitializeAsync();
+
+        // Leave an expired row for both contenders to find.
+        var seed = CreateStore( database, new SqliteMigrationOptions { LockMaxLifetime = TimeSpan.FromSeconds( -1 ) } );
+        using var seedHandle = await seed.CreateLockAsync();
+
+        // Contender A: open 1 is the diagnostic read, open 2 is the acquire. Hold it
+        // at the acquire, after it has read the row as expired.
+        var gated = new GatedConnectionFactory( database.Factory.ConnectionString ) { GateOnOpen = 2 };
+        var contenderA = new SqliteRecordStore( gated, new SqliteMigrationOptions(), NullLogger<SqliteRecordStore>.Instance );
+
+        var acquireA = contenderA.CreateLockAsync();
+        await gated.Reached;
+
+        // Contender B wins the takeover while A is parked on a stale read.
+        var contenderB = CreateStore( database );
+        var handleB = await contenderB.CreateLockAsync();
+
+        gated.Release();
+
+        await Assert.ThrowsExactlyAsync<MigrationLockUnavailableException>( () => acquireA );
+
+        // One row, and it is B's: B's release removes it, which only its owner can do.
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 1 );
+        handleB.Dispose();
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 0 );
+    }
+
+    // Release is scoped to the acquisition's own owner token, so a runner that
+    // outlived its lock cannot delete the row its successor now holds.
+    //
+    // FAILS ON efe6e60: the disposer ran `DELETE FROM migration_ledger_lock` with no
+    // predicate, so the stale runner's dispose removed the successor's row and the
+    // count below was 0.
+    [TestMethod]
+    public async Task DisposingAStaleLock_LeavesTheSuccessorsRow()
+    {
+        using var database = new SqliteTempDatabase();
+        var bootstrap = CreateStore( database );
+        await bootstrap.InitializeAsync();
+
+        var stale = CreateStore( database, new SqliteMigrationOptions { LockMaxLifetime = TimeSpan.FromSeconds( -1 ) } );
+        var staleHandle = await stale.CreateLockAsync();
+
+        var successor = CreateStore( database );
+        var successorHandle = await successor.CreateLockAsync();
+
+        staleHandle.Dispose();
+
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 1 );
+
+        // And the survivor is the successor's row, not an orphan: only its owner can
+        // delete it.
+        successorHandle.Dispose();
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 0 );
+    }
+
+    // Release has to open a connection from a synchronous Dispose. It must still go
+    // through SqliteConnectionFactory.OpenConnectionAsync, because that override is
+    // where a consumer applies connection-scoped pragmas such as busy_timeout or an
+    // encryption key.
+    //
+    // FAILS ON efe6e60: the disposer did `new SqliteConnection( factory.ConnectionString )`
+    // and opened it directly, so the subclass saw no additional open and the count
+    // below stayed at the acquire's two.
+    [TestMethod]
+    public async Task DisposingALock_OpensItsConnectionThroughTheFactory()
+    {
+        using var database = new SqliteTempDatabase();
+        var bootstrap = CreateStore( database );
+        await bootstrap.InitializeAsync();
+
+        var counting = new GatedConnectionFactory( database.Factory.ConnectionString );
+        var store = new SqliteRecordStore( counting, new SqliteMigrationOptions(), NullLogger<SqliteRecordStore>.Instance );
+
+        var handle = await store.CreateLockAsync();
+        var opensAfterAcquire = counting.Opens;
+
+        handle.Dispose();
+
+        counting.Opens.Should().Be( opensAfterAcquire + 1 );
         database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 0 );
     }
 
