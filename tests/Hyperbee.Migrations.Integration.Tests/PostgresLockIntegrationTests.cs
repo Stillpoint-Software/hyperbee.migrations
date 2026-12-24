@@ -1,8 +1,10 @@
 ﻿//#define INTEGRATIONS
+using System.Diagnostics;
 using System.Globalization;
 using Hyperbee.Migrations.Providers.Postgres;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Hyperbee.Migrations.Integration.Tests;
@@ -74,23 +76,73 @@ public class PostgresLockIntegrationTests
     }
 
     [TestMethod]
-    public async Task CreateLockAsync_has_exactly_one_winner_when_runners_race_for_an_expired_lock()
+    public async Task CreateLockAsync_reports_only_a_takeover()
+    {
+        var log = new LogMessages();
+        var (store, table) = await BuildStoreAsync( "lock_log", log: log );
+
+        ( await store.CreateLockAsync() ).Dispose();
+        Assert.IsFalse( log.Any( x => x.Contains( "Lock expired on" ) ), "nothing expired" );
+
+        await SeedLockAsync( table, "-1 hour" );
+        ( await store.CreateLockAsync() ).Dispose();
+        Assert.AreEqual( 1, log.Count( x => x.Contains( "Lock expired on" ) ) );
+    }
+
+    // The dangerous moment is between seeing that a lock has expired and writing a new one.
+    // So this pauses one runner after its first statement, whatever that statement is, and
+    // lets another acquire in full. An acquire that reads first and writes later resumes
+    // from what it read, and both hold the lock. Racing the two for real does not show that:
+    // Postgres queues them on the row, and one loses either way.
+    [TestMethod]
+    public async Task CreateLockAsync_has_one_winner_when_another_runner_acquires_after_its_first_statement()
     {
         var (store, table) = await BuildStoreAsync( "lock_race" );
         await SeedLockAsync( table, "-1 hour" );
 
-        // Hold the expired row so both runners are committed to a takeover and queued
-        // on it before either can proceed. Releasing it then lets them race for real.
-        await using var gate = await _dataSource.OpenConnectionAsync();
-        await using var transaction = await gate.BeginTransactionAsync();
-        await using ( var hold = new NpgsqlCommand( $"SELECT 1 FROM {table} FOR UPDATE", gate, transaction ) )
-            await hold.ExecuteScalarAsync();
+        using var paused = new SemaphoreSlim( 0 );
+        using var resume = new ManualResetEventSlim();
+        using var tracing = new ActivitySource( "lock-race" );
+        var pausedOnce = 0;
+        ActivityTraceId? slowTrace = null;
 
-        var runners = new[] { TryLockAsync( store ), TryLockAsync( store ) };
-        await WaitForBlockedSessionsAsync( runners.Length );
-        await transaction.CommitAsync();
+        // Npgsql raises an activity for each command, on the thread that runs it.
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is "Npgsql" or "lock-race",
+            Sample = ( ref ActivityCreationOptions<ActivityContext> _ ) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity =>
+            {
+                if ( activity.Source.Name != "Npgsql" || activity.TraceId != slowTrace
+                    || !activity.TagObjects.Any( tag => tag.Value is string text && text.Contains( table ) )
+                    || Interlocked.Exchange( ref pausedOnce, 1 ) == 1 )
+                    return;
 
-        var locks = await Task.WhenAll( runners );
+                paused.Release();
+                resume.Wait( TimeSpan.FromSeconds( 30 ) );
+            }
+        };
+        ActivitySource.AddActivityListener( listener );
+
+        var slow = Task.Run( async () =>
+        {
+            using var activity = tracing.StartActivity();
+            slowTrace = activity!.TraceId;
+            return await TryLockAsync( store );
+        } );
+
+        IDisposable fast;
+        try
+        {
+            Assert.IsTrue( await paused.WaitAsync( TimeSpan.FromSeconds( 30 ) ), "the slow runner never paused" );
+            fast = await TryLockAsync( store );
+        }
+        finally
+        {
+            resume.Set();
+        }
+
+        var locks = new[] { fast, await slow };
         Assert.AreEqual( 1, locks.Count( x => x != null ), "exactly one runner may hold the lock" );
 
         locks.Single( x => x != null ).Dispose();
@@ -102,9 +154,9 @@ public class PostgresLockIntegrationTests
     {
         var (store, table) = await BuildStoreAsync( "lock_release" );
 
-        // The first runner loses its row while it still believes it holds the lock.
+        // The first runner outlives its lock while it still believes it holds it.
         var first = await store.CreateLockAsync();
-        await ExecuteAsync( $"DELETE FROM {table}" );
+        await ExecuteAsync( $"UPDATE {table} SET release_on = NOW() - INTERVAL '1 second'" );
         using var second = await store.CreateLockAsync();
 
         first.Dispose();
@@ -124,13 +176,7 @@ public class PostgresLockIntegrationTests
         Assert.IsInstanceOfType<PostgresException>( ex.InnerException );
     }
 
-    // The lock lifetime is bound as an interval parameter, so the statement text does
-    // not depend on the runner's locale. It used to be interpolated as
-    // INTERVAL '{maxLifetime.TotalSeconds} SECONDS', and TotalSeconds is a double, which
-    // an interpolated string formats with CurrentCulture.
-    //
-    // FAILS ON b19e423: under a culture whose decimal separator is a comma, a fractional
-    // LockMaxLifetime rendered a decimal comma into the interval literal.
+    // The lifetime used to be written into the SQL text, where this culture made it `1,5`.
     [TestMethod]
     public async Task CreateLockAsync_accepts_a_fractional_lifetime_on_a_comma_decimal_culture()
     {
@@ -159,11 +205,16 @@ public class PostgresLockIntegrationTests
 
     private static async Task<(IMigrationRecordStore Store, string LockTable)> BuildStoreAsync(
         string schema,
-        Action<PostgresMigrationOptions> configure = null )
+        Action<PostgresMigrationOptions> configure = null,
+        LogMessages log = null )
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>( new ConfigurationBuilder().Build() );
-        services.AddLogging();
+        services.AddLogging( logging =>
+        {
+            if ( log != null )
+                logging.AddProvider( log );
+        } );
         services.AddSingleton( _dataSource );
         services.AddPostgresMigrations( opts =>
         {
@@ -189,17 +240,6 @@ public class PostgresLockIntegrationTests
         }
     }
 
-    // Polls the server's own view of who is waiting, so the race does not depend on timing.
-    private static async Task WaitForBlockedSessionsAsync( int expected )
-    {
-        using var timeout = new CancellationTokenSource( TimeSpan.FromSeconds( 30 ) );
-        while ( await ScalarAsync<long>(
-            "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'" ) < expected )
-        {
-            await Task.Delay( 20, timeout.Token );
-        }
-    }
-
     private static Task SeedLockAsync( string table, string releaseIn ) => ExecuteAsync(
         $"INSERT INTO {table} (id, locked_on, release_on) VALUES (1, NOW() - INTERVAL '2 hours', NOW() + INTERVAL '{releaseIn}')" );
 
@@ -215,6 +255,16 @@ public class PostgresLockIntegrationTests
     {
         await using var command = _dataSource.CreateCommand( sql );
         await command.ExecuteNonQueryAsync();
+    }
+
+    private sealed class LogMessages : List<string>, ILoggerProvider, ILogger
+    {
+        public ILogger CreateLogger( string categoryName ) => this;
+        public IDisposable BeginScope<TState>( TState state ) => null;
+        public bool IsEnabled( LogLevel logLevel ) => true;
+        public void Log<TState>( LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter ) =>
+            Add( formatter( state, exception ) );
+        public void Dispose() { }
     }
 }
 

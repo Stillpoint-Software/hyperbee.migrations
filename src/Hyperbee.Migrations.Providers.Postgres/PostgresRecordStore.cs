@@ -37,6 +37,7 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
         // takeover needs the previous release_on to have passed, so a successor's
         // locked_on is always later than ours.
         DateTime? lockedOn = null;
+        DateTime? previousReleaseOn = null;
 
         try
         {
@@ -45,7 +46,10 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
             await using var reader = await command.ExecuteReaderAsync().ConfigureAwait( false );
 
             if ( await reader.ReadAsync().ConfigureAwait( false ) )
+            {
                 lockedOn = reader.GetFieldValue<DateTime>( 0 );
+                previousReleaseOn = reader.IsDBNull( 1 ) ? null : reader.GetFieldValue<DateTime>( 1 );
+            }
         }
         catch ( Exception ex )
         {
@@ -58,6 +62,10 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
             _logger.LogWarning( "{action} Lock already exists", nameof( CreateLockAsync ) );
             throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
         }
+
+        // An earlier runner stopped without releasing: worth telling whoever reads the log.
+        if ( previousReleaseOn < lockedOn )
+            _logger.LogWarning( "{action} Lock expired on {releaseOn}, taking it over", nameof( CreateLockAsync ), previousReleaseOn );
 
         return new Disposable( () =>
         {
@@ -320,18 +328,17 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
     // One statement, so the expiry check and the write it guards cannot interleave with
     // another runner. Inserts when the table is empty and takes the row over only when it
     // has expired; a live lock returns no row. Expiry is judged by the server's clock.
-    // The lifetime is bound as an interval parameter rather than interpolated. The old
-    // form rendered INTERVAL '{maxLifetime.TotalSeconds} SECONDS', and TotalSeconds is a
-    // double, so an interpolated string formatted it with CurrentCulture: a fractional
-    // LockMaxLifetime emitted a decimal comma on a culture that uses one, making the
-    // statement text depend on the runner's locale.
+    // The lifetime is a parameter because interpolating its fractional seconds would format
+    // them for the runner's locale. `previous` is only for the log: it is what the row held
+    // when the statement started.
     private string AcquireMigrationLock() =>
         $"""
+         WITH previous AS (SELECT release_on FROM {LockTableName} WHERE id = 1)
          INSERT INTO {LockTableName} AS held (id, locked_on, release_on)
          VALUES (1, NOW(), NOW() + @maxLifetime)
          ON CONFLICT (id) DO UPDATE SET locked_on = EXCLUDED.locked_on, release_on = EXCLUDED.release_on
              WHERE held.release_on < NOW()
-         RETURNING locked_on
+         RETURNING locked_on, (SELECT release_on FROM previous)
          """;
 
     // Scoped to one acquisition, so a runner that outlived its lock cannot delete the
