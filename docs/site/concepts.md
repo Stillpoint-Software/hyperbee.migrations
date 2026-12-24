@@ -301,8 +301,8 @@ applied-version set against the squash's `Replaces` graph. Three
 | `Checksum` | SHA-256 of `(typeof.FullName, Version)` -- drift gate    |
 
 A separate squash CLI (`dotnet hyperbee-migrations squash`) generates the
-destructive codegen from a live ephemeral cluster (snapshot A + apply
-[N..M] + snapshot B + diff). All 5 providers ship squash codegen in v3.0.
+destructive codegen from an ephemeral database (snapshot A + apply
+[N..M] + snapshot B + diff). Every provider ships squash codegen.
 
 See [Squashing migrations](squashing-migrations.md) for the full operator
 workflow + per-provider snapshot strategy details.

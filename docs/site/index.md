@@ -14,7 +14,7 @@ are discovered, ordered, and executed automatically.
 
 ## Key Features
 
-- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, and **PostgreSQL**
+- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
 - Code migrations with full dependency injection
 - Resource migrations with embedded SQL, N1QL, AQL, MongoDB commands, and OpenSearch DDL
 - Document seeding from JSON files
@@ -64,6 +64,7 @@ they only run once.
 | [OpenSearch](opensearch.md) | OpenSearch provider reference |
 | [OpenSearch FAQ - Template Propagation](opensearch-template-propagation-faq.md) | Detailed FAQ on OpenSearch index-template behavior |
 | [PostgreSQL](postgresql.md) | PostgreSQL provider reference |
+| [SQLite](sqlite.md) | SQLite provider reference |
 | [Squashing Migrations](squashing-migrations.md) | Compact long migration histories into a single fast-applying migration |
 | [Troubleshooting](troubleshooting.md) | Common errors, recovery flows, frequently asked questions |
 | [Supported Versions](supported-versions.md) | .NET TFMs and provider-server versions |
@@ -79,6 +80,7 @@ dotnet add package Hyperbee.Migrations.Providers.Couchbase
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
+dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 
 The core library is referenced transitively by every provider package; install it directly only if you are writing a custom record store:

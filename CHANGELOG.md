@@ -5,9 +5,44 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [Unreleased] — SQLite provider
+
+Adds a sixth provider, with the same parts as the other five: provider package, squash
+package, standalone runner and sample project. Every other package also takes a new patch
+version, because this change edits `Directory.Packages.props` and each package's version
+filter includes it (ADR-0032).
+
+### Added
+
+- **`Hyperbee.Migrations.Providers.Sqlite`**, built on `Microsoft.Data.Sqlite`. Ledger
+  table, lock table with atomic expired-lock takeover, raw `.sql` and `.pql` resources via
+  `SqliteResourceRunner`, and transaction-scoped apply (ADR-0028) over a single
+  connection. Targets `net11.0;net10.0;netstandard2.1`, so net8.0 and net9.0 consumers
+  resolve the netstandard asset.
+- **`AddSqliteConnection( connectionString )`**, which registers the
+  `SqliteConnectionFactory` the runner opens connections from. `Microsoft.Data.Sqlite`
+  ships no data-source type and no DI extension, so unlike the other five providers there
+  is no consumer-registered client to pick up; subclass `SqliteConnectionFactory` to apply
+  connection-scoped pragmas.
+
+- **Tests of full SQLite runs**, through the public registration and the typed runner, on
+  every framework, and a Postgres + SQLite host in the gating integration tier. ADR-0031
+  now describes tests against an embedded engine.
+
+- **`Hyperbee.Migrations.Providers.Sqlite.Squash`**, which gives `hyperbee-migrations squash`
+  a `sqlite` provider. It needs no Docker: it builds and verifies each squash in temp-file
+  databases. The body is the difference the range makes, so a range that starts after your
+  first migration works; a range that alters a table created before it is refused.
+- **`Hyperbee.MigrationRunner.Sqlite`**, a standalone runner with a Dockerfile. It exits with
+  code 1 when a migration fails.
+- **`Hyperbee.Migrations.Sqlite.Samples`**, a sample migration project. Unit tests on every
+  pull request apply it with the standalone runner and squash it with the CLI.
 
 ### Fixed
+
+- **`hyperbee-migrations` could not load a provider's native library** from a migration
+  project's build output. The CLI now finds native libraries through the project's
+  `.deps.json`, as it already did for managed packages (ADR-0024).
 
 - **`Hyperbee.Migrations.Providers.Postgres`: an expired migration lock is taken over.** The
   expiry check compared the lock's `timestamp` column as a `DateTimeOffset`, which never
@@ -24,6 +59,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type interval`, reported as `MigrationLockUnavailableException`.
 - **`Hyperbee.Migrations.Providers.Postgres`: taking over an expired lock logs a warning**
   with the time the lock expired.
+
+### Notes
+
+- **There is no `SchemaName` option.** SQLite has no schemas; the database file named by
+  the connection string is the namespace. Set `TableName`, `LockName` and `ReplacesName`
+  when the ledger shares a file with application tables.
+- **`Replaces` is a child table, not a column.** SQLite has no array type, so the
+  `bigint[]` the Postgres ledger uses is normalized into
+  `migration_ledger_replaces (record_id, version)`, indexed on `version`.
+- **The lock row carries an `owner` token, and takeover is one statement.** Acquisition is
+  `INSERT ... ON CONFLICT (id) DO UPDATE ... WHERE release_on < @now`, so two runners that
+  both see an expired lock cannot both take it over; release is
+  `DELETE ... WHERE id = 1 AND owner = @owner`, so a runner that outlived its own lock
+  cannot remove its successor's row. Release also opens its connection through
+  `SqliteConnectionFactory.OpenConnectionAsync`, so a subclass's connection-scoped pragmas
+  apply to it.
 
 ## [4.1.1 / Postgres 5.0.1] — 2026-12-19 — Dependency patches
 

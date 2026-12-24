@@ -20,6 +20,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\runners\Hyperbee.Migrations.Cli\Hyperbee.Migrations.Cli.csproj" />
+    <!-- Run as child processes by path, so they must be built but not referenced. -->
+    <ProjectReference Include="..\..\runners\Hyperbee.MigrationRunner.Sqlite\Hyperbee.MigrationRunner.Sqlite.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.Sqlite.Samples\Hyperbee.Migrations.Sqlite.Samples.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Update="Microsoft.SourceLink.GitHub">

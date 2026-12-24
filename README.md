@@ -24,13 +24,13 @@ tooling and discovery surface that supports it:
   fresh installs run the squash body. Squashes are up-only and carry a
   content checksum + `Kind`/`Replaces` ledger metadata.
 - **The `hyperbee-migrations` CLI.** Generates squash artifacts against an
-  ephemeral, topology-matched container, runs a verification round, and
+  ephemeral, topology-matched database, runs a verification round, and
   emits the squash body + sidecar metadata + summary. Also hosts the
   `recover from-mid-range` verb for the documented mid-range recovery
   path. The CLI references zero provider packages -- it discovers
   providers through the migration assembly's reference closure.
-- **Five `.Squash` provider packages.** `Hyperbee.Migrations.Providers.<P>.Squash`
-  (Postgres, Aerospike, MongoDB, OpenSearch, Couchbase) each implement the
+- **Six `.Squash` provider packages.** `Hyperbee.Migrations.Providers.<P>.Squash`
+  (Postgres, Aerospike, MongoDB, OpenSearch, Couchbase, SQLite) each implement the
   shared `ISquashProvider` contract (provider-specific snapshot capture +
   canonicalization + verification). Install the `.Squash` package
   alongside the provider package to enable `hyperbee-migrations squash
@@ -54,6 +54,7 @@ and the [squashing migrations guide](https://stillpoint-software.github.io/hyper
 | **MongoDB**    | `Hyperbee.Migrations.Providers.MongoDB`    | shell-like       | document conditional write      |
 | **OpenSearch** | `Hyperbee.Migrations.Providers.OpenSearch` | OpenSearch DSL   | `op_type=create` + realtime GET |
 | **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | session-level advisory lock     |
+| **SQLite**     | `Hyperbee.Migrations.Providers.Sqlite`     | raw `.sql` files | lock table with expiry          |
 
 Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 applications. The Aerospike, Couchbase and Postgres providers ship a **net8.0** build instead of netstandard2.1, because their database clients publish no netstandard build. Each provider package is shipped independently on NuGet.
 
@@ -105,7 +106,8 @@ app.Run();
 > migrations), `GetRequiredService<MigrationRunner>()` throws to prevent
 > silently routing to the wrong provider. Resolve the typed runner directly:
 > `PostgresMigrationRunner`, `MongoDBMigrationRunner`, `CouchbaseMigrationRunner`,
-> `OpenSearchMigrationRunner`, `AerospikeMigrationRunner`. See
+> `OpenSearchMigrationRunner`, `AerospikeMigrationRunner`,
+> `SqliteMigrationRunner`. See
 > [multi-provider hosts](https://stillpoint-software.github.io/hyperbee.migrations/multi-provider-hosts.html)
 > for the full pattern.
 
@@ -128,7 +130,7 @@ For detailed walk-throughs by provider, see the documentation site:
 
 - [Concepts](https://stillpoint-software.github.io/hyperbee.migrations/concepts.html)
 - [Getting Started](https://stillpoint-software.github.io/hyperbee.migrations/getting-started.html)
-- [PostgreSQL](https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html) | [Aerospike](https://stillpoint-software.github.io/hyperbee.migrations/aerospike.html) | [Couchbase](https://stillpoint-software.github.io/hyperbee.migrations/couchbase.html) | [MongoDB](https://stillpoint-software.github.io/hyperbee.migrations/mongodb.html) | [OpenSearch](https://stillpoint-software.github.io/hyperbee.migrations/opensearch.html)
+- [PostgreSQL](https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html) | [Aerospike](https://stillpoint-software.github.io/hyperbee.migrations/aerospike.html) | [Couchbase](https://stillpoint-software.github.io/hyperbee.migrations/couchbase.html) | [MongoDB](https://stillpoint-software.github.io/hyperbee.migrations/mongodb.html) | [OpenSearch](https://stillpoint-software.github.io/hyperbee.migrations/opensearch.html) | [SQLite](https://stillpoint-software.github.io/hyperbee.migrations/sqlite.html)
 
 ## Multi-provider hosts
 

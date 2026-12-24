@@ -22,8 +22,8 @@
 /// <c>ISquashStrategy</c> + <c>MigrationRunner</c> machinery from there.
 /// </para>
 /// <para>
-/// Same interface for all 5 first-party providers (Postgres, Aerospike,
-/// OpenSearch, MongoDB, Couchbase) and any future third-party provider.
+/// Same interface for every first-party provider (Postgres, Aerospike,
+/// OpenSearch, MongoDB, Couchbase, SQLite) and any future third-party provider.
 /// Multi-provider hosts implement the same interface and wire multiple
 /// <c>Add{Provider}Migrations</c> calls; the CLI's <c>--provider</c> flag
 /// selects which typed runner to invoke from the returned service

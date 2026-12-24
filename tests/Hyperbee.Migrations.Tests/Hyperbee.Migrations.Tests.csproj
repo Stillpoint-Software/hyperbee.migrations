@@ -12,7 +12,16 @@
     <EmbeddedResource Include="Resources\statements.json" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Explicit LogicalName: ResourceHelper looks the resource up as
+         {migration namespace}.{sanitized versioned name}.*, and MSBuild's default
+         logical name does not sanitize the file name the same way. -->
+    <EmbeddedResource Include="Providers\Sqlite\Resources\widget.sql"
+                      LogicalName="Hyperbee.Migrations.Tests.Providers.Sqlite._1000_SqliteResourceMigration.widget.sql" />
+    <EmbeddedResource Include="Providers\Sqlite\Resources\*\*.*" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="CouchbaseNetClient" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.Bcl.TimeProvider" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
@@ -32,6 +41,7 @@
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch\Hyperbee.Migrations.Providers.OpenSearch.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch.Aws\Hyperbee.Migrations.Providers.OpenSearch.Aws.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Postgres\Hyperbee.Migrations.Providers.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Sqlite\Hyperbee.Migrations.Providers.Sqlite.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -59,6 +69,9 @@
   <ItemGroup Condition="'$(TestOnNet8)' == 'true'">
     <!-- 11.x has no net8.0 asset; its netstandard build would define a second TimeProvider. -->
     <PackageReference Update="Microsoft.Bcl.TimeProvider" VersionOverride="10.0.16" />
+    <!-- Microsoft.Data.Sqlite 11.0.1 publishes net10.0 only; 10.0.16 is the newest
+         line with a netstandard2.0 asset, which is what a net8.0 consumer resolves. -->
+    <PackageReference Update="Microsoft.Data.Sqlite" VersionOverride="10.0.16" />
   </ItemGroup>
 
 </Project>

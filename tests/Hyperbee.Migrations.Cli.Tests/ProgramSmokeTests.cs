@@ -81,7 +81,7 @@ public class ProgramSmokeTests
     }
 
     [TestMethod]
-    public async Task Main_HelpText_MentionsAllFiveProviders()
+    public async Task Main_HelpText_MentionsEveryProvider()
     {
         // Stale CLI help text used to claim "v1 ships Postgres codegen;
         // other providers refuse." That was fixed for v3.0. Pin the
@@ -89,12 +89,13 @@ public class ProgramSmokeTests
         // stale prose.
         var (stdout, _, exit) = await RunAsync( new[] { "--help" } );
         exit.Should().Be( 0 );
-        stdout.Should().Contain( "all 5 providers" );
+        stdout.Should().Contain( "every provider" );
         stdout.Should().Contain( "Postgres" );
         stdout.Should().Contain( "Aerospike" );
         stdout.Should().Contain( "OpenSearch" );
         stdout.Should().Contain( "MongoDB" );
         stdout.Should().Contain( "Couchbase" );
+        stdout.Should().Contain( "SQLite" );
     }
 
     // ---- R-6: --scan-source required ------------------------------------

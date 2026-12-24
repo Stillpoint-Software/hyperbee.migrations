@@ -75,13 +75,14 @@ HYPERBEE_TESTS_PROVIDERS_ONLY="Postgres,MongoDb"
 
 ### Test tiers
 
-Three tiers, per [ADR-0031](docs/decisions/0031-test-tiers-and-ci-gating.md). Know
+Four tiers, per [ADR-0031](docs/decisions/0031-test-tiers-and-ci-gating.md). Know
 which one you are adding to.
 
 | Tier | What it is | Where | CI |
 | --- | --- | --- | --- |
 | Unit | No I/O | `Hyperbee.Migrations.Tests`, `.Squash.Tests`, `.Cli.Tests` | Every PR: net11, net10, and the .NET 8 runtime (`TestOnNet8`) |
 | Wire | Real client + real serializer, faked transport | Same projects (`*LedgerWireTests`) | Every PR: net11, net10, and the .NET 8 runtime (`TestOnNet8`) |
+| Embedded | Real engine in process, on a temp file | Same projects (`Providers/Sqlite`) | Every PR: net11, net10, and the .NET 8 runtime (`TestOnNet8`) |
 | Integration | Real containers | `Hyperbee.Migrations.Integration.Tests` | See below |
 
 **Reach for the wire tier first.** A substituted client never serializes, so it
@@ -95,7 +96,7 @@ caught this way after the fact; they should have been caught this way first.
 Every integration class carries **exactly one** category, and everything runs
 automatically somewhere:
 
-- **`[TestCategory("Gating")]`** — 115 tests, on every PR, ~2 minutes. Qualifies only
+- **`[TestCategory("Gating")]`** — 116 tests, on every PR, ~2 minutes. Qualifies only
   if it uses just the shared `InitializeTestContainers` container, builds no Docker
   image, is not multi-node, finishes its provider's cell in about a minute, and has
   been observed green.

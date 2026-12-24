@@ -1,7 +1,7 @@
 ﻿# ADR-0031: Test Tiers and What Gates CI
 
 **Status:** Accepted
-**Date:** 2026-08-26 (test frameworks amended 2026-12-16 for 4.1.0)
+**Date:** 2026-08-26 (test frameworks amended 2026-12-16 for 4.1.0; embedded tier added 2026-12-24 for SQLite)
 **Amends:** ADR-0010 (Dual-Tier Testing Strategy)
 **Related ADRs:** ADR-0029 (Ledger Wire Contract is Library-Owned)
 
@@ -29,7 +29,7 @@ There is also a tier ADR-0010 never named. Neither of those defects needs a cont
 
 ## Decision
 
-Three tiers, with explicit membership rules and positive selection in CI.
+Three tiers, plus one for embedded engines, with explicit membership rules and positive selection in CI.
 
 ### Tier 1 — Unit
 
@@ -40,6 +40,12 @@ No I/O of any kind. Runs on net11.0 and net10.0 on every PR, and on the .NET 8 r
 Real provider client, real serializer, real request construction; only the transport is faked (`InMemoryConnection` for OpenSearch; rendered filters and serializer output for MongoDB and Couchbase). No network, no container. Lives in the unit projects and runs on every Tier 1 framework.
 
 This is where request shape, field naming, and type inference are asserted — the ADR-0029 defect class. Per ADR-0029 Rule 3 every provider carries wire tests for its ledger operations.
+
+### Embedded engines (added 2026-12-24)
+
+An engine that runs inside the test process, on a temp file, needs neither a container nor a faked transport. SQLite is the only one today. Its tests live in the unit projects and run on every Tier 1 framework, on every PR. They cover the record store, the resource runner, and full runs through `Add{Provider}Migrations` and the typed runner, which other providers cover in Tier 3.
+
+This is an exception to Tier 1's "no I/O of any kind", limited to a temp file the test creates and deletes. A test that also needs another provider's server belongs in Tier 3.
 
 ### Tier 3 — Integration
 

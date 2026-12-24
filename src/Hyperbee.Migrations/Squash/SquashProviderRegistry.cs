@@ -14,8 +14,8 @@ namespace Hyperbee.Migrations.Squash;
 /// <remarks>
 /// <para>
 /// Single-shot reflection scan at CLI startup. The CLI assembly itself
-/// references NO provider packages -- this lookup is what makes "all 5
-/// providers" work without hardcoding a list. Third-party providers
+/// references NO provider packages -- this lookup is what makes every
+/// provider work without hardcoding a list. Third-party providers
 /// (future Cassandra, DynamoDB, etc.) plug in via the same surface.
 /// </para>
 /// <para>

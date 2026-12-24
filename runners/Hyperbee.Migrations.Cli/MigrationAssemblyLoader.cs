@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 
 namespace Hyperbee.Migrations.Cli;
@@ -180,10 +181,16 @@ internal sealed class MigrationAssemblyLoader : IDisposable
             // Unmanaged DLL probe via the resolver -- some providers
             // (e.g., MongoDB native runtime) carry platform-specific
             // .so/.dll files in their runtimes/<rid>/native/ folders.
-            var path = _resolver.ResolveUnmanagedDllToPath( unmanagedDllName );
-            if ( path != null )
-                return LoadUnmanagedDllFromPath( path );
-            return IntPtr.Zero;
+            //
+            // The resolver returns null for a library project, as it does for
+            // managed packages in Load above, so fall back to the same
+            // deps.json probe. SQLite needs it: e_sqlite3 is a native library
+            // that ships in a NuGet package.
+            var path = _resolver.ResolveUnmanagedDllToPath( unmanagedDllName )
+                ?? _nugetCache.ResolveNative( unmanagedDllName, _baseDirectory );
+            Trace( $"{unmanagedDllName}: native -> {path ?? "<null>"}" );
+
+            return path != null ? LoadUnmanagedDllFromPath( path ) : IntPtr.Zero;
         }
     }
 
@@ -199,6 +206,10 @@ internal sealed class MigrationAssemblyLoader : IDisposable
     {
         private readonly Dictionary<string, string> _assemblyToPath
             = new( StringComparer.OrdinalIgnoreCase );
+
+        // Native assets by (rid, library name), each as the package's cache
+        // directory plus the asset's path inside the package.
+        private readonly Dictionary<(string Rid, string Name), (string PackageRoot, string RelativePath)> _nativeAssets = [];
 
         public NuGetCacheProbe( string assemblyPath )
         {
@@ -244,6 +255,9 @@ internal sealed class MigrationAssemblyLoader : IDisposable
                     {
                         if ( !libPaths.TryGetValue( pkg.Name, out var pkgPath ) )
                             continue;
+
+                        AddNativeAssets( pkg.Value, Path.Combine( nugetRoot, ToLocalPath( pkgPath ) ) );
+
                         if ( !pkg.Value.TryGetProperty( "runtime", out var runtime ) )
                             continue;
 
@@ -275,6 +289,72 @@ internal sealed class MigrationAssemblyLoader : IDisposable
                 // Malformed deps.json or IO failure: probe disabled.
             }
         }
+
+        // runtimeTargets: { runtimes/<rid>/native/<file>: { rid, assetType: native } }
+        private void AddNativeAssets( System.Text.Json.JsonElement package, string packageRoot )
+        {
+            if ( !package.TryGetProperty( "runtimeTargets", out var runtimeTargets ) )
+                return;
+
+            foreach ( var asset in runtimeTargets.EnumerateObject() )
+            {
+                if ( !asset.Value.TryGetProperty( "assetType", out var assetType ) || assetType.GetString() != "native"
+                    || !asset.Value.TryGetProperty( "rid", out var rid ) )
+                    continue;
+
+                _nativeAssets.TryAdd(
+                    (rid.GetString() ?? "", NativeName( asset.Name )),
+                    (packageRoot, ToLocalPath( asset.Name )) );
+            }
+        }
+
+        public string? ResolveNative( string name, string baseDirectory )
+        {
+            foreach ( var rid in RuntimeIdentifiers() )
+            {
+                if ( !_nativeAssets.TryGetValue( (rid, NativeName( name )), out var asset ) )
+                    continue;
+
+                // `dotnet publish` copies the asset beside the assembly; `dotnet build`
+                // of a library leaves it in the package cache.
+                foreach ( var root in new[] { baseDirectory, asset.PackageRoot } )
+                {
+                    var path = Path.Combine( root, asset.RelativePath );
+                    if ( File.Exists( path ) )
+                        return path;
+                }
+            }
+
+            return null;
+        }
+
+        // The runtime's own identifier, then the portable one. They differ on a
+        // distribution that builds .NET from source, where the first can be
+        // `ubuntu.24.04-x64` and packages only know `linux-x64`.
+        private static IEnumerable<string> RuntimeIdentifiers()
+        {
+            yield return RuntimeInformation.RuntimeIdentifier;
+
+            var os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+            yield return $"{os}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
+        }
+
+        // The runtime asks for `e_sqlite3`; the file is `e_sqlite3.dll`,
+        // `libe_sqlite3.so` or `libe_sqlite3.dylib`.
+        private static string NativeName( string fileName )
+        {
+            var name = Path.GetFileName( fileName );
+
+            foreach ( var extension in new[] { ".dll", ".so", ".dylib" } )
+            {
+                if ( name.EndsWith( extension, StringComparison.OrdinalIgnoreCase ) )
+                    name = name[..^extension.Length];
+            }
+
+            return name.StartsWith( "lib", StringComparison.Ordinal ) ? name[3..] : name;
+        }
+
+        private static string ToLocalPath( string path ) => path.Replace( '/', Path.DirectorySeparatorChar );
 
         public string? Resolve( AssemblyName name )
         {

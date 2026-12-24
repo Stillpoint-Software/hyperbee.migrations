@@ -3,6 +3,7 @@ using Hyperbee.Migrations.Integration.Tests.Container.MongoDb;
 using Hyperbee.Migrations.Integration.Tests.Container.Postgres;
 using Hyperbee.Migrations.Providers.MongoDB;
 using Hyperbee.Migrations.Providers.Postgres;
+using Hyperbee.Migrations.Providers.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -139,6 +140,101 @@ public class MultiProviderHostIntegrationTests
         // Parallel execution -- max of both bootstrap costs, not sum.
         await Task.WhenAll( pgRunner.RunAsync(), moRunner.RunAsync() );
     }
+
+    // Limits discovery to the named migrations. This assembly holds other fixtures that
+    // carry no profile, and those run in every host that scans it.
+    private sealed class MigrationSet( params Type[] types ) : System.Reflection.Assembly
+    {
+        public override Type[] GetTypes() => types;
+    }
+
+    // SQLite needs no container, but pairing it with one that does proves the point of
+    // a multi-provider host: each ledger holds only its own provider's migrations.
+    // CI picks each provider's tests by name, so this one must not name a server provider.
+    [TestMethod]
+    public async Task SqliteBesideAServer_KeepsAnIndependentLedger()
+    {
+        var databasePath = Path.Combine( Path.GetTempPath(), $"hyperbee-multi-{Guid.NewGuid():N}.db" );
+        var schema = $"multi_{Guid.NewGuid():N}";
+        var pgConnString = ((Npgsql.NpgsqlConnection) PostgresTestContainer.Connection).ConnectionString;
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>( new ConfigurationBuilder().Build() );
+        services.AddLogging();
+        services.AddSingleton( _ => new Npgsql.NpgsqlDataSourceBuilder( pgConnString ).Build() );
+        services.AddSqliteConnection( $"Data Source={databasePath};Pooling=False" );
+
+        services.AddPostgresMigrations( opts =>
+        {
+            opts.SchemaName = schema;
+            opts.Profiles = ["postgres-beside-sqlite"];
+            opts.Assemblies = [new MigrationSet( typeof( BesideSqlite ) )];
+        } );
+        services.AddSqliteMigrations( opts =>
+        {
+            opts.Profiles = ["sqlite-beside-postgres"];
+            opts.Assemblies = [new MigrationSet( typeof( BesidePostgres ) )];
+        } );
+
+        await using var sp = services.BuildServiceProvider();
+
+        try
+        {
+            var thrown = Assert.ThrowsExactly<InvalidOperationException>( () => sp.GetRequiredService<MigrationRunner>() );
+            StringAssert.Contains( thrown.Message, "Sqlite" );
+
+            await sp.GetRequiredService<PostgresMigrationRunner>().RunAsync();
+            await sp.GetRequiredService<SqliteMigrationRunner>().RunAsync();
+
+            CollectionAssert.AreEqual( new[] { "record.9001.besidesqlite" }, await PostgresLedgerAsync() );
+            CollectionAssert.AreEqual( new[] { "record.9002.besidepostgres" }, await SqliteLedgerAsync() );
+        }
+        finally
+        {
+            await using var drop = sp.GetRequiredService<Npgsql.NpgsqlDataSource>()
+                .CreateCommand( $"DROP SCHEMA IF EXISTS {schema} CASCADE" );
+            await drop.ExecuteNonQueryAsync();
+            File.Delete( databasePath );
+        }
+
+        return;
+
+        async Task<string[]> PostgresLedgerAsync()
+        {
+            await using var command = sp.GetRequiredService<Npgsql.NpgsqlDataSource>()
+                .CreateCommand( $"SELECT record_id FROM {schema}.ledger" );
+            return await ReadAsync( command );
+        }
+
+        async Task<string[]> SqliteLedgerAsync()
+        {
+            await using var connection = await sp.GetRequiredService<SqliteConnectionFactory>().OpenConnectionAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT record_id FROM migration_ledger";
+            return await ReadAsync( command );
+        }
+
+        static async Task<string[]> ReadAsync( System.Data.Common.DbCommand command )
+        {
+            var ids = new List<string>();
+            await using var reader = await command.ExecuteReaderAsync();
+            while ( await reader.ReadAsync() )
+                ids.Add( reader.GetString( 0 ) );
+            return ids.ToArray();
+        }
+    }
+}
+
+[Migration( 9001, null, null, true, "postgres-beside-sqlite" )]
+public class BesideSqlite : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default ) => Task.CompletedTask;
+}
+
+[Migration( 9002, null, null, true, "sqlite-beside-postgres" )]
+public class BesidePostgres : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default ) => Task.CompletedTask;
 }
 
 #endif

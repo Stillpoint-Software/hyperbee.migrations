@@ -137,7 +137,7 @@ Resolving the **base** `MigrationRunner` type in a multi-provider host throws wi
 var runner = sp.GetRequiredService<MigrationRunner>();
 ```
 
-The same applies to the base `MigrationOptions` and `IMigrationRecordStore` resolutions. Use the typed subclasses (`OpenSearchMigrationRunner`, `AerospikeMigrationRunner`, `PostgresMigrationRunner`, `MongoDBMigrationRunner`, `CouchbaseMigrationRunner`) instead.
+The same applies to the base `MigrationOptions` and `IMigrationRecordStore` resolutions. Use the typed subclasses (`OpenSearchMigrationRunner`, `AerospikeMigrationRunner`, `PostgresMigrationRunner`, `MongoDBMigrationRunner`, `CouchbaseMigrationRunner`, `SqliteMigrationRunner`) instead.
 
 The reason this fails loud rather than picking a winner: if the base resolution silently bound to the first-registered provider, a forgotten `GetRequiredService<MigrationRunner>()` in a sample, controller, or test fixture would silently run only one provider's migrations and skip the other. Failing loud forces the typed resolution to be visible at every call site.
 

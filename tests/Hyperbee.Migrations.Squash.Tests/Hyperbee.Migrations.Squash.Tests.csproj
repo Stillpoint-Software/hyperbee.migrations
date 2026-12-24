@@ -25,6 +25,8 @@
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch\Hyperbee.Migrations.Providers.OpenSearch.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Postgres\Hyperbee.Migrations.Providers.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Postgres.Squash\Hyperbee.Migrations.Providers.Postgres.Squash.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Sqlite\Hyperbee.Migrations.Providers.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Sqlite.Squash\Hyperbee.Migrations.Providers.Sqlite.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Aerospike.Squash\Hyperbee.Migrations.Providers.Aerospike.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Couchbase.Squash\Hyperbee.Migrations.Providers.Couchbase.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MongoDB.Squash\Hyperbee.Migrations.Providers.MongoDB.Squash.csproj" />

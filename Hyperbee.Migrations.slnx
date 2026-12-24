@@ -4,6 +4,7 @@
     <Project Path="runners/Hyperbee.MigrationRunner.Couchbase/Hyperbee.MigrationRunner.Couchbase.csproj" />
     <Project Path="runners/Hyperbee.MigrationRunner.MongoDB/Hyperbee.MigrationRunner.MongoDB.csproj" />
     <Project Path="runners/Hyperbee.MigrationRunner.Postgres/Hyperbee.MigrationRunner.Postgres.csproj" />
+    <Project Path="runners/Hyperbee.MigrationRunner.Sqlite/Hyperbee.MigrationRunner.Sqlite.csproj" />
     <Project Path="runners/Hyperbee.MigrationRunner.OpenSearch/Hyperbee.MigrationRunner.OpenSearch.csproj" />
     <Project Path="runners/Hyperbee.Migrations.Cli/Hyperbee.Migrations.Cli.csproj" />
   </Folder>
@@ -12,6 +13,7 @@
     <Project Path="runners/samples/Hyperbee.Migrations.Couchbase.Samples/Hyperbee.Migrations.Couchbase.Samples.csproj" />
     <Project Path="runners/samples/Hyperbee.Migrations.MongoDB.Samples/Hyperbee.Migrations.MongoDB.Samples.csproj" />
     <Project Path="runners/samples/Hyperbee.Migrations.Postgres.Samples/Hyperbee.Migrations.Postgres.Samples.csproj" />
+    <Project Path="runners/samples/Hyperbee.Migrations.Sqlite.Samples/Hyperbee.Migrations.Sqlite.Samples.csproj" />
     <Project Path="runners/samples/Hyperbee.Migrations.OpenSearch.Samples/Hyperbee.Migrations.OpenSearch.Samples.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
@@ -52,5 +54,7 @@
   <Project Path="src/Hyperbee.Migrations.Providers.MongoDB.Squash/Hyperbee.Migrations.Providers.MongoDB.Squash.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Postgres/Hyperbee.Migrations.Providers.Postgres.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Postgres.Squash/Hyperbee.Migrations.Providers.Postgres.Squash.csproj" />
+  <Project Path="src/Hyperbee.Migrations.Providers.Sqlite/Hyperbee.Migrations.Providers.Sqlite.csproj" />
+  <Project Path="src/Hyperbee.Migrations.Providers.Sqlite.Squash/Hyperbee.Migrations.Providers.Sqlite.Squash.csproj" />
   <Project Path="src/Hyperbee.Migrations/Hyperbee.Migrations.csproj" />
 </Solution>

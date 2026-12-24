@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX ix_widget_name ON widget (name);

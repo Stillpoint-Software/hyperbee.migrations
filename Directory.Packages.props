@@ -30,6 +30,10 @@
          under a new major, so it waits for a Postgres-only major release (ADR-0032). -->
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Npgsql.DependencyInjection" Version="10.0.4" />
+    <!-- Sqlite Provider -->
+    <!-- Microsoft.Data.Sqlite 11.0.1 publishes net10.0 only; the netstandard2.1 build of
+         the provider pins 10.0.16, the newest line with a netstandard2.0 asset. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <!-- Logging (Serilog) -->
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.1" />
