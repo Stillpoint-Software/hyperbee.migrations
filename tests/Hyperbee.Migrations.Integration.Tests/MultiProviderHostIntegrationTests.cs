@@ -150,8 +150,9 @@ public class MultiProviderHostIntegrationTests
 
     // SQLite needs no container, but pairing it with one that does proves the point of
     // a multi-provider host: each ledger holds only its own provider's migrations.
+    // CI picks each provider's tests by name, so this one must not name a server provider.
     [TestMethod]
-    public async Task PostgresAndSqlite_KeepIndependentLedgers()
+    public async Task SqliteBesideAServer_KeepsAnIndependentLedger()
     {
         var databasePath = Path.Combine( Path.GetTempPath(), $"hyperbee-multi-{Guid.NewGuid():N}.db" );
         var schema = $"multi_{Guid.NewGuid():N}";
