@@ -40,7 +40,8 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
 
         try
         {
-            await using var command = _dataSource.CreateCommand( AcquireMigrationLock( _options.LockMaxLifetime ) );
+            await using var command = _dataSource.CreateCommand( AcquireMigrationLock() );
+            command.Parameters.AddWithValue( "maxLifetime", NpgsqlDbType.Interval, _options.LockMaxLifetime );
             await using var reader = await command.ExecuteReaderAsync().ConfigureAwait( false );
 
             if ( await reader.ReadAsync().ConfigureAwait( false ) )
@@ -319,10 +320,15 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
     // One statement, so the expiry check and the write it guards cannot interleave with
     // another runner. Inserts when the table is empty and takes the row over only when it
     // has expired; a live lock returns no row. Expiry is judged by the server's clock.
-    private string AcquireMigrationLock( TimeSpan maxLifetime ) =>
+    // The lifetime is bound as an interval parameter rather than interpolated. The old
+    // form rendered INTERVAL '{maxLifetime.TotalSeconds} SECONDS', and TotalSeconds is a
+    // double, so an interpolated string formatted it with CurrentCulture: a fractional
+    // LockMaxLifetime emitted a decimal comma on a culture that uses one, making the
+    // statement text depend on the runner's locale.
+    private string AcquireMigrationLock() =>
         $"""
          INSERT INTO {LockTableName} AS held (id, locked_on, release_on)
-         VALUES (1, NOW(), NOW() + INTERVAL '{maxLifetime.TotalSeconds} SECONDS')
+         VALUES (1, NOW(), NOW() + @maxLifetime)
          ON CONFLICT (id) DO UPDATE SET locked_on = EXCLUDED.locked_on, release_on = EXCLUDED.release_on
              WHERE held.release_on < NOW()
          RETURNING locked_on

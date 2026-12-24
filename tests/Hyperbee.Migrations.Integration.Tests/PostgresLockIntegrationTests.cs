@@ -1,4 +1,5 @@
 ﻿//#define INTEGRATIONS
+using System.Globalization;
 using Hyperbee.Migrations.Providers.Postgres;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -123,13 +124,52 @@ public class PostgresLockIntegrationTests
         Assert.IsInstanceOfType<PostgresException>( ex.InnerException );
     }
 
-    private static async Task<(IMigrationRecordStore Store, string LockTable)> BuildStoreAsync( string schema )
+    // The lock lifetime is bound as an interval parameter, so the statement text does
+    // not depend on the runner's locale. It used to be interpolated as
+    // INTERVAL '{maxLifetime.TotalSeconds} SECONDS', and TotalSeconds is a double, which
+    // an interpolated string formats with CurrentCulture.
+    //
+    // FAILS ON b19e423: under a culture whose decimal separator is a comma, a fractional
+    // LockMaxLifetime rendered a decimal comma into the interval literal.
+    [TestMethod]
+    public async Task CreateLockAsync_accepts_a_fractional_lifetime_on_a_comma_decimal_culture()
+    {
+        var (store, table) = await BuildStoreAsync(
+            "lock_culture",
+            opts => opts.LockMaxLifetime = TimeSpan.FromSeconds( 1.5 ) );
+
+        var restore = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo( "de-DE" );
+
+        try
+        {
+            using ( await store.CreateLockAsync() )
+            {
+                Assert.IsTrue( await ScalarAsync<bool>( $"SELECT release_on > NOW() FROM {table}" ),
+                    "a fractional lifetime must still produce a live row" );
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = restore;
+        }
+
+        Assert.AreEqual( 0L, await CountAsync( table ), "release must remove the holder's own row" );
+    }
+
+    private static async Task<(IMigrationRecordStore Store, string LockTable)> BuildStoreAsync(
+        string schema,
+        Action<PostgresMigrationOptions> configure = null )
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>( new ConfigurationBuilder().Build() );
         services.AddLogging();
         services.AddSingleton( _dataSource );
-        services.AddPostgresMigrations( opts => opts.SchemaName = schema );
+        services.AddPostgresMigrations( opts =>
+        {
+            opts.SchemaName = schema;
+            configure?.Invoke( opts );
+        } );
         var provider = services.BuildServiceProvider();
 
         var store = provider.GetRequiredService<IMigrationRecordStore>();

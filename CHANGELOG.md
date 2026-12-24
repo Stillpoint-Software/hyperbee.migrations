@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Hyperbee.Migrations.Providers.Postgres`: releasing a lock removes only that runner's
   lock.** It previously deleted whichever row was present. The lock table's schema is
   unchanged.
+- **`Hyperbee.Migrations.Providers.Postgres`: the lock lifetime no longer depends on the
+  runner's locale.** `LockMaxLifetime` was interpolated into the statement as
+  `INTERVAL '{TotalSeconds} SECONDS'`, and `TotalSeconds` is a `double`, which an
+  interpolated string formats with `CurrentCulture`. A fractional lifetime on a culture
+  whose decimal separator is a comma produced `invalid input syntax for type interval`,
+  surfaced as `MigrationLockUnavailableException`. The lifetime is now bound as an
+  `interval` parameter.
 
 ## [4.1.1 / Postgres 5.0.1] — 2026-12-19 — Dependency patches
 
