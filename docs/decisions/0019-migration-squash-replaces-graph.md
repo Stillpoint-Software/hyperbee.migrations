@@ -168,6 +168,21 @@ any provider. `NullSquashStrategy` is retained as a public extension
 point for third-party providers (ADR-0025), not as a first-party path,
 which is why `SquashGenerationResult` has no `Unsupported` variant.
 
+SQLite, added later, ships `SchemaSnapshotStrategy` under the same rule: no
+provider is released without codegen. Its engine runs in process, so its
+ephemeral database is a temp file and it has no Docker prerequisite. Four
+choices are specific to it:
+
+- The body is the A->B delta. A table that exists in A with a different
+  definition in B is refused, because SQLite cannot alter most of a table in
+  place and a generated rebuild would have to guess how rows map across.
+- The ledger, lock and replaces tables are excluded by their configured names.
+  SQLite has no schemas, so they share the file with application tables.
+- Verification runs inside `GenerateAsync` on every squash.
+- The live database is never created by opening it. A mistyped path fails;
+  SQLite's default would create an empty file, which the fleet gate would read
+  as an environment with nothing applied.
+
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper
 versions to rot. Docker socket access is a documented prerequisite;

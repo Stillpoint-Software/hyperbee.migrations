@@ -27,8 +27,7 @@ Best for: development, simple deployments, applications that own their database.
 ### 2. Standalone Runner
 
 A dedicated console application that runs migrations independently. The project
-includes reference runners under `runners/` for every provider except SQLite,
-which runs in-process.
+includes reference runners under `runners/` for every provider.
 
 Best for: CI/CD pipelines, Docker-based deployments, separation of concerns.
 
@@ -94,9 +93,15 @@ Migrations are discovered from multiple sources, and all sources are merged:
 | `-d` | `--database` | MongoDB | Database name |
 | `-v` | `--collection` | MongoDB | Collection name |
 | `-s` | `--schema` | Postgres | Schema name |
-| `-t` | `--table` | Postgres | Table name |
+| `-t` | `--table` | Postgres, SQLite | Table name |
 
 **Note:** The `-s` flag has different meanings per provider.
+
+### Exit Codes
+
+The SQLite runner exits with code 1 when a migration fails or the configuration
+is unusable. The other runners log the failure and still exit with 0, so a
+pipeline that uses one of them has to check its log.
 
 ## Docker Support
 
@@ -135,5 +140,5 @@ dotnet hyperbee-migrations recover from-mid-range \
     --reason "detailed prose describing why"
 ```
 
-The squash verb supports all 5 providers in v3.0. See
+The squash verb supports every provider. See
 [Squashing migrations](squashing-migrations.md) for the full workflow.

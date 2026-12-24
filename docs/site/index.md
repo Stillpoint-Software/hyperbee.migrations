@@ -14,7 +14,7 @@ are discovered, ordered, and executed automatically.
 
 ## Key Features
 
-- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, and **PostgreSQL**
+- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
 - Code migrations with full dependency injection
 - Resource migrations with embedded SQL, N1QL, AQL, MongoDB commands, and OpenSearch DDL
 - Document seeding from JSON files

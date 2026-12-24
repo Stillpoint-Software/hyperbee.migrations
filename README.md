@@ -24,17 +24,17 @@ tooling and discovery surface that supports it:
   fresh installs run the squash body. Squashes are up-only and carry a
   content checksum + `Kind`/`Replaces` ledger metadata.
 - **The `hyperbee-migrations` CLI.** Generates squash artifacts against an
-  ephemeral, topology-matched container, runs a verification round, and
+  ephemeral, topology-matched database, runs a verification round, and
   emits the squash body + sidecar metadata + summary. Also hosts the
   `recover from-mid-range` verb for the documented mid-range recovery
   path. The CLI references zero provider packages -- it discovers
   providers through the migration assembly's reference closure.
-- **Five `.Squash` provider packages.** `Hyperbee.Migrations.Providers.<P>.Squash`
-  (Postgres, Aerospike, MongoDB, OpenSearch, Couchbase) each implement the
+- **Six `.Squash` provider packages.** `Hyperbee.Migrations.Providers.<P>.Squash`
+  (Postgres, Aerospike, MongoDB, OpenSearch, Couchbase, SQLite) each implement the
   shared `ISquashProvider` contract (provider-specific snapshot capture +
   canonicalization + verification). Install the `.Squash` package
   alongside the provider package to enable `hyperbee-migrations squash
-  --provider <p>` for that store. SQLite has no `.Squash` package yet.
+  --provider <p>` for that store.
 - **`IMigrationHost` discovery.** A migration project exposes
   exactly one `IMigrationHost` that builds a configured service provider
   for an arbitrary connection. The CLI, the recovery verb, and the runner

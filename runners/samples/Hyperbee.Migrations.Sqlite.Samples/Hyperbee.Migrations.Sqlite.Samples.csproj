@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Overrides the repo-wide TFMs: netstandard2.1 can host neither an executable nor a test. -->
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Resources\1000-CreateInitialSchema\CreateSchema.sql" />
+    <None Remove="Resources\2000-AddSecondaryIndexes\CreateIndexes.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\1000-CreateInitialSchema\CreateSchema.sql" />
+    <EmbeddedResource Include="Resources\2000-AddSecondaryIndexes\CreateIndexes.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Hyperbee.Migrations.Providers.Sqlite\Hyperbee.Migrations.Providers.Sqlite.csproj" />
+    <!-- ADR-0024: Squash reference enables hyperbee-migrations
+         squash (provider sqlite) discovery for this assembly. -->
+    <ProjectReference Include="..\..\..\src\Hyperbee.Migrations.Providers.Sqlite.Squash\Hyperbee.Migrations.Providers.Sqlite.Squash.csproj" />
+    <ProjectReference Include="..\..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
+  </ItemGroup>
+
+  <!-- Target to exclude README.md from publish output -->
+  <Target Name="ExcludeReadmeFromPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ExcludedReadmeFiles Include="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'README.md'" />
+      <ResolvedFileToPublish Remove="@(ExcludedReadmeFiles)" />
+    </ItemGroup>
+  </Target>
+
+ <ItemGroup>
+    <PackageReference Update="Microsoft.SourceLink.GitHub" >
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

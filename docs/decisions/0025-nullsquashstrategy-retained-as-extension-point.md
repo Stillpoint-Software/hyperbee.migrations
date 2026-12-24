@@ -36,3 +36,7 @@ The contract test stays as-is — it is the guarantee that the extension point k
 - **Positive:** the open provider model (ADR-0024) keeps a clean, tested "not yet" strategy; no churn to `SquashStrategyDescriptor` composition; documentation stops lying about first-party providers.
 - **Negative:** one public type remains that no first-party code exercises; mitigated by the contract test and the corrected docs that state its purpose explicitly.
 - **Neutral:** no behavior change. This ADR authorizes documentation fixes only; the type and its test are unchanged.
+
+## Amendment (2026-12-24)
+
+SQLite, the sixth provider, also ships a real strategy (`SchemaSnapshotStrategy`), so it is still true that no first-party provider uses `NullSquashStrategy`.

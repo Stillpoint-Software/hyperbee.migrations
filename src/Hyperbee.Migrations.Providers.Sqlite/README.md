@@ -82,9 +82,9 @@ Data Source=file:migrations?mode=memory&cache=shared
 | `Replaces` storage | `bigint[]` column, GIN array-overlap query | child table `migration_ledger_replaces`, indexed join |
 | Lock | lock table, expired-lock takeover | same table shape plus an `owner` token; acquisition is one `ON CONFLICT ... WHERE release_on < now` statement and release is scoped to the owner |
 | Transaction-scoped apply | yes | yes |
-| Squash code generation | `pg_dump` snapshot strategy | **not implemented** |
+| Squash code generation | `pg_dump` in a container | `sqlite_schema` in a temp file; no Docker |
 
-`IntersectWithSquashedAsync` -- the ledger primitive transitive squash reconciliation needs -- *is* implemented, so a ledger written by another tool that contains `Kind=Squash` rows reconciles correctly. What is missing is the generation side: there is no SQLite snapshot strategy, statement splitter, classifier or topology signature, so `hyperbee-migrations squash` has no SQLite provider to dispatch to.
+To collapse old migrations into one, also reference `Hyperbee.Migrations.Providers.Sqlite.Squash` and run `hyperbee-migrations squash --provider sqlite`.
 
 ## Documentation
 

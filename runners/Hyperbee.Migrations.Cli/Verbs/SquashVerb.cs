@@ -642,7 +642,7 @@ internal static class SquashVerb
             "  migration assembly's reference closure. Add the relevant Squash\n" +
             "  package to the migration project (e.g.\n" +
             "  `Hyperbee.Migrations.Providers.Postgres.Squash`) to enable\n" +
-            "  per-provider codegen. v3.0 ships all 5 providers; no provider is\n" +
+            "  per-provider codegen. Every provider has one; no provider is\n" +
             "  hardcoded in the CLI.\n" +
             "\n" +
             "  --remove-originals defaults to dry-run; pass --confirm-delete to\n" +

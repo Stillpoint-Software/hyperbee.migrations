@@ -12,13 +12,14 @@
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Migrations Sqlite Provider</Title>
-    <Description>SQLite provider for Hyperbee.Migrations. Versioned, journaled migration framework with raw .sql resources via SqliteResourceRunner, a ledger lock table for cross-process serialization (ADR-0005), transaction-scoped apply over a single connection (ADR-0028), and a normalized replaces child table for transitive squash reconciliation. Squash code generation is not implemented for SQLite.</Description>
+    <Description>SQLite provider for Hyperbee.Migrations. Versioned, journaled migration framework with raw .sql resources via SqliteResourceRunner, a ledger lock table for cross-process serialization (ADR-0005), transaction-scoped apply over a single connection (ADR-0028), and a normalized replaces child table for transitive squash reconciliation. Reference Hyperbee.Migrations.Providers.Sqlite.Squash as well to generate squashes.</Description>
     <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />

@@ -264,13 +264,60 @@ If a table with the configured name already exists, `InitializeAsync` adds the `
 
 ## Squash support
 
-Generating a squash is **not** implemented for SQLite. `hyperbee-migrations squash` has no SQLite provider to call, so keep applying migrations individually.
+Add the squash package to the migration project, and `hyperbee-migrations squash --provider sqlite` can collapse a range of migrations into one:
 
-Reading squashes is implemented. A squash migration you write by hand, with `Replaces`, is recorded without running when everything it replaces is already applied. See [Squashing Migrations](squashing-migrations.md).
+```shell
+dotnet add package Hyperbee.Migrations.Providers.Sqlite.Squash
+```
+
+```shell
+dotnet hyperbee-migrations squash \
+    --provider sqlite \
+    --connection "Data Source=app.db" \
+    --range 1000-3000 \
+    --name Squash_3000 \
+    --output ./squash-out \
+    --assembly ./bin/Release/net10.0/Acme.App.Migrations.dll \
+    --scan-source ./src/Acme.App.Migrations \
+    --fleet-manifest ./fleet.yml
+```
+
+It needs no Docker. Each scratch database is a temp file that is deleted afterwards. `--connection` names an existing database; it is opened only to record the SQLite version and text encoding.
+
+The migration project must also expose one `IMigrationHost`. The [sample](#samples) has one to copy.
+
+### What the generated file contains
+
+- **Only what the range changed.** A fresh install runs the migrations before the range first, then the squash. When the range starts at your first migration, the file holds the whole schema.
+- **Tables, indexes, views, triggers and virtual tables**, as SQLite recorded them.
+- **`AUTOINCREMENT` counters, `user_version` and `application_id`**, when the range changed them.
+- **Not the ledger, lock or replaces tables.** The runner creates those.
+
+Before anything is written, the squash is applied to a second empty database, and the result must match the original migrations exactly. If it does not, the command fails and shows the difference.
+
+### What to watch for
+
+- **Rows are not carried over.** If the range inserted data, the summary lists the tables and row counts. When a fresh install needs that data, insert it in a `[DataMigration]` after the squash.
+- **Altering an earlier table is refused.** If the range changes a table that an earlier migration created, start the range at or before the migration that created it.
+
+### The squash migration
+
+Embed the generated file, and run it like any other script:
+
+```csharp
+[Migration( 3001, ReplacesRange = "1000-3000" )]
+public class Squash_3000( SqliteResourceRunner<Squash_3000> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.SqlFromAsync( "Squash_3000.sql", cancellationToken );
+}
+```
+
+A database that already has every replaced version records the squash without running it. See [Squashing Migrations](squashing-migrations.md) for the full workflow, including the fleet manifest. In the manifest, set `table-name` under an environment's `topology` if its ledger table is not `migration_ledger`.
 
 ## Production deployment
 
-There is no standalone runner project for SQLite yet. Run migrations inside the application, before it starts serving requests:
+Run migrations inside the application, before it starts serving requests:
 
 ```csharp
 var app = builder.Build();
@@ -282,10 +329,20 @@ await app.Services
 app.Run();
 ```
 
+Or run them as a separate step with the standalone runner, [`runners/Hyperbee.MigrationRunner.Sqlite`](https://github.com/Stillpoint-Software/hyperbee.migrations/tree/main/runners/Hyperbee.MigrationRunner.Sqlite):
+
+```shell
+dotnet Hyperbee.MigrationRunner.Sqlite.dll \
+    --file ./Acme.App.Migrations.dll \
+    --connection "Data Source=/data/app.db"
+```
+
+The runner exits with code 1 if a migration fails, so a deployment script can stop. It creates the database file if none exists at that path, so check the path first.
+
 - **Back up the file first.** With the application stopped, copy the database file along with any `-wal` file beside it. With it running, use `VACUUM INTO 'backup.db';`.
 - **Expect a skipped run, not an error, when another process holds the lock.** If the application must not start on an old schema, check the ledger after `RunAsync`.
 - **Load migrations from configuration if they ship separately.** `Migrations:FromAssemblies` and `Migrations:FromPaths` work as they do for every provider. See [Runners](runners.md).
 
 ## Samples
 
-There is no sample project yet. The migrations in [`tests/Hyperbee.Migrations.Tests/Providers/Sqlite`](https://github.com/Stillpoint-Software/hyperbee.migrations/tree/main/tests/Hyperbee.Migrations.Tests/Providers/Sqlite) run on every pull request and cover scripts, code migrations, rollback and competing runners.
+[`runners/samples/Hyperbee.Migrations.Sqlite.Samples`](https://github.com/Stillpoint-Software/hyperbee.migrations/tree/main/runners/samples/Hyperbee.Migrations.Sqlite.Samples) is a complete migration project: a schema script, indexes with a view and a trigger, a code migration that seeds data, and the `IMigrationHost` the squash command needs. Every pull request applies it with the standalone runner and squashes it.
