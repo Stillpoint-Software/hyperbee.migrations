@@ -5,6 +5,26 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`Hyperbee.Migrations.Providers.Postgres`: an expired migration lock is taken over.** The
+  expiry check compared the lock's `timestamp` column as a `DateTimeOffset`, which never
+  matched, so a crashed runner's lock blocked every later run until its row was deleted by
+  hand. Acquisition is now one `INSERT ... ON CONFLICT DO UPDATE` statement guarded on the
+  stored expiry, so only one of several overlapping runners can take over. **A run that
+  outlasts `LockMaxLifetime` (default 1 hour) can now overlap with the next run;** raise the
+  setting if your migrations take longer.
+- **`Hyperbee.Migrations.Providers.Postgres`: releasing a lock removes only that runner's
+  lock.** It previously deleted whichever row was present. The lock table's schema is
+  unchanged.
+- **`Hyperbee.Migrations.Providers.Postgres`: a fractional `LockMaxLifetime` works in every
+  locale.** Where the decimal separator is a comma, it produced `invalid input syntax for
+  type interval`, reported as `MigrationLockUnavailableException`.
+- **`Hyperbee.Migrations.Providers.Postgres`: taking over an expired lock logs a warning**
+  with the time the lock expired.
+
 ## [4.1.1 / Postgres 5.0.1] — 2026-12-19 — Dependency patches
 
 Every package moves to a new patch version: 4.1.1, and 5.0.1 for the two Postgres
