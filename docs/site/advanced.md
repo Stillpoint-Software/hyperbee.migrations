@@ -184,13 +184,13 @@ Each provider implements locking at the database layer using native primitives:
 
 ### Provider Lock Options
 
-| Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL |
-|---------------------|-----------|-----------|---------|------------|------------|
-| LockName            | Yes       | Yes       | Yes     | Yes        | Yes        |
-| LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        |
-| LockExpireInterval  | No        | Yes       | No      | No         | No         |
-| LockRenewInterval   | No        | Yes       | No      | Yes        | No         |
-| LockStaleAfter      | No        | No        | No      | Yes        | No         |
+| Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQLite |
+|---------------------|-----------|-----------|---------|------------|------------|--------|
+| LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
+| LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
+| LockExpireInterval  | No        | Yes       | No      | No         | No         | No     |
+| LockRenewInterval   | No        | Yes       | No      | Yes        | No         | No     |
+| LockStaleAfter      | No        | No        | No      | Yes        | No         | No     |
 
 Couchbase + OpenSearch support additional lock options because their lock
 implementations use renewal loops to extend the lock during long-running

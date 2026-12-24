@@ -17,7 +17,7 @@ equivalent end state. Mature environments auto-mark the squash without
 running its body; fresh installs run it once. **All five providers
 (Aerospike, Couchbase, MongoDB, OpenSearch, Postgres) ship squash codegen
 in v1** -- being able to squash every provider is the proof that the
-strategy abstraction is correct.
+strategy abstraction is correct. SQLite, added later, does not have it yet.
 
 ---
 
@@ -236,7 +236,9 @@ migration was manually marked applied. Three documented recovery paths:
 
 ## Provider coverage
 
-All five providers ship squash codegen in v1. Each provider's strategy
+SQLite cannot generate squashes yet; it only records and reads them (see
+[SQLite](sqlite.md#squash-support)). The other five providers all ship squash
+codegen. Each provider's strategy
 canonicalizes the snapshot in its own way (pg_dump for Postgres; index +
 mapping + template + ISM-policy diff for OpenSearch; collection +
 secondary-index diff for Couchbase / MongoDB; namespace + set + secondary-
@@ -298,8 +300,8 @@ The `IMigrationRecordStore.IntersectWithSquashedAsync` per-provider
 override enables transitive squash auto-mark: a v3 application can apply
 a squash that *itself* replaces an earlier squash, and the runner will
 correctly recognize the intermediate squash as satisfied.
-**All five providers ship the full transitive override** -- Postgres,
-Aerospike, MongoDB, OpenSearch, and Couchbase. The
+**Every provider ships the full transitive override** -- Postgres,
+Aerospike, MongoDB, OpenSearch, Couchbase, and SQLite. The
 `IMigrationRecordStore` DIM default for this method is fail-loud (it
 throws rather than silently returning an empty set), so a future
 third-party provider that forgets the override fails visibly instead of

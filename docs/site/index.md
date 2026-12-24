@@ -80,6 +80,7 @@ dotnet add package Hyperbee.Migrations.Providers.Couchbase
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
+dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 
 The core library is referenced transitively by every provider package; install it directly only if you are writing a custom record store:

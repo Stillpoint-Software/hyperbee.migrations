@@ -24,7 +24,7 @@ central package list in `Directory.Packages.props`.
 | .NET 9.0 (STS)   | Works     | `netstandard2.1` or `net8.0`   |
 | .NET 8.0 (LTS)   | Works     | `netstandard2.1` or `net8.0`   |
 
-The core library and the MongoDB and OpenSearch packages target `net11.0`,
+The core library and the MongoDB, OpenSearch, and SQLite packages target `net11.0`,
 `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, and Postgres
 packages target `net11.0`, `net10.0`, and `net8.0`, because their database
 clients publish no netstandard build. .NET 8.0 and 9.0 reached end of
@@ -51,6 +51,7 @@ the floor as a soft guarantee and validate against their own fixtures.
 | MongoDB    | `mongo:6.0`                             | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
 | OpenSearch | `opensearchproject/opensearch:2.18.0`   | 2.0               | AWS Managed OpenSearch is supported via the AWS extension package using SigV4 auth. The bootstrap probes `_plugins/_ism` vs `_opendistro/_ism` for AWS domain compatibility. |
 | PostgreSQL | `postgres:15.1`                         | 14                | The configured role needs `CREATE` on the target schema during `InitializeAsync` so the runner can create its ledger table.                                        |
+| SQLite     | 3.53.4 and 3.54.0, bundled              | 3.24              | There is no server: `Microsoft.Data.Sqlite` brings the engine. 3.24 is the first version with `ON CONFLICT DO UPDATE`, and matters only if you replace the bundled engine. |
 
 ## Client SDK package versions
 
@@ -77,6 +78,8 @@ not supported.
 | Npgsql (`net10.0`, `net11.0`)                 | 11.0.0    |
 | Npgsql (`net8.0`)                             | 10.0.4    |
 | Npgsql.DependencyInjection (`net8.0` only)    | 10.0.4    |
+| Microsoft.Data.Sqlite (`net10.0`, `net11.0`)  | 11.0.1    |
+| Microsoft.Data.Sqlite (`netstandard2.1`)      | 10.0.16   |
 
 ## NuGet versioning policy
 

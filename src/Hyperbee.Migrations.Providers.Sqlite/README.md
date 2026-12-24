@@ -50,7 +50,21 @@ public class CreateUsersTable( SqliteResourceRunner<CreateUsersTable> runner ) :
 }
 ```
 
-The companion file `Resources/20260101_001_CreateUsersTable.sql` ships in the assembly via `<EmbeddedResource>`.
+The runner executes every `.sql` file in the folder `Resources/20260101001-CreateUsersTable/`. Mark each one `<EmbeddedResource>`, and name the folder once per assembly:
+
+```csharp
+[assembly: ResourceLocation( "Acme.App.Migrations.Resources" )]
+```
+
+## Before you write migrations
+
+- **Foreign keys are on by default.** Dropping or rebuilding a table inside a migration deletes the rows that reference it with `ON DELETE CASCADE`, and a script cannot turn that off. The [documentation](https://stillpoint-software.github.io/hyperbee.migrations/sqlite.html) shows the safe setting.
+- **Scripts run in one transaction with the ledger row.** A failed migration rolls back completely.
+- **A connection you open yourself commits separately.** Make that work safe to repeat, and do not mix it with scripts in one migration.
+
+## Multi-provider hosts
+
+When an application registers more than one provider, resolve `SqliteMigrationRunner`. Resolving the base `MigrationRunner` throws. See [Multi-Provider Hosts](https://stillpoint-software.github.io/hyperbee.migrations/multi-provider-hosts.html).
 
 ## Connection strings
 

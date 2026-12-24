@@ -24,8 +24,13 @@ change edits `Directory.Packages.props` and each package's version filter includ
   is no consumer-registered client to pick up; subclass `SqliteConnectionFactory` to apply
   connection-scoped pragmas.
 
+- **Tests of full SQLite runs**, through the public registration and the typed runner, on
+  every framework, and a Postgres + SQLite host in the gating integration tier. ADR-0031
+  now describes tests against an embedded engine.
+
 ### Not included
 
+- **A standalone runner and a sample project for SQLite.**
 - **Squash code generation for SQLite.** `IntersectWithSquashedAsync` and the rest of the
   ledger primitives are implemented, so a ledger carrying `Kind=Squash` rows reconciles
   correctly, but there is no SQLite snapshot strategy, statement splitter, classifier or

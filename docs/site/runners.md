@@ -27,7 +27,8 @@ Best for: development, simple deployments, applications that own their database.
 ### 2. Standalone Runner
 
 A dedicated console application that runs migrations independently. The project
-includes reference runners for each provider under `runners/`.
+includes reference runners under `runners/` for every provider except SQLite,
+which runs in-process.
 
 Best for: CI/CD pipelines, Docker-based deployments, separation of concerns.
 

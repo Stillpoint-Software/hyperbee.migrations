@@ -51,6 +51,7 @@ Each provider exposes its own client type:
 | Provider   | Client Type                          |
 |------------|--------------------------------------|
 | PostgreSQL | `NpgsqlDataSource`                   |
+| SQLite     | `SqliteConnectionFactory`            |
 | MongoDB    | `IMongoClient`                       |
 | Aerospike  | `IAsyncClient`, `IAerospikeClient`   |
 | Couchbase  | `IClusterProvider`                   |

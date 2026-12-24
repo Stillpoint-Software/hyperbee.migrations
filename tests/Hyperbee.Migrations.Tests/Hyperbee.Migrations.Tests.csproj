@@ -17,6 +17,7 @@
          logical name does not sanitize the file name the same way. -->
     <EmbeddedResource Include="Providers\Sqlite\Resources\widget.sql"
                       LogicalName="Hyperbee.Migrations.Tests.Providers.Sqlite._1000_SqliteResourceMigration.widget.sql" />
+    <EmbeddedResource Include="Providers\Sqlite\Resources\*\*.*" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CouchbaseNetClient" />

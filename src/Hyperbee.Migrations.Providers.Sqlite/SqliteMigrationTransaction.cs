@@ -28,7 +28,13 @@ internal sealed class SqliteMigrationTransaction : IMigrationTransactionScope
 
         try
         {
-            var transaction = (SqliteTransaction) await connection.BeginTransactionAsync( cancellationToken ).ConfigureAwait( false );
+            // Deferred: SQLite allows one writer per database, and the driver's default is
+            // BEGIN IMMEDIATE, which takes that write lock before the body runs. A code
+            // migration that opens its own connection from SqliteConnectionFactory would
+            // then wait on the lock its own runner holds until it failed with SQLITE_BUSY.
+            // Deferred takes the lock at this connection's first write instead: the first
+            // resource script, or the journal row when the body wrote elsewhere.
+            var transaction = connection.BeginTransaction( deferred: true );
             return new SqliteMigrationTransaction( connection, transaction );
         }
         catch

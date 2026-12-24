@@ -18,6 +18,7 @@ dotnet add package Hyperbee.Migrations.Providers.Couchbase
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
+dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 
 You only need the package for the provider you are using. For AWS Managed OpenSearch (SigV4 request signing), also reference the optional `Hyperbee.Migrations.Providers.OpenSearch.Aws` extension package.
@@ -50,6 +51,16 @@ Register the migration framework in your DI container. Each provider has its own
 ```csharp
 services.AddNpgsqlDataSource(connectionString);
 services.AddPostgresMigrations(options =>
+{
+    options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
+});
+```
+
+### SQLite
+
+```csharp
+services.AddSqliteConnection("Data Source=app.db");
+services.AddSqliteMigrations(options =>
 {
     options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
 });
@@ -108,4 +119,4 @@ For production environments you may prefer to run migrations outside your applic
 - [Concepts](concepts.html) -- Understand how the migration framework works
 - [Code Migrations](code-migrations.html) -- Write code-based migrations with full provider access
 - [Resource Migrations](resource-migrations.html) -- Use declarative, file-based migrations
-- [PostgreSQL](postgresql.html), [MongoDB](mongodb.html), [Couchbase](couchbase.html), [Aerospike](aerospike.html) -- Provider-specific details
+- [PostgreSQL](postgresql.html), [MongoDB](mongodb.html), [Couchbase](couchbase.html), [Aerospike](aerospike.html), [SQLite](sqlite.html) -- Provider-specific details

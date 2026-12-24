@@ -61,6 +61,7 @@ This is expected when two pods/containers boot simultaneously and both attempt m
    | PostgreSQL | 1 hour           |
    | OpenSearch | 5 minutes        |
    | MongoDB    | 5 minutes        |
+   | SQLite     | 1 hour           |
 
    These are configurable via `MigrationOptions.LockMaxLifetime` (or provider-specific options).
 
@@ -71,6 +72,7 @@ This is expected when two pods/containers boot simultaneously and both attempt m
    - PostgreSQL: `DELETE FROM migrations_lock;`. See [PostgreSQL](postgresql.md).
    - OpenSearch: `DELETE /<lock-index>/_doc/migrations_lock`. See [OpenSearch](opensearch.md).
    - MongoDB: `db.migrations_lock.deleteOne({ _id: "migrations_lock" })`. See [MongoDB](mongodb.md).
+   - SQLite: `DELETE FROM migration_ledger_lock;`. See [SQLite](sqlite.md).
 
 ---
 
@@ -266,6 +268,23 @@ See [Resource Migrations](resource-migrations.md) and [MongoDB](mongodb.md).
 
 ---
 
+## Symptom: SQLite "database is locked"
+
+```
+Microsoft.Data.Sqlite.SqliteException: SQLite Error 5: 'database is locked'.
+```
+
+**Cause:** SQLite allows one writer per file, and the write waited longer than the connection's timeout (30 seconds by default). Inside a migration, the usual cause is a resource script followed by a write on a connection the migration opened itself. The script keeps the write lock until the migration ends.
+
+**Recovery:**
+
+- Move the code that opens its own connection into a separate migration.
+- Otherwise, find the other process that is writing to the file, or raise `Default Timeout` in the connection string.
+
+See [SQLite](sqlite.md).
+
+---
+
 ## Symptom: PostgreSQL connection failures during bootstrap
 
 ```
@@ -383,6 +402,6 @@ See [Squashing Migrations](squashing-migrations.md) and [MongoDB](mongodb.md).
 
 ## Still stuck?
 
-- Re-read the relevant provider page: [Aerospike](aerospike.md), [Couchbase](couchbase.md), [PostgreSQL](postgresql.md), [OpenSearch](opensearch.md), [MongoDB](mongodb.md).
+- Re-read the relevant provider page: [Aerospike](aerospike.md), [Couchbase](couchbase.md), [PostgreSQL](postgresql.md), [OpenSearch](opensearch.md), [MongoDB](mongodb.md), [SQLite](sqlite.md).
 - Review [Concepts](concepts.md) for the lock/ledger model and runner lifecycle.
 - File an issue at the [Hyperbee.Migrations repository](https://github.com/Stillpoint-Software/hyperbee.migrations) with the full exception message, the provider, and the migration class involved.
