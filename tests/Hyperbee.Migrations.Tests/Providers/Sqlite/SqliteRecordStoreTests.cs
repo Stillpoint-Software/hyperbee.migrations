@@ -1,5 +1,6 @@
 ﻿using FluentAssertions;
 using Hyperbee.Migrations.Providers.Sqlite;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -294,9 +295,9 @@ public class SqliteRecordStoreTests
     // overwrites the live holder's row and this acquire succeeds instead of throwing.
     //
     // This one passes on the pre-fix code too: there, the pre-read sees the live row
-    // and throws. The pre-fix race needs the read and the unconditional DELETE to
-    // interleave, and those shared one connection with no seam between them, so a
-    // named mutant is the only deterministic way to pin this behaviour.
+    // and throws, so the mutant above is what pins it. The race itself is reproduced
+    // directly by CreateLockAsync_HasOnlyOneWinnerAcrossConcurrentContenders, which
+    // fails on the pre-fix code without any mutant.
     [TestMethod]
     public async Task CreateLockAsync_RefusesAStaleRunnerThatLostItsLockToASuccessor()
     {
@@ -326,6 +327,9 @@ public class SqliteRecordStoreTests
     // MUTANT KILLED: let the acquire trust the diagnostic read -- i.e. remove the
     // WHERE guard so a reader that saw "expired" always wins. Both runners then hold
     // the lock, the gated one having overwritten the winner's row.
+    //
+    // This test pins the ordering; CreateLockAsync_HasOnlyOneWinnerAcrossConcurrentContenders
+    // pins the outcome under real contention and fails on the pre-fix code.
     [TestMethod]
     public async Task CreateLockAsync_HasExactlyOneWinnerWhenTakeoverInterleaves()
     {
@@ -413,6 +417,79 @@ public class SqliteRecordStoreTests
 
         counting.Opens.Should().Be( opensAfterAcquire + 1 );
         database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 0 );
+    }
+
+    // The house pattern for lock contention, as
+    // OpenSearchR24cGapFillIntegrationTests.ConcurrentLockAcquire_OnMultiNode_OnlyOneWinner_BoundedTailLatency
+    // establishes it: fire N concurrent acquires and assert that exactly one wins.
+    // Against a single-statement takeover that outcome is deterministic, so this is a
+    // behaviour test rather than a race the suite tolerates.
+    //
+    // FAILS ON efe6e60: takeover was a read, an unconditional DELETE and an INSERT, so
+    // a runner's DELETE removed a row another runner had just taken over and more than
+    // one acquire won.
+    //
+    // The contenders open through a factory that sets busy_timeout, so SQLite's
+    // single-writer lock makes them queue rather than fail with SQLITE_BUSY. Without it
+    // a loser could fail for the wrong reason and the count would prove nothing.
+    [TestMethod]
+    public async Task CreateLockAsync_HasOnlyOneWinnerAcrossConcurrentContenders()
+    {
+        using var database = new SqliteTempDatabase();
+        var bootstrap = CreateStore( database );
+        await bootstrap.InitializeAsync();
+
+        // One expired row for every contender to find.
+        var seed = CreateStore( database, new SqliteMigrationOptions { LockMaxLifetime = TimeSpan.FromSeconds( -1 ) } );
+        using var seedHandle = await seed.CreateLockAsync();
+
+        const int n = 8;
+        var factory = new BusyTimeoutConnectionFactory( database.Factory.ConnectionString );
+
+        var contenders = Enumerable.Range( 0, n )
+            .Select( _ => new SqliteRecordStore( factory, new SqliteMigrationOptions(), NullLogger<SqliteRecordStore>.Instance ) )
+            .ToArray();
+
+        var results = await Task.WhenAll( contenders.Select( contender => Task.Run<IDisposable>( async () =>
+        {
+            try
+            {
+                return await contender.CreateLockAsync();
+            }
+            catch ( MigrationLockUnavailableException )
+            {
+                return null;
+            }
+        } ) ) );
+
+        results.Count( handle => handle is not null ).Should()
+            .Be( 1, "exactly one of {0} concurrent acquires may take over one expired lock", n );
+
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 1 );
+
+        // The surviving row belongs to the winner: only its owner token can delete it.
+        foreach ( var handle in results )
+            handle?.Dispose();
+
+        database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 0 );
+    }
+
+    // Applies a busy_timeout to every connection the provider opens, which is what
+    // SqliteConnectionFactory exists to let a consumer do. SQLite admits one writer at a
+    // time; with the default timeout of 0 a second writer fails immediately with
+    // SQLITE_BUSY instead of waiting its turn.
+    private sealed class BusyTimeoutConnectionFactory( string connectionString ) : SqliteConnectionFactory( connectionString )
+    {
+        public override async Task<SqliteConnection> OpenConnectionAsync( CancellationToken cancellationToken = default )
+        {
+            var connection = await base.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
+
+            await using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA busy_timeout = 10000";
+            await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
+
+            return connection;
+        }
     }
 
     // ---- options validation ------------------------------------------------
