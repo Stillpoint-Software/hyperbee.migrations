@@ -216,9 +216,17 @@ Couchbase additionally ships `CouchbaseSiblingContainerProvisioner` — when the
 
 **Compliance:** ADR-0019 unaffected. ADR-0023 unaffected. The host/plugin shared-type contract is unstated in this ADR's original body — A2 codifies it as a requirement of the discovery mechanism.
 
+### A3 (2026-12-24) — Native libraries through the same deps.json probe
+
+A2 taught the loader to find managed packages for a library project. Native libraries had the same gap: `LoadUnmanagedDll` asked only `AssemblyDependencyResolver`, which returns null there too. SQLite is the first provider that needs one (`e_sqlite3`), and the CLI failed with `DllNotFoundException`.
+
+The loader now also reads the `runtimeTargets` native entries of the migration assembly's `.deps.json`. It tries the process's runtime identifier, then the portable one (`linux-x64`), and looks beside the assembly (published output) before the NuGet cache (build output).
+
+`SqliteSampleEndToEndTests` runs the real CLI against the SQLite sample on every pull request.
+
 ## Status
 
 - Proposed: 2026-05-12.
 - Implementation: shipped as part of the v3.0 CLI extensibility work.
 - Accepted: 2026-05-13 — all 5 providers ship a working `IMigrationHost` host class; CLI binary E2E test (`CliBinaryEndToEndTests`) drives Postgres host through the actual `hyperbee-migrations.exe` child process and validates emitted `.sql` + `.metadata.json` + `.summary.md` artifacts; 5 per-provider SquashProvider integration tests pass on net8/net9/net10 (F-1 closed: per-provider integration matrix + `CouchbaseHelper` planner-catalog retries removed the Couchbase host-side race).
-- Amendments: A1 (`IEphemeralProvisioner` extension, 2026-05-13), A2 (plugin-style ALC isolation, 2026-05-13).
+- Amendments: A1 (`IEphemeralProvisioner` extension, 2026-05-13), A2 (plugin-style ALC isolation, 2026-05-13), A3 (native libraries, 2026-12-24).
