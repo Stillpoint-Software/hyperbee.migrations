@@ -85,4 +85,11 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Explicit LogicalName: ResourceHelper looks the resource up as
+         {migration namespace}.{sanitized versioned name}.*, and MSBuild's default
+         logical name does not sanitize the file name the same way. -->
+    <EmbeddedResource Include="Resources\sleep.sql"
+                      LogicalName="Hyperbee.Migrations.Integration.Tests._9201_PostgresTimeoutMigration.sleep.sql" />
+  </ItemGroup>
 </Project>

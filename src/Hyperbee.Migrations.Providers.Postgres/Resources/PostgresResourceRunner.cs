@@ -39,6 +39,15 @@ public class PostgresResourceRunner<TMigration>
     // active for this migration (ADR-0028) so the body enrolls in the same
     // transaction as the journal write; otherwise a pooled command from the data
     // source (Tier-1 / non-transactional behavior, unchanged).
+    // Npgsql counts whole seconds and reads 0 as no timeout at all, so the whole
+    // TimeSpan has to be converted and a sub-second timeout has to round up to 1.
+    // Reading `Seconds`, the component, turned 5 minutes into no limit and 90
+    // seconds into 30.
+    private static int ToCommandTimeoutSeconds( TimeSpan timeout ) =>
+        timeout <= TimeSpan.Zero
+            ? 0
+            : (int) Math.Min( int.MaxValue, Math.Ceiling( timeout.TotalSeconds ) );
+
     private NpgsqlCommand CreateCommand( string statement )
     {
         if ( MigrationContext.Current?.AmbientTransaction is PostgresMigrationTransaction ambient )
@@ -56,7 +65,7 @@ public class PostgresResourceRunner<TMigration>
 
             if ( timeout.HasValue )
             {
-                command.CommandTimeout = timeout.Value.Seconds;
+                command.CommandTimeout = ToCommandTimeoutSeconds( timeout.Value );
             }
 
             try
@@ -100,7 +109,7 @@ public class PostgresResourceRunner<TMigration>
 
             if ( timeout.HasValue )
             {
-                command.CommandTimeout = timeout.Value.Seconds;
+                command.CommandTimeout = ToCommandTimeoutSeconds( timeout.Value );
             }
 
             try

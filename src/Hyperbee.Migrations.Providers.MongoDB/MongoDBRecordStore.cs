@@ -36,32 +36,56 @@ internal class MongoDBRecordStore : IMigrationRecordStore
 
         var db = _client.GetDatabase( _options.DatabaseName );
         var collection = db.GetCollection<MigrationLock>( _options.CollectionName );
-        using var cursor = await collection.FindAsync( x => x.Id == 1 );
-        var migrationLock = await cursor.FirstOrDefaultAsync();
 
-        if ( migrationLock != null )
-        {
-            _logger.LogWarning( "{action} Lock already exists", nameof( CreateLockAsync ) );
-
-            if ( migrationLock.ReleaseOn < DateTime.UtcNow )
-            {
-                _logger.LogInformation( "{action} Lock expired on {releaseOn}", nameof( CreateLockAsync ), migrationLock.ReleaseOn );
-                collection.FindOneAndDelete( x => x.Id == 1 );
-            }
-            else
-            {
-                throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
-            }
-        }
+        // The acquisition timestamp is this runner's claim on the row. The release
+        // filters on it, so a runner that outlived its lock cannot delete the row its
+        // successor now holds. Nothing is added to the document: the field is one the
+        // lock has always carried, so an existing deployment needs no migration.
+        var lockedOn = DateTimeOffset.UtcNow;
+        MigrationLock previous;
 
         try
         {
-            await collection.InsertOneAsync( new MigrationLock( 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow + _options.LockMaxLifetime ) );
+            // One conditional upsert decides the lock. The filter matches the row only
+            // once it has expired, so an expired lock is taken over in place and a live
+            // one falls through to the upsert's insert, where the _id uniqueness
+            // constraint rejects it. Reading the row first and deleting it second cannot
+            // give this guarantee: between another runner's read and its insert, a loser
+            // deletes the winner's fresh row and both believe they hold the lock.
+            previous = await collection.FindOneAndUpdateAsync(
+                Builders<MigrationLock>.Filter.And(
+                    Builders<MigrationLock>.Filter.Eq( x => x.Id, 1 ),
+                    Builders<MigrationLock>.Filter.Lt( x => x.ReleaseOn, lockedOn ) ),
+                Builders<MigrationLock>.Update
+                    .Set( x => x.LockedOn, lockedOn )
+                    .Set( x => x.ReleaseOn, lockedOn + _options.LockMaxLifetime ),
+                new FindOneAndUpdateOptions<MigrationLock>
+                {
+                    IsUpsert = true,
+                    ReturnDocument = ReturnDocument.Before
+                } ).ConfigureAwait( false );
+        }
+        catch ( MongoException ex ) when ( IsDuplicateKey( ex ) )
+        {
+            // The insert was rejected because a live row already holds id 1.
+            _logger.LogWarning( "{action} Lock already exists", nameof( CreateLockAsync ) );
+            throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
         }
         catch ( Exception ex )
         {
+            // A genuine failure, the server being unreachable included, surfaces wrapped
+            // with the driver exception intact. The read used to sit outside this block,
+            // so a connectivity error escaped as the driver threw it.
             _logger.LogError( ex, "{action} unable to create database lock", nameof( CreateLockAsync ) );
             throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable.", ex );
+        }
+
+        // A returned document is the expired row this runner just took over. Nothing
+        // returned means the upsert inserted, which is an uncontended acquisition.
+        if ( previous != null )
+        {
+            _logger.LogWarning( "{action} Lock already exists", nameof( CreateLockAsync ) );
+            _logger.LogInformation( "{action} Lock expired on {releaseOn}", nameof( CreateLockAsync ), previous.ReleaseOn );
         }
 
         return new Disposable( () =>
@@ -70,7 +94,8 @@ internal class MongoDBRecordStore : IMigrationRecordStore
 
             try
             {
-                collection.FindOneAndDelete( x => x.Id == 1 );
+                // Scoped to this acquisition. A stale runner deletes nothing.
+                collection.FindOneAndDelete( x => x.Id == 1 && x.LockedOn == lockedOn );
             }
             catch ( Exception ex )
             {
@@ -78,6 +103,7 @@ internal class MongoDBRecordStore : IMigrationRecordStore
                 throw;
             }
         } );
+
     }
 
     public async Task<bool> ExistsAsync( string recordId )
@@ -287,6 +313,15 @@ internal class MongoDBRecordStore : IMigrationRecordStore
             new ReplaceOptions { IsUpsert = true }, cancellationToken ).ConfigureAwait( false );
         return WriteOutcome.Created;
     }
+
+    // findAndModify reports a rejected upsert-insert as a command error; a plain
+    // insert reports it as a write error. Both mean the same thing here.
+    private static bool IsDuplicateKey( MongoException ex ) => ex switch
+    {
+        MongoCommandException command => command.Code == 11000,
+        MongoWriteException write => write.WriteError?.Category == ServerErrorCategory.DuplicateKey,
+        _ => false
+    };
 
     private record MigrationLock( int Id, DateTimeOffset LockedOn, DateTimeOffset ReleaseOn );
 
