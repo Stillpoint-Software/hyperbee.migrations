@@ -5,14 +5,14 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.1.2 / MongoDB 4.1.3 / Postgres 5.0.3 / SQLite 4.1.0] — 2026-12-24 — SQLite provider
+## [4.1.2 / MongoDB 4.1.3 / Postgres 5.0.4 / SQLite 4.1.0] — 2026-12-24 — SQLite provider
 
 Adds a sixth provider, with the same parts as the other five: provider package, squash
 package, standalone runner and sample project. Every other package also takes a new patch
 version, because this change edits `Directory.Packages.props` and each package's version
 filter includes it (ADR-0032).
 The two SQLite packages ship as 4.1.0. Every 4.1 package moves to 4.1.2.
-`Hyperbee.Migrations.Providers.Postgres` moves to 5.0.3 and
+`Hyperbee.Migrations.Providers.Postgres` moves to 5.0.4 and
 `Hyperbee.Migrations.Providers.Postgres.Squash` to 5.0.2, and
 `Hyperbee.Migrations.Providers.MongoDB` moves to 4.1.3, because the lock fixes
 below touch only those providers.
@@ -78,6 +78,12 @@ below touch only those providers.
   `MigrationLockUnavailableException`.** The read that opened acquisition sat outside the
   error handler, so a connectivity failure escaped as the driver's own `TimeoutException`
   while the same failure during the insert was wrapped.
+
+- **`Hyperbee.Migrations.Providers.Postgres`: a resource timeout longer than a minute
+  is honoured.** `PostgresResourceRunner` set `CommandTimeout` from the `TimeSpan`'s
+  seconds component rather than its total, so a 5-minute timeout reached Npgsql as 0,
+  which it reads as no timeout at all, and a 90-second timeout reached it as 30. A
+  timeout under a second now rounds up to 1 instead of truncating to no limit.
 
 ### Notes
 
