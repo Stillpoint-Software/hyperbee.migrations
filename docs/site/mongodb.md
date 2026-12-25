@@ -208,7 +208,9 @@ public class AddSecondaryIndexes( MongoDBResourceRunner<AddSecondaryIndexes> run
 
 ## Locking semantics
 
-The provider uses a single MongoDB document inside the ledger collection as a distributed lock (provider-native locking). Acquisition is a single `InsertOneAsync` against a fixed `_id`; on conflict, the existing lock's `ReleaseOn` is checked -- expired locks are deleted and re-acquired, live locks throw `MigrationLockUnavailableException`. `LockMaxLifetime` caps total wall-clock hold and is stamped on the lock document at acquisition time, so a crashed runner does not lock forever.
+The provider uses a single MongoDB document inside the ledger collection as a distributed lock (provider-native locking). Acquisition is one conditional upsert against a fixed `_id`: the filter matches the document only once its `ReleaseOn` has passed, so an expired lock is taken over in place, and a live lock falls through to the upsert's insert where `_id` uniqueness rejects it as `MigrationLockUnavailableException`. `LockMaxLifetime` caps total wall-clock hold and is stamped on the document at acquisition time, so a crashed runner does not lock forever.
+
+Release is scoped to the acquisition that holds the document. Each acquisition stamps `LockedOn`, and the delete filters on both `_id` and that timestamp, so a runner that overran `LockMaxLifetime` and lost the lock to a successor removes nothing when it finishes. Before this, release deleted whichever document it found, which let a stale runner free its successor's lock and admit a third runner alongside it.
 
 The lock and the ledger share the same collection (`<database>.<collection>`); reads use `ReadConcern.Majority` and `ReadPreference.Primary` so replica-set deployments see committed writes and standalones fall back to local semantics automatically.
 
