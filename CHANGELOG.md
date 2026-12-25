@@ -5,12 +5,16 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] — SQLite provider
+## [4.1.2 / Postgres 5.0.3 / SQLite 4.1.0] — 2026-12-24 — SQLite provider
 
 Adds a sixth provider, with the same parts as the other five: provider package, squash
 package, standalone runner and sample project. Every other package also takes a new patch
 version, because this change edits `Directory.Packages.props` and each package's version
 filter includes it (ADR-0032).
+The two SQLite packages ship as 4.1.0. Every 4.1 package moves to 4.1.2.
+`Hyperbee.Migrations.Providers.Postgres` moves to 5.0.3 and
+`Hyperbee.Migrations.Providers.Postgres.Squash` to 5.0.2, because the lock fixes
+below touch only the provider.
 
 ### Added
 
