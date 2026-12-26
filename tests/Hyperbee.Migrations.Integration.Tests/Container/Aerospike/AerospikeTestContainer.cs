@@ -10,6 +10,26 @@ public class AerospikeTestContainer
     public static IAsyncClient AsyncClient { get; set; }
     public static IAerospikeClient Client { get; set; }
     public static INetwork Network { get; set; }
+
+    private static IAsyncDisposable _container;
+
+    // Disposes what Initialize started, for the assembly cleanup. Safe to call
+    // when Initialize never ran, because HYPERBEE_TESTS_PROVIDERS_ONLY skips
+    // most providers on any given run.
+    public static async Task Shutdown()
+    {
+        if ( _container != null )
+            await _container.DisposeAsync().ConfigureAwait( false );
+        if ( Network != null )
+            await Network.DisposeAsync().ConfigureAwait( false );
+
+        _container = null;
+        Network = null;
+        AsyncClient = null;
+        Client = null;
+        Host = null;
+        Port = 0;
+    }
     public static string Host { get; set; }
     public static int Port { get; set; }
 
@@ -141,5 +161,6 @@ public class AerospikeTestContainer
         AsyncClient = asyncClient;
         Client = asyncClient;
         Network = network;
+        _container = aerospikeContainer;
     }
 }

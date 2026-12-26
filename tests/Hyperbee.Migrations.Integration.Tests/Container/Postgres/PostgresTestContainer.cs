@@ -8,6 +8,23 @@ public class PostgresTestContainer
     public static IDbConnection Connection { get; set; }
     public static INetwork Network { get; set; }
 
+    private static IAsyncDisposable _container;
+
+    // Disposes what Initialize started, for the assembly cleanup. Safe to call
+    // when Initialize never ran, because HYPERBEE_TESTS_PROVIDERS_ONLY skips
+    // most providers on any given run.
+    public static async Task Shutdown()
+    {
+        if ( _container != null )
+            await _container.DisposeAsync().ConfigureAwait( false );
+        if ( Network != null )
+            await Network.DisposeAsync().ConfigureAwait( false );
+
+        _container = null;
+        Network = null;
+        Connection = null;
+    }
+
     public static async Task Initialize( TestContext context )
     {
         // TODO: clean up
@@ -40,13 +57,13 @@ public class PostgresTestContainer
             .WithUsername( "test" )
             .WithPassword( "test" )
             // No fixed host port. Pinning 6543 made two overlapping runs fatal
-            // to the whole assembly: there is no [AssemblyCleanup], so the
-            // previous run's container is reaped asynchronously by Ryuk, and a
-            // run starting inside that window died in [AssemblyInitialize] with
+            // to the whole assembly: a run starting while the previous run's
+            // container still held the port died in [AssemblyInitialize] with
             // `Bind for 0.0.0.0:6543 failed: port is already allocated`, taking
-            // every test with it. Measured: three of four back-to-back runs.
-            // Nothing referenced the number -- callers go through the
-            // connection string below -- so Testcontainers assigns one.
+            // every test with it. Measured at two of four back-to-back runs.
+            // Shutdown above now closes that window, but nothing referenced the
+            // number anyway -- callers go through the connection string below --
+            // so Testcontainers assigns one.
             .WithCleanUp( true )
             .Build();
 
@@ -55,6 +72,6 @@ public class PostgresTestContainer
 
         Connection = new Npgsql.NpgsqlConnection( postgresContainer.GetConnectionString() + ";Include Error Detail=true" );
         Network = network;
-
+        _container = postgresContainer;
     }
 }

@@ -9,6 +9,24 @@ public class MongoDbTestContainer
     public static string ConnectionString { get; set; }
     public static INetwork Network { get; set; }
 
+    private static IAsyncDisposable _container;
+
+    // Disposes what Initialize started, for the assembly cleanup. Safe to call
+    // when Initialize never ran, because HYPERBEE_TESTS_PROVIDERS_ONLY skips
+    // most providers on any given run.
+    public static async Task Shutdown()
+    {
+        if ( _container != null )
+            await _container.DisposeAsync().ConfigureAwait( false );
+        if ( Network != null )
+            await Network.DisposeAsync().ConfigureAwait( false );
+
+        _container = null;
+        Network = null;
+        Client = null;
+        ConnectionString = null;
+    }
+
     public static async Task Initialize( TestContext context )
     {
         // TODO: clean up
@@ -47,5 +65,6 @@ public class MongoDbTestContainer
         ConnectionString = mongoDbContainer.GetConnectionString();
         Client = new MongoClient( ConnectionString );
         Network = network;
+        _container = mongoDbContainer;
     }
 }

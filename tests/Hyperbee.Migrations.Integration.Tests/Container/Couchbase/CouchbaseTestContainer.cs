@@ -12,6 +12,23 @@ public class CouchbaseTestContainer
     public static string ConnectionString { get; set; }
     public static INetwork Network { get; set; }
 
+    private static IAsyncDisposable _container;
+
+    // Disposes what Initialize started, for the assembly cleanup. Safe to call
+    // when Initialize never ran, because HYPERBEE_TESTS_PROVIDERS_ONLY skips
+    // most providers on any given run.
+    public static async Task Shutdown()
+    {
+        if ( _container != null )
+            await _container.DisposeAsync().ConfigureAwait( false );
+        if ( Network != null )
+            await Network.DisposeAsync().ConfigureAwait( false );
+
+        _container = null;
+        Network = null;
+        ConnectionString = null;
+    }
+
     public static async Task Initialize( TestContext context )
     {
         var cancellationToken = context.CancellationTokenSource.Token;
@@ -59,6 +76,7 @@ public class CouchbaseTestContainer
 
         ConnectionString = "couchbase://db";
         Network = network;
+        _container = couchbaseContainer;
     }
 
     private static readonly ISet<CouchbaseService> EnabledServices = new HashSet<CouchbaseService> { CouchbaseService.Data, CouchbaseService.Index, CouchbaseService.Query, CouchbaseService.Search };

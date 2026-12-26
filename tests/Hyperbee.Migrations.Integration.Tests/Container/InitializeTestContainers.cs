@@ -57,6 +57,30 @@ public class InitializeTestContainers
             await OpenSearchTestContainer.Initialize( context );
     }
 
+    // Without this, the run ended with its containers still up and left Ryuk to
+    // reap them after the process exited. A second run starting inside that
+    // window hit the previous run's container: for Postgres, whose fixture then
+    // pinned host port 6543, that was fatal to the whole assembly in
+    // [AssemblyInitialize] -- `Bind for 0.0.0.0:6543 failed: port is already
+    // allocated`, every test failing in about two seconds, two of four
+    // back-to-back runs. Couchbase still pins seven ports and Aerospike one,
+    // and those pins have to stay: unlike Npgsql, both clients act on addresses
+    // the server advertises, so a random host port needs alternate-address
+    // configuration to match. Releasing deterministically here is what makes
+    // the remaining pins safe.
+    //
+    // Each Shutdown tolerates an Initialize that never ran, so this needs no
+    // provider filter of its own and stays correct if the one above changes.
+    [AssemblyCleanup]
+    public static async Task Cleanup()
+    {
+        await MongoDbTestContainer.Shutdown();
+        await PostgresTestContainer.Shutdown();
+        await CouchbaseTestContainer.Shutdown();
+        await AerospikeTestContainer.Shutdown();
+        await OpenSearchTestContainer.Shutdown();
+    }
+
     private static HashSet<string>? ParseProviderFilter( string? raw )
     {
         if ( string.IsNullOrWhiteSpace( raw ) )
