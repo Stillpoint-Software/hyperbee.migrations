@@ -23,20 +23,15 @@ namespace Hyperbee.Migrations.Integration.Tests;
 [TestCategory( "Gating" )]
 public class PostgresLockIntegrationTests
 {
-    private static Testcontainers.PostgreSql.PostgreSqlContainer _container;
     private static NpgsqlDataSource _dataSource;
 
     [ClassInitialize( InheritanceBehavior.None )]
-    public static async Task ClassSetup( TestContext context )
+    public static void ClassSetup( TestContext context )
     {
-        _container = new Testcontainers.PostgreSql.PostgreSqlBuilder( "postgres:16-alpine" )
-            .WithDatabase( "locks" )
-            .WithUsername( "locks" )
-            .WithPassword( "locks" )
-            .WithCleanUp( true )
-            .Build();
-        await _container.StartAsync();
-        _dataSource = NpgsqlDataSource.Create( _container.GetConnectionString() );
+        // The shared assembly-fixture container, per ADR-0031 criterion 1. Every
+        // test here already works in a schema of its own, which is what keeps the
+        // cases apart; a database of this class's own only cost a container start.
+        _dataSource = NpgsqlDataSource.Create( Container.Postgres.PostgresTestContainer.Connection.ConnectionString );
     }
 
     [ClassCleanup( InheritanceBehavior.None )]
@@ -44,8 +39,6 @@ public class PostgresLockIntegrationTests
     {
         if ( _dataSource != null )
             await _dataSource.DisposeAsync();
-        if ( _container != null )
-            await _container.DisposeAsync();
     }
 
     [TestMethod]
@@ -81,11 +74,11 @@ public class PostgresLockIntegrationTests
         var log = new LogMessages();
         var (store, table) = await BuildStoreAsync( "lock_log", log: log );
 
-        ( await store.CreateLockAsync() ).Dispose();
+        (await store.CreateLockAsync()).Dispose();
         Assert.IsFalse( log.Any( x => x.Contains( "Lock expired on" ) ), "nothing expired" );
 
         await SeedLockAsync( table, "-1 hour" );
-        ( await store.CreateLockAsync() ).Dispose();
+        (await store.CreateLockAsync()).Dispose();
         Assert.AreEqual( 1, log.Count( x => x.Contains( "Lock expired on" ) ) );
     }
 

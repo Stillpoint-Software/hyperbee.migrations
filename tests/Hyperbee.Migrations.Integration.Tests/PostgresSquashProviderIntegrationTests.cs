@@ -41,38 +41,20 @@ namespace Hyperbee.Migrations.Integration.Tests;
 public class PostgresSquashProviderIntegrationTests
 {
     private static Assembly _sampleAssembly;
-    private static Testcontainers.PostgreSql.PostgreSqlContainer _liveProbeContainer;
     private static string _liveProbeConnectionString;
 
     [ClassInitialize( InheritanceBehavior.None )]
-    public static async Task ClassSetup( TestContext context )
+    public static void ClassSetup( TestContext context )
     {
         _sampleAssembly = LoadSampleAssembly();
 
-        // Strategy opens an NpgsqlDataSource against ConnectionString for
-        // live topology probing. Use a throwaway container so the test
-        // doesn't depend on an external DB.
-        _liveProbeContainer = new Testcontainers.PostgreSql.PostgreSqlBuilder( "postgres:16-alpine" )
-            .WithDatabase( "probe" )
-            .WithUsername( "probe" )
-            .WithPassword( "probe" )
-            .WithCleanUp( true )
-            .Build();
-        await _liveProbeContainer.StartAsync();
-        // Build the connection string explicitly: Testcontainers v4.10's
-        // GetConnectionString returns a URI form (postgres://...) that the
-        // PgDumpSnapshotStrategy's Npgsql DataSource interprets without
-        // credentials under SCRAM-SHA-256. Explicit key=value form fixes
-        // the auth handshake.
-        _liveProbeConnectionString = _liveProbeContainer.GetConnectionString();
+        // The strategy opens an NpgsqlDataSource against ConnectionString for
+        // live topology probing, and probing only reads. So the shared
+        // assembly-fixture container serves, per ADR-0031 criterion 1. The
+        // ephemeral container the provider pg_dumps is a separate one that it
+        // provisions itself, and is unaffected.
+        _liveProbeConnectionString = Container.Postgres.PostgresTestContainer.Connection.ConnectionString;
         context.WriteLine( $"[setup] live probe connection: {_liveProbeConnectionString}" );
-    }
-
-    [ClassCleanup( InheritanceBehavior.None )]
-    public static async Task ClassCleanup()
-    {
-        if ( _liveProbeContainer != null )
-            await _liveProbeContainer.DisposeAsync();
     }
 
     [TestMethod]

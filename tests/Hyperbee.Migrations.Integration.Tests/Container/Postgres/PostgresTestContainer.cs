@@ -39,7 +39,14 @@ public class PostgresTestContainer
             .WithDatabase( "postgres" )
             .WithUsername( "test" )
             .WithPassword( "test" )
-            .WithPortBinding( containerPort: 5432, hostPort: 6543 )
+            // No fixed host port. Pinning 6543 made two overlapping runs fatal
+            // to the whole assembly: there is no [AssemblyCleanup], so the
+            // previous run's container is reaped asynchronously by Ryuk, and a
+            // run starting inside that window died in [AssemblyInitialize] with
+            // `Bind for 0.0.0.0:6543 failed: port is already allocated`, taking
+            // every test with it. Measured: three of four back-to-back runs.
+            // Nothing referenced the number -- callers go through the
+            // connection string below -- so Testcontainers assigns one.
             .WithCleanUp( true )
             .Build();
 
