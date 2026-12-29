@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Multi-Provider Hosts
+description: "Run migrations for two or more databases in one .NET application, handle failures per provider, and coordinate changes across stores."
 nav_order: 8
 ---
 
@@ -44,7 +45,6 @@ builder.Services.AddAerospikeMigrations( opts =>
 {
     opts.Namespace      = "test";
     opts.MigrationSet   = "SchemaMigrations";
-    opts.LockSet        = "SchemaMigrationLocks";
     opts.LockName       = "migration_lock";
     opts.LockingEnabled = true;
     opts.Profiles       = ["bootstrap"];

@@ -4,14 +4,14 @@
     <IsPackable>true</IsPackable>
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>.NET;Migrations;Couchbase</PackageTags>
+    <PackageTags>migrations;database-migrations;couchbase;n1ql;nosql</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageProjectUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations/</PackageProjectUrl>
+    <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.migrations/</PackageProjectUrl>
     <PackageReleaseNotes>https://github.com/Stillpoint-Software/Hyperbee.Migrations/releases/latest</PackageReleaseNotes>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Migrations Couchbase Provider</Title>
-    <Description>Couchbase provider for Hyperbee.Migrations. Versioned, journaled migration framework with N1QL statement-form resources, REST + N1QL hybrid bootstrap, mutex-based distributed locking, per-provider MigrationRunner subclass for multi-provider hosts, and squash codegen via HybridStrategy (combines N1QL system tables + Management REST).</Description>
+    <Description>Versioned, journaled Couchbase migrations for .NET. Create buckets, scopes, collections, and indexes and seed documents with N1QL scripts or C# classes, with a distributed lock so that only one instance runs them.</Description>
     <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>

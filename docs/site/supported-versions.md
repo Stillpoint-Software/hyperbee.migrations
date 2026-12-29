@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Supported Versions
+description: "The .NET runtimes, database servers, and client SDK versions that Hyperbee.Migrations is built and tested against."
 nav_order: 17
 ---
 

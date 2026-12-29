@@ -1,16 +1,79 @@
 ---
 layout: default
-title: Hyperbee Migrations
+title: Database migrations for .NET
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, or SQLite."
 nav_order: 1
+tableOfContents: false
+hero:
+  title: Database migrations for .NET
+  tagline: Versioned, journaled migrations for PostgreSQL, SQLite, MongoDB, Couchbase, Aerospike, and OpenSearch.
+  image:
+    alt: Hyperbee logo
+    light: ../starlight/src/assets/hyperbee-light.svg
+    dark: ../starlight/src/assets/hyperbee-dark.svg
+  actions:
+    - text: Get started
+      link: getting-started.html
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/Stillpoint-Software/hyperbee.migrations
+      icon: external
+      variant: minimal
 ---
 
-# Welcome to Hyperbee Migrations
+```bash
+dotnet add package Hyperbee.Migrations.Providers.Sqlite
+```
+
+```csharp
+using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.Sqlite;
+using Hyperbee.Migrations.Providers.Sqlite.Resources;
+using Hyperbee.Migrations.Resources;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+[assembly: ResourceLocation( "MyApp.Resources" )]
+
+var builder = Host.CreateApplicationBuilder( args );
+
+builder.Services.AddSqliteConnection( "Data Source=app.db" );
+builder.Services.AddSqliteMigrations();
+
+using var host = builder.Build();
+
+await host.Services.GetRequiredService<SqliteMigrationRunner>().RunAsync();
+
+[Migration( 1000 )]
+public class CreateUsers( SqliteResourceRunner<CreateUsers> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.AllSqlFromAsync( cancellationToken );
+}
+```
+
+```sql
+-- Resources/1000-CreateUsers/CreateUsers.sql
+CREATE TABLE users
+(
+    user_id INTEGER PRIMARY KEY,
+    name    TEXT NOT NULL
+);
+```
+
+```xml
+<!-- MyApp.csproj -->
+<ItemGroup>
+  <EmbeddedResource Include="Resources\**\*.sql" />
+</ItemGroup>
+```
+
+The first run creates the `users` table and records version 1000. The next run finds the record and does nothing.
 
 Hyperbee Migrations is a database migration framework for .NET. It gives your team a
 structured, version-controlled way to evolve database schemas and data across every
-environment -- from local dev boxes to production clusters. Instead of maintaining
-loose SQL scripts, you describe changes in C# classes or embedded resource files that
-are discovered, ordered, and executed automatically.
+environment, from local dev boxes to production clusters. You describe changes in C# classes
+or embedded resource files, which are discovered, ordered, and run automatically.
 
 ## Key Features
 
@@ -20,13 +83,13 @@ are discovered, ordered, and executed automatically.
 - Document seeding from JSON files
 - Distributed locking to prevent concurrent migrations
 - Profile-based environment scoping
-- Cron-based lifecycle control
+- Migrations that run on a cron schedule
 - Migration journaling and record tracking
 - Standalone runners with Docker support
 
-## A Quick Example
+## A C# migration
 
-A migration is a simple class decorated with a version attribute:
+A migration can also be plain C#. It is a class with a version attribute:
 
 ```csharp
 [Migration(1)]
@@ -51,24 +114,24 @@ they only run once.
 
 | Page | What You Will Find |
 |------|--------------------|
-| [Concepts](concepts.md) | Core concepts: migration types, versioning, idempotency, profiles, locking |
-| [Getting Started](getting-started.md) | Step-by-step setup for each provider |
-| [Code Migrations](code-migrations.md) | Writing C# code migrations with dependency injection |
-| [Continuous Migrations](continuous-migrations.md) | Long-running, scheduled, and repeating migrations |
-| [Resource Migrations](resource-migrations.md) | Declarative migrations with embedded resource files |
-| [Runners](runners.md) | Standalone runners, CLI reference, Docker |
-| [Multi-Provider Hosts](multi-provider-hosts.md) | Composing two or more providers in a single application |
-| [Aerospike](aerospike.md) | Aerospike provider reference |
-| [Couchbase](couchbase.md) | Couchbase provider reference |
-| [MongoDB](mongodb.md) | MongoDB provider reference |
-| [OpenSearch](opensearch.md) | OpenSearch provider reference |
-| [OpenSearch FAQ - Template Propagation](opensearch-template-propagation-faq.md) | Detailed FAQ on OpenSearch index-template behavior |
-| [PostgreSQL](postgresql.md) | PostgreSQL provider reference |
-| [SQLite](sqlite.md) | SQLite provider reference |
-| [Squashing Migrations](squashing-migrations.md) | Compact long migration histories into a single fast-applying migration |
-| [Troubleshooting](troubleshooting.md) | Common errors, recovery flows, frequently asked questions |
-| [Supported Versions](supported-versions.md) | .NET TFMs and provider-server versions |
-| [Advanced Topics](advanced.md) | Custom providers, retry strategies, locking internals |
+| [Concepts](concepts.html) | Core concepts: migration types, versioning, idempotency, profiles, locking |
+| [Getting Started](getting-started.html) | Step-by-step setup for each provider |
+| [Code Migrations](code-migrations.html) | Writing C# code migrations with dependency injection |
+| [Continuous Migrations](continuous-migrations.html) | Long-running, scheduled, and repeating migrations |
+| [Resource Migrations](resource-migrations.html) | Declarative migrations with embedded resource files |
+| [Runners](runners.html) | Standalone runners, CLI reference, Docker |
+| [Multi-Provider Hosts](multi-provider-hosts.html) | Composing two or more providers in a single application |
+| [Aerospike](aerospike.html) | Aerospike provider reference |
+| [Couchbase](couchbase.html) | Couchbase provider reference |
+| [MongoDB](mongodb.html) | MongoDB provider reference |
+| [OpenSearch](opensearch.html) | OpenSearch provider reference |
+| [OpenSearch FAQ - Template Propagation](opensearch-template-propagation-faq.html) | Detailed FAQ on OpenSearch index-template behavior |
+| [PostgreSQL](postgresql.html) | PostgreSQL provider reference |
+| [SQLite](sqlite.html) | SQLite provider reference |
+| [Squashing Migrations](squashing-migrations.html) | Compact long migration histories into a single fast-applying migration |
+| [Troubleshooting](troubleshooting.html) | Common errors, recovery flows, frequently asked questions |
+| [Supported Versions](supported-versions.html) | .NET TFMs and provider-server versions |
+| [Advanced Topics](advanced.html) | Custom providers, retry strategies, locking internals |
 
 ## Installation
 

@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Concepts
+description: "How Hyperbee.Migrations works: migration classes, versions, direction, journaling, profiles, distributed locking, and the record store."
 nav_order: 2
 ---
 
@@ -70,8 +71,8 @@ public class SeedData : Migration
 ### Resource Migrations
 
 Resource migrations define changes as embedded resource files -- SQL, N1QL, AQL, or MongoDB
-commands. This approach is declarative and reviewable. Statement changes do not require
-recompilation. Each provider has a specific `ResourceRunner<T>` that processes the files.
+commands. This approach is declarative and reviewable. The files are embedded in the assembly,
+so a change to a file needs a rebuild. Each provider has a specific `ResourceRunner<T>` that processes the files.
 
 ```csharp
 [Migration(1000)]
@@ -165,11 +166,14 @@ only runs when that profile is active.
 
 ```csharp
 // Only runs when the "development" profile is active
-[Migration(1000, "development")]
+[Migration(1000, null, null, true, "development")]
 
 // Runs in staging OR production
-[Migration(1000, "staging", "production")]
+[Migration(1000, null, null, true, "staging", "production")]
 ```
+
+> **Warning:** Always pass the four arguments before the profile names. `[Migration(1000, "development")]` compiles, but it sets
+> `startMethod`, not a profile. The runner then can't find a method with that name and repeats the migration step without end.
 
 Migrations with no profile always run, regardless of which profiles are active.
 
@@ -184,10 +188,11 @@ Profile matching is case-insensitive.
 ## Distributed Locking
 
 When multiple application instances start simultaneously, distributed locking prevents
-concurrent migration execution. Enable it through options:
+concurrent migration execution. Locking is on by default. Turn it off only for tests that own
+their database:
 
 ```csharp
-options.LockingEnabled = true;
+options.LockingEnabled = false;
 ```
 
 Each provider implements locking at the database level using its native mechanisms. When
@@ -233,16 +238,20 @@ The framework uses `ActivatorUtilities.CreateInstance` to resolve migration depe
 ## Record Store
 
 Each provider implements the `IMigrationRecordStore` interface to track migration state.
-The interface defines five operations:
+Its main operations are:
 
 - `InitializeAsync` -- creates the backing store (table, collection, or set) if needed
 - `CreateLockAsync` -- acquires a distributed lock
 - `ExistsAsync` -- checks whether a migration has been recorded
+- `ReadAsync` -- reads the full record
 - `WriteAsync` -- records a completed migration
 - `DeleteAsync` -- removes a migration record (used during Down)
 
+Two more, `IntersectWithAppliedAsync` and `IntersectWithSquashedAsync`, support squashing. See
+[Advanced Topics](advanced.html#imigrationrecordstore-interface).
+
 The store creates its own schema automatically on first use. Record IDs follow the
-convention `Record.{version}.{normalized-class-name}`.
+convention `record.{version}.{normalized-class-name}`, in lower case.
 
 ## Migration Attribute Reference
 
@@ -254,7 +263,7 @@ The `MigrationAttribute` supports several constructor overloads and a named
 [Migration(1000)]
 
 // With profiles
-[Migration(1000, "development", "staging")]
+[Migration(1000, null, null, true, "development", "staging")]
 
 // With lifecycle methods
 [Migration(1000, "StartMethod", "StopMethod")]
@@ -278,7 +287,7 @@ The `MigrationAttribute` supports several constructor overloads and a named
 | `profiles`    | `string[]` | `[]`    | Profiles that activate this migration            |
 | `Cron`        | `string`   | `null`  | Cron expression for scheduled recurring execution|
 
-See [Continuous Migrations](continuous-migrations.md) for detailed scheduling
+See [Continuous Migrations](continuous-migrations.html) for detailed scheduling
 and lifecycle documentation.
 
 ## Squashing migrations
@@ -296,13 +305,13 @@ applied-version set against the squash's `Replaces` graph. Three
 
 | Field      | Purpose                                                  |
 | ---------- | -------------------------------------------------------- |
-| `Kind`     | `Migration` / `Squash` / `Baseline`                       |
+| `Kind`     | `Migration`, `Squash`, `Baseline`, and two internal kinds |
 | `Replaces` | `long[]` of versions the squash subsumes                 |
 | `Checksum` | SHA-256 of `(typeof.FullName, Version)` -- drift gate    |
 
-A separate squash CLI (`dotnet hyperbee-migrations squash`) generates the
+A separate squash CLI (`hyperbee-migrations squash`, built from the repository) generates the
 destructive codegen from an ephemeral database (snapshot A + apply
 [N..M] + snapshot B + diff). Every provider ships squash codegen.
 
-See [Squashing migrations](squashing-migrations.md) for the full operator
+See [Squashing migrations](squashing-migrations.html) for the full operator
 workflow + per-provider snapshot strategy details.

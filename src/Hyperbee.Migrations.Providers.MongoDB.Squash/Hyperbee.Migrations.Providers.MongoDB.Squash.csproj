@@ -5,14 +5,14 @@
     <IsPackable>true</IsPackable>
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>.NET;Migrations;MongoDB;Squash</PackageTags>
+    <PackageTags>migrations;database-migrations;squash;mongodb</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageProjectUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations/</PackageProjectUrl>
+    <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.migrations/</PackageProjectUrl>
     <PackageReleaseNotes>https://github.com/Stillpoint-Software/Hyperbee.Migrations/releases/latest</PackageReleaseNotes>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Migrations MongoDB Squash Provider</Title>
-    <Description>MongoDB ISquashProvider implementation for the hyperbee-migrations CLI. Reference this package from a migration project to enable hyperbee-migrations squash provider=mongodb codegen.</Description>
+    <Description>Collapses a range of old MongoDB migrations into one with the hyperbee-migrations squash CLI. Add it to your migration project to generate a squash. It is not needed to run migrations. Needs Docker.</Description>
     <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>

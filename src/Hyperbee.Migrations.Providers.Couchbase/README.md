@@ -29,7 +29,7 @@ builder.Services.AddCouchbaseMigrations( opts =>
     opts.BucketName     = "hyperbee";
     opts.ScopeName      = "migrations";
     opts.CollectionName = "ledger";
-    opts.LockingEnabled = true;
+    opts.LockName       = "migration-lock"; // required while locking is on
 } );
 
 var app = builder.Build();

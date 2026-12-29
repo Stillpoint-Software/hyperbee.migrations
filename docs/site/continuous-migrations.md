@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Continuous Migrations
+description: "Run migrations on a cron schedule, wait for a dependency, or repeat until a condition is met with Cron and IContinuousMigration."
 nav_order: 5
 ---
 
@@ -80,7 +81,7 @@ You can also use the `IsDue` helper in custom code:
 var isDue = MigrationCronHelper.IsDue("0 * * * *", lastRunTimestamp);
 
 // null lastRunOn means never run -- always returns true
-var isDue = MigrationCronHelper.IsDue("0 * * * *", null); // true
+var isFirstDue = MigrationCronHelper.IsDue("0 * * * *", null); // true
 ```
 
 ---
@@ -209,7 +210,8 @@ public class LegacyRepeating : Migration
 
 **Limitations compared to IContinuousMigration:**
 - No CancellationToken -- methods cannot honor shutdown signals
-- String-based discovery -- typos fail silently at runtime
+- String-based discovery -- if no public `Task<bool>` method has that name, the runner logs an error and
+  repeats the migration without end
 - No compile-time validation of method signatures
 
 If a migration implements `IContinuousMigration`, the interface methods take
@@ -224,12 +226,18 @@ occurrence. This is still available but not recommended for long intervals.
 [Migration(5000, "OnSchedule", "CheckDone")]
 public class BlockingSchedule : Migration
 {
+    public override async Task UpAsync(CancellationToken cancellationToken = default)
+    {
+        // runs after the wait
+    }
+
     public async Task<bool> OnSchedule()
     {
         var helper = new MigrationCronHelper();
-        return await helper.CronDelayAsync("0 * * * *", cancellationToken);
+        return await helper.CronDelayAsync("0 * * * *");
     }
-    // ...
+
+    public Task<bool> CheckDone() => Task.FromResult(true);
 }
 ```
 

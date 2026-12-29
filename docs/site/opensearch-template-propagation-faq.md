@@ -1,6 +1,7 @@
 ---
 layout: default
 title: OpenSearch FAQ - Template Propagation
+description: "Why a changed OpenSearch template, mapping, setting, or analyzer does not affect existing data, and how to migrate the index."
 parent: OpenSearch Provider
 nav_order: 1
 ---
@@ -137,7 +138,7 @@ The reasons MIGRATE INDEX is the recommended pattern:
 
 ## Related
 
-- [OpenSearch Provider](opensearch.md) - main provider page
-- [Resource Migrations](resource-migrations.md) - file-based migration patterns
-- [Concepts](concepts.md) - cross-cutting concepts (profiles, contexts, journaling, locking)
+- [OpenSearch Provider](opensearch.html) - main provider page
+- [Resource Migrations](resource-migrations.html) - file-based migration patterns
+- [Concepts](concepts.html) - cross-cutting concepts (profiles, contexts, journaling, locking)
 - Sample 6 in `runners/samples/Hyperbee.Migrations.OpenSearch.Samples` - working demonstration of the full pattern

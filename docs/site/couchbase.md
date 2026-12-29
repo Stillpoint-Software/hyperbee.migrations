@@ -1,12 +1,13 @@
 ---
 layout: default
 title: Couchbase Provider
+description: "Set up the Couchbase provider: cluster registration, options, N1QL statements, seed documents, locking, rollback, and squash support."
 nav_order: 10
 ---
 
 # Couchbase Provider
 
-The `Hyperbee.Migrations.Providers.Couchbase` package provides Couchbase support for Hyperbee Migrations. It manages buckets, scopes, collections, indexes, and document seeding through both code and resource-based migrations using an N1QL-flavored statement grammar. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.md).
+The `Hyperbee.Migrations.Providers.Couchbase` package provides Couchbase support for Hyperbee Migrations. It manages buckets, scopes, collections, indexes, and document seeding through both code and resource-based migrations using an N1QL-flavored statement grammar. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
 
 ## Installation
 
@@ -33,7 +34,7 @@ services.AddCouchbaseMigrations( options =>
     options.BucketName     = "sample";          // required
     options.ScopeName      = "migrations";      // default
     options.CollectionName = "ledger";          // default
-    options.LockingEnabled = true;
+    options.LockName       = "migration-lock";  // required while locking is on
 } );
 ```
 
@@ -57,13 +58,13 @@ If you use the stock Couchbase serializer, which is the default, this changes no
 | ClusterReadyTimeout | TimeSpan | 5 minutes | Time `CouchbaseBootstrapper` waits for the cluster, bucket, and N1QL service to become healthy at startup. |
 | ProvisionRetryInterval | TimeSpan | 1 second | Backoff between bucket/scope/collection provisioning probes. |
 | ProvisionAttempts | int | 30 | Maximum provisioning probes before bootstrap fails loudly. |
-| LockingEnabled | bool | false | Enable the distributed lock. Production deployments should set this true. |
-| LockName | string | (none) | Document key used for the lock record under the ledger collection. |
+| LockingEnabled | bool | true | Take the distributed lock before running. Turn it off only for tests that own their database. |
+| LockName | string | (required) | Document key used for the lock record under the ledger collection. It has no default, so set it unless `LockingEnabled` is false. |
 | LockMaxLifetime | TimeSpan | 1 hour | Hard cap on how long any single runner may hold the lock. |
 | LockExpireInterval | TimeSpan | 5 minutes | Lock-document expiry written on each heartbeat (the safety TTL if a runner crashes). |
 | LockRenewInterval | TimeSpan | 2 minutes | How often the holding runner renews the lock heartbeat (must be smaller than `LockExpireInterval`). |
 
-For multi-provider hosts (e.g. Couchbase + MongoDB in the same app), resolve the typed runner `CouchbaseMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.md) for the registration and invocation pattern.
+For multi-provider hosts (e.g. Couchbase + MongoDB in the same app), resolve the typed runner `CouchbaseMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.html) for the registration and invocation pattern.
 
 ## Resource layout
 
@@ -100,7 +101,7 @@ Statements use an N1QL (SQL++) flavored syntax. Statement keywords are case-inse
 
 ### Statement file format
 
-The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.md)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. Both parse to the same statement list.
+The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.html)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. Both parse to the same statement list.
 
 Script form (`Resources/2000-AddSecondaryIndexes/sample/statements`):
 
@@ -126,7 +127,7 @@ JSON-array form (`Resources/2000-AddSecondaryIndexes/sample/statements.json`):
 }
 ```
 
-The script form supports `--`/`//` line comments and `/* ... */` block comments; statements are terminated by `;`. See [Resource Migrations](resource-migrations.md) for the cross-provider details.
+The script form supports `--`/`//` line comments and `/* ... */` block comments; statements are terminated by `;`. See [Resource Migrations](resource-migrations.html) for the cross-provider details.
 
 ### Statement summary
 
@@ -260,11 +261,11 @@ The Couchbase provider ships full squash codegen via `HybridStrategy`. The canon
 
 **Parameterized N1QL classification:** `Cluster.QueryAsync` / `AnalyticsQueryAsync` call-sites are treated as default-deny by both the data-op classifier and the Roslyn-based `CouchbaseMigrationSourceScanner` -- source-only inspection cannot resolve the SQL value reliably (variables, interpolation, builders), so operators annotate explicitly with `[DataMigration]` or `[StructuralOnly]`.
 
-See [Squashing migrations](squashing-migrations.md) for the cross-provider squash CLI + workflow.
+See [Squashing migrations](squashing-migrations.html) for the cross-provider squash CLI + workflow.
 
 ## Production deployment
 
-The companion runner project (`runners/Hyperbee.MigrationRunner.Couchbase`) is the recommended deployment shape. It binds the same `Migrations:*` configuration keys used by the in-process runner and is published as a Docker image alongside the other Hyperbee runners. See [Runners](runners.md) for CLI flags, the standard `appsettings.json` layout, and the `Migrations:FromAssemblies` / `Migrations:FromPaths` discovery shape.
+The companion runner project (`runners/Hyperbee.MigrationRunner.Couchbase`) is the recommended deployment shape. It binds the same `Migrations:*` configuration keys used by the in-process runner and is published as a Docker image alongside the other Hyperbee runners. See [Runners](runners.html) for CLI flags, the standard `appsettings.json` layout, and the `Migrations:FromAssemblies` / `Migrations:FromPaths` discovery shape.
 
 A typical environment configuration:
 

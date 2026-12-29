@@ -1,6 +1,6 @@
 # Hyperbee.Migrations
 
-The core library for [Hyperbee.Migrations](https://github.com/Stillpoint-Software/hyperbee.migrations) -- a versioned, journaled migration framework for .NET. Multi-targets .NET 8, 9, and 10.
+The core library for [Hyperbee.Migrations](https://github.com/Stillpoint-Software/hyperbee.migrations) -- a versioned, journaled migration framework for .NET. Targets `net11.0`, `net10.0`, and `netstandard2.1`.
 
 This package contains the `MigrationRunner`, the `IMigrationRecordStore` contract, the `[Migration]` attribute, conventions, and the resource-helper plumbing. **You typically install a provider package instead of this one directly** -- each provider package transitively pulls this in.
 
@@ -14,6 +14,7 @@ dotnet add package Hyperbee.Migrations.Providers.Couchbase
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
+dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 
 Install this core package directly only if you are writing a custom record store:
@@ -31,10 +32,7 @@ var builder = WebApplication.CreateBuilder( args );
 
 builder.Services.AddNpgsqlDataSource( builder.Configuration.GetConnectionString( "Migrations" ) );
 
-builder.Services.AddPostgresMigrations( opts =>
-{
-    opts.LockingEnabled = true;
-} );
+builder.Services.AddPostgresMigrations();
 
 var app = builder.Build();
 

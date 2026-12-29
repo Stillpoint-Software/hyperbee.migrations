@@ -5,14 +5,14 @@
     <IsPackable>true</IsPackable>
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>.NET;Migrations;OpenSearch;AWS;SigV4</PackageTags>
+    <PackageTags>migrations;opensearch;aws;sigv4;amazon-opensearch-service</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageProjectUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations/</PackageProjectUrl>
+    <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.migrations/</PackageProjectUrl>
     <PackageReleaseNotes>https://github.com/Stillpoint-Software/Hyperbee.Migrations/releases/latest</PackageReleaseNotes>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Migrations OpenSearch Provider - AWS SigV4 Extension</Title>
-    <Description>AWS SigV4 authentication for Hyperbee.Migrations.Providers.OpenSearch on AWS Managed OpenSearch Service. Optional opt-in extension; the core provider package stays free of the AWS SDK transitive dependency tree.</Description>
+    <Description>AWS SigV4 authentication for Hyperbee.Migrations.Providers.OpenSearch, for Amazon OpenSearch Service and OpenSearch Serverless. A separate package, so the core provider does not depend on the AWS SDK.</Description>
     <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>

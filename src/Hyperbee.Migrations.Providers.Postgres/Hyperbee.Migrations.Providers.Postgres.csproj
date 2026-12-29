@@ -5,14 +5,14 @@
     <IsPackable>true</IsPackable>
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>.NET;Migrations;Postgres</PackageTags>
+    <PackageTags>migrations;database-migrations;postgresql;postgres;npgsql;sql</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageProjectUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations/</PackageProjectUrl>
+    <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.migrations/</PackageProjectUrl>
     <PackageReleaseNotes>https://github.com/Stillpoint-Software/Hyperbee.Migrations/releases/latest</PackageReleaseNotes>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Migrations Postgres Provider</Title>
-    <Description>PostgreSQL provider for Hyperbee.Migrations. Versioned, journaled migration framework with raw .sql resources via PostgresResourceRunner, session-level advisory lock distribution (ADR-0005), per-provider MigrationRunner subclass for multi-provider hosts, and squash codegen via PgDumpSnapshotStrategy (canonical pg_dump --schema-only output).</Description>
+    <Description>Versioned, journaled PostgreSQL migrations for .NET. Run embedded .sql files or C# classes. Each script and its ledger row commit in one transaction, and a lock lets only one instance run them.</Description>
     <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
