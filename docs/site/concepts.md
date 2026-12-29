@@ -173,7 +173,8 @@ only runs when that profile is active.
 ```
 
 > **Warning:** Always pass the four arguments before the profile names. `[Migration(1000, "development")]` compiles, but it sets
-> `startMethod`, not a profile. The runner then can't find a method with that name and repeats the migration step without end.
+> `startMethod`, not a profile. The runner then can't find a method with that name and stops with a `MigrationLoadException`. `Hyperbee.Migrations` 4.1.2 and
+> earlier repeat the migration step without end instead.
 
 Migrations with no profile always run, regardless of which profiles are active.
 

@@ -26,4 +26,4 @@ Some migrations need conditional execution (wait for external dependency), sched
 
 - Lifecycle methods must match exact signature (`Task<bool>`) or they won't be found
 - Cron delay blocks the migration runner until the next cron occurrence
-- StartMethod/StopMethod names are strings -- no compile-time checking
+- StartMethod/StopMethod names are strings -- no compile-time checking. The runner checks the names of pending migrations before it runs any, and throws `MigrationLoadException` for one it cannot call
