@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Advanced Topics
+description: "Write a custom Hyperbee.Migrations provider, change record IDs and activation, use retry strategies, and handle its exceptions."
 nav_order: 18
 ---
 
@@ -10,7 +11,7 @@ nav_order: 18
 
 To add support for a new database, implement the following:
 
-1. **IMigrationRecordStore** -- 5 methods that manage migration state and locking.
+1. **IMigrationRecordStore** -- the methods that manage migration state and locking.
 2. **Provider-specific MigrationOptions** -- extend `MigrationOptions` to add
    connection and lock settings for your database.
 3. **ServiceCollectionExtensions.AddXxxMigrations()** -- register the record store,
@@ -93,9 +94,11 @@ public interface IMigrationRecordStore
   `ExistsAsync` loop -- adequate but slow for large migration sets.
 - **IntersectWithSquashedAsync** -- given a candidate set of migration
   versions, returns the subset transitively covered by some applied
-  squash row's `Replaces` array. Default returns an empty set; custom
-  implementations must walk the squash graph to support fresh-install
-  reconciliation against squashed history.
+  squash row's `Replaces` array. The default throws `NotSupportedException`,
+  so a custom store must override it before it can run a squash.
+
+In the `netstandard2.1` build, the two bulk reads return `IReadOnlyCollection<T>`
+instead of `IReadOnlySet<T>`.
 
 ### Two rules for the ledger's wire contract
 
@@ -148,7 +151,7 @@ way in milliseconds, with no container.
 
 `IMigrationConventions` controls how record IDs are generated for each migration.
 
-- Default format: `Record.{version}.{normalized-class-name}`
+- Default format: `record.{version}.{normalized-class-name}`, in lower case
 - Override by implementing `IMigrationConventions` and assigning it to
   `options.Conventions` during registration.
 
@@ -179,8 +182,9 @@ Each provider implements locking at the database layer using native primitives:
   future runs.
 - The lock is acquired in a `using` block and released automatically when
   disposed.
-- If lock acquisition fails, a `MigrationLockUnavailableException` is thrown
-  and the runner skips execution.
+- If lock acquisition fails, the record store throws
+  `MigrationLockUnavailableException`. The runner catches it, logs a warning,
+  and skips the run, so `RunAsync` returns without an error.
 
 ### Provider Lock Options
 
@@ -188,18 +192,18 @@ Each provider implements locking at the database layer using native primitives:
 |---------------------|-----------|-----------|---------|------------|------------|--------|
 | LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
 | LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockExpireInterval  | No        | Yes       | No      | No         | No         | No     |
-| LockRenewInterval   | No        | Yes       | No      | Yes        | No         | No     |
+| LockExpireInterval  | Yes       | Yes       | No      | No         | No         | No     |
+| LockRenewInterval   | Yes       | Yes       | No      | Yes        | No         | No     |
 | LockStaleAfter      | No        | No        | No      | Yes        | No         | No     |
 
-Couchbase + OpenSearch support additional lock options because their lock
-implementations use renewal loops to extend the lock during long-running
+Aerospike, Couchbase, and OpenSearch have additional lock options because their
+lock implementations use renewal loops to extend the lock during long-running
 migrations. OpenSearch additionally exposes `LockStaleAfter` for forensic
 recovery from crashed runners (it uses a split lock index).
 
 ## Error Handling
 
-The library defines a hierarchy of exceptions for migration failures:
+The library defines these exceptions for migration failures:
 
 | Exception | Description |
 |-----------|-------------|
@@ -207,8 +211,11 @@ The library defines a hierarchy of exceptions for migration failures:
 | `DuplicateMigrationException` | Two migrations share the same version number |
 | `MigrationLockUnavailableException` | Distributed lock could not be acquired |
 | `MigrationTimeoutException` | A resource operation exceeded its timeout |
+| `MigrationInterruptedException` | An earlier run stopped partway through a migration |
+| `MidRangeSquashException` | The ledger has only some of the versions that a squash replaces |
 | `RetryTimeoutException` | Polling via WaitHelper exceeded its timeout |
 
-All exceptions derive from `MigrationException`, so a single catch block can
-handle the full range of migration failures when fine-grained handling is not
-needed.
+All of these except `RetryTimeoutException` derive from `MigrationException`.
+Errors from the database client, such as `NpgsqlException`, pass through unchanged,
+and so do the exceptions of the OpenSearch provider, which derive from
+`OpenSearchProviderException`.

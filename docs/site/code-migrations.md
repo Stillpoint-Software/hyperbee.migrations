@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Code Migrations
+description: "Write C# migrations with constructor injection, make them safe to repeat, and turn off journaling when a migration must always run."
 nav_order: 4
 ---
 
@@ -75,7 +76,7 @@ Migrations can run on a recurring schedule using the `Cron` attribute property,
 or implement `IContinuousMigration` for custom lifecycle control with full
 CancellationToken support.
 
-See the dedicated [Continuous Migrations](continuous-migrations.md) page for
+See the dedicated [Continuous Migrations](continuous-migrations.html) page for
 cron scheduling, the IContinuousMigration interface, and execution patterns.
 
 ## Disabling Journaling
@@ -87,7 +88,10 @@ been recorded -- disable journaling:
 [Migration(3000, journal: false)]
 public class AlwaysRunSetup : Migration
 {
-    // This migration runs every time because it is not journaled
+    public override async Task UpAsync(CancellationToken cancellationToken = default)
+    {
+        // This migration runs every time because it is not journaled
+    }
 }
 ```
 

@@ -1,12 +1,13 @@
 ---
 layout: default
 title: OpenSearch Provider
+description: "Set up the OpenSearch provider: authentication, options, statements for indices, templates, aliases, and ISM policies, and AWS SigV4."
 nav_order: 12
 ---
 
 # OpenSearch Provider
 
-The `Hyperbee.Migrations.Providers.OpenSearch` package provides OpenSearch support for Hyperbee Migrations. It manages indices, mappings, settings, aliases, templates, ISM policies, and reindex orchestration through resource-based migrations using a Parlot-parsed statement grammar. AWS Managed OpenSearch Service is supported via the optional `Hyperbee.Migrations.Providers.OpenSearch.Aws` extension package. For cross-cutting concepts, see [Concepts](concepts.md).
+The `Hyperbee.Migrations.Providers.OpenSearch` package provides OpenSearch support for Hyperbee Migrations. It manages indices, mappings, settings, aliases, templates, ISM policies, and reindex orchestration through resource-based migrations using a Parlot-parsed statement grammar. AWS Managed OpenSearch Service is supported via the optional `Hyperbee.Migrations.Providers.OpenSearch.Aws` extension package. For cross-cutting concepts, see [Concepts](concepts.html).
 
 ## Installation
 
@@ -37,7 +38,7 @@ services.AddOpenSearchMigrations( options =>
 {
     options.LedgerIndex = ".migrations";        // default
     options.LockIndex   = ".migrations-lock";   // default
-    options.LockingEnabled = true;
+    options.LockingEnabled = true;               // default
 } );
 ```
 
@@ -80,7 +81,7 @@ One constraint is enforced: the ledger index is created with a `strict` mapping 
 | LedgerIndex | string | ".migrations" |
 | LockIndex | string | ".migrations-lock" |
 | LockName | string | "migration_lock" |
-| LockingEnabled | bool | false |
+| LockingEnabled | bool | true |
 | ClusterHealthThreshold | enum | Yellow |
 | WaitMode | enum | PerStatement |
 | RequireUnsafeJustification | bool | false |
@@ -160,7 +161,7 @@ Durations use `<integer><s|m|h>` (e.g., `30s`, `5m`, `2h`). Pure integers are re
 
 ### Statement file format
 
-The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.md)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. OpenSearch's script form adds two affordances over the universal shape: a `BODIES { ... }` header block that declares named bodies referenced by `$name`, and inline `WITH BODY { ... }` brace-balanced bodies that the splitter consumes as opaque blocks (semicolons inside the body are NOT statement terminators). Reversible migrations pair `<name>.pql` with a sibling `<name>.down.pql` Down script (see [Resource migrations](resource-migrations.md)).
+The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.html)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. OpenSearch's script form adds two affordances over the universal shape: a `BODIES { ... }` header block that declares named bodies referenced by `$name`, and inline `WITH BODY { ... }` brace-balanced bodies that the splitter consumes as opaque blocks (semicolons inside the body are NOT statement terminators). Reversible migrations pair `<name>.pql` with a sibling `<name>.down.pql` Down script (see [Resource migrations](resource-migrations.html)).
 
 Script form (`Resources/1000-CreateInitialIndex/statements`):
 
@@ -212,7 +213,7 @@ JSON-array form (`Resources/1000-CreateInitialIndex/statements.json`):
 
 A third body-source form (`WITH BODY @path`) loads JSON from a sibling embedded file -- see [Body references](#body-references) below.
 
-See [Resource Migrations](resource-migrations.md) for the cross-provider details on the script form's lexical rules.
+See [Resource Migrations](resource-migrations.html) for the cross-provider details on the script form's lexical rules.
 
 ### Statement summary
 
@@ -745,7 +746,7 @@ Each statement entry may carry an optional `rollback` field. UpAsync runs `state
 }
 ```
 
-If the rollback halts partway (statement N fails after N+1..M succeeded), the ledger entry is overwritten to `partially_rolled_back` with `failedStatementIndex: N`, and subsequent runs require `ForceResume = true` (`--force-resume` on the runner CLI). See the [AWS validation runbook](../runbooks/opensearch-aws-validation.md) for the recovery protocol.
+If the rollback halts partway (statement N fails after N+1..M succeeded), the ledger entry is overwritten to `partially_rolled_back` with `failedStatementIndex: N`, and subsequent runs require `ForceResume = true` (`--force-resume` on the runner CLI). See the [AWS validation runbook](https://github.com/Stillpoint-Software/hyperbee.migrations/blob/main/docs/runbooks/opensearch-aws-validation.md) for the recovery protocol.
 
 ## Bulk loading
 
@@ -759,13 +760,13 @@ public class SeedDocuments( OpenSearchResourceRunner<SeedDocuments> runner ) : M
     {
         var docs = LoadFromCsv();   // or any IEnumerable<T>
 
-        await runner.BulkLoadAsync( "users", docs, options =>
+        await runner.BulkLoadAsync( "users", docs, new BulkLoadOptions
         {
-            options.BatchSize             = 1000;
-            options.MaxDegreeOfParallelism = 8;
-            options.BackOffRetries        = 5;
-            options.InitialBackOff        = TimeSpan.FromSeconds( 1 );
-            options.RefreshOnCompleted    = true;
+            BatchSize              = 1000,
+            MaxDegreeOfParallelism = 8,
+            BackOffRetries         = 5,
+            InitialBackOff         = TimeSpan.FromSeconds( 1 ),
+            RefreshOnCompleted     = true
         }, ct );
     }
 }
@@ -799,20 +800,20 @@ The OpenSearch provider ships full squash codegen via `RestStateDiffStrategy`. T
 
 The Roslyn-based `OpenSearchMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations using receiver-anchored `_client.*` write call-sites (`Index*`, `Update*`, `UpdateByQuery*`, `Delete*`, `DeleteByQuery*`, `Bulk*`, `Reindex*`).
 
-See [Squashing migrations](squashing-migrations.md) for the cross-provider squash CLI + workflow.
+See [Squashing migrations](squashing-migrations.html) for the cross-provider squash CLI + workflow.
 
 ## Production deployment
 
-The companion runner project (`runners/Hyperbee.MigrationRunner.OpenSearch`) is the recommended deployment shape. Same Helm chart / Dockerfile / Octopus deploy template as the other Hyperbee runners. CLI flags: `--connection`, `--auth-mode`, `--user`, `--password`, `--api-key-id`, `--api-key`, `--client-cert`, `--client-cert-password`, `--ledger`, `--lock`, `--lock-name`, `--profile`, `--file`, `--assembly`, `--force-resume`. See [Runners](runners.md).
+The companion runner project (`runners/Hyperbee.MigrationRunner.OpenSearch`) is the recommended deployment shape. Same Helm chart / Dockerfile / Octopus deploy template as the other Hyperbee runners. CLI flags: `--connection`, `--auth-mode`, `--user`, `--password`, `--api-key-id`, `--api-key`, `--client-cert`, `--client-cert-password`, `--ledger`, `--lock`, `--lock-name`, `--profile`, `--file`, `--assembly`, `--force-resume`. See [Runners](runners.html).
 
 ## Multi-topology testing
 
 - Single-node Testcontainers (every PR) covers the grammar surface.
 - 3-node multi-node Testcontainers Compose (every PR via `multi_node_tests.yml` in CI) covers the production behaviors single-node cannot exercise: GREEN threshold, replica allocation, shard relocation under load, lock-index `replicas:0` invariant.
-- AWS Managed OpenSearch is validated via the [AWS validation runbook](../runbooks/opensearch-aws-validation.md), pre-release and nightly when AWS credentials are available in CI.
+- AWS Managed OpenSearch is validated via the [AWS validation runbook](https://github.com/Stillpoint-Software/hyperbee.migrations/blob/main/docs/runbooks/opensearch-aws-validation.md), pre-release and nightly when AWS credentials are available in CI.
 
 See `tests/Hyperbee.Migrations.Integration.Tests/Container/OpenSearch/MULTINODE.md` for how to use the multi-node harness in your own tests.
 
 ## Samples
 
-`runners/samples/Hyperbee.Migrations.OpenSearch.Samples` ships eight sample migrations covering every v1 verb. Sample 6 (`MigrateIndexComposite`) is featured -- it is the canonical answer to "how do I propagate mapping changes to existing data?" See [Resource Migrations](resource-migrations.md).
+`runners/samples/Hyperbee.Migrations.OpenSearch.Samples` ships eight sample migrations covering every v1 verb. Sample 6 (`MigrateIndexComposite`) is featured -- it is the canonical answer to "how do I propagate mapping changes to existing data?" See [Resource Migrations](resource-migrations.html).

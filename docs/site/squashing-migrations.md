@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Squashing Migrations
+description: "Collapse a long migration history into one migration with the squash CLI: fleet manifest, review, safety checks, and recovery."
 nav_order: 15
 ---
 
@@ -49,15 +50,19 @@ Use a squash when **one of the following is true**:
 
 ## Authoring a squash
 
+> The CLI is not published as a NuGet tool. Build it from the [repository](https://github.com/Stillpoint-Software/hyperbee.migrations):
+> `dotnet run --project runners/Hyperbee.Migrations.Cli -- squash ...`. The examples on this page write that as
+> `hyperbee-migrations squash ...`.
+
 ### 1. Verify all fleet members are at-or-past the upper bound
 
-The `dotnet hyperbee-migrations squash` CLI runs this check automatically
+The `hyperbee-migrations squash` CLI runs this check automatically
 when you supply a fleet manifest, but you can also probe manually:
 
 ```sql
 -- Postgres: highest applied version per environment
 SELECT MAX(CAST(SPLIT_PART(record_id, '.', 2) AS bigint)) AS max_version
-FROM public.migrations
+FROM migration.ledger
 WHERE record_id ~ '^record\.\d+\.';
 ```
 
@@ -97,7 +102,7 @@ squash-overrides:
 ### 3. Run the squash CLI
 
 ```bash
-dotnet hyperbee-migrations squash \
+hyperbee-migrations squash \
   --provider postgres \
   --connection "Host=prod-db;Database=app;Username=ops;Password=secret" \
   --range 1000-1500 \
@@ -133,7 +138,7 @@ The CLI, using Postgres as the example:
 
 For SQLite, steps 3 to 5 use temp files instead of a container and read
 `sqlite_schema` instead of running `pg_dump`. See
-[SQLite](sqlite.md#squash-support).
+[SQLite](sqlite.html#squash-support).
 
 ### 4. Author the squash migration class
 
@@ -227,7 +232,7 @@ migration was manually marked applied. Three documented recovery paths:
 2. **Re-introduce the missing migrations from version control** -- the
    squashed originals remain in git history; restore them, apply them,
    then the squash auto-marks normally on the next runner pass.
-3. **`dotnet hyperbee-migrations recover from-mid-range`** -- last-resort
+3. **`hyperbee-migrations recover from-mid-range`** -- last-resort
    escape hatch. All of the following are required:
    - `--env`, `--squash-version`, `--missing-versions`,
      `--connection`, `--assembly`.
@@ -314,5 +319,5 @@ silently dropping re-squash transitivity.
 ## See also
 
 - [Upgrade guide v2 -> v3](https://github.com/Stillpoint-Software/hyperbee.migrations/blob/main/docs/guides/upgrading-from-v2.md)
-- [Resource migrations](resource-migrations.md) -- the script form squash bodies use
-- [Multi-provider hosts](multi-provider-hosts.md)
+- [Resource migrations](resource-migrations.html) -- the script form squash bodies use
+- [Multi-provider hosts](multi-provider-hosts.html)

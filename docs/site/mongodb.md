@@ -1,12 +1,13 @@
 ---
 layout: default
 title: MongoDB Provider
+description: "Set up the MongoDB provider: client registration, options, statements for collections and indexes, seed documents, locking, and rollback."
 nav_order: 11
 ---
 
 # MongoDB Provider
 
-The `Hyperbee.Migrations.Providers.MongoDB` package provides MongoDB support for Hyperbee Migrations. It manages collections, indexes, and document seeding through both code and resource-based migrations using a small SQL-flavored statement grammar. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.md).
+The `Hyperbee.Migrations.Providers.MongoDB` package provides MongoDB support for Hyperbee Migrations. It manages collections, indexes, and document seeding through both code and resource-based migrations using a small SQL-flavored statement grammar. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
 
 ## Installation
 
@@ -27,7 +28,7 @@ services.AddMongoDBMigrations( options =>
 {
     options.DatabaseName    = "migration";   // default
     options.CollectionName  = "ledger";      // default
-    options.LockingEnabled  = true;
+    options.LockingEnabled  = true;          // default
 } );
 ```
 
@@ -37,11 +38,11 @@ services.AddMongoDBMigrations( options =>
 |--------|------|---------|-------------|
 | DatabaseName | string | "migration" | Database holding the ledger and lock documents. |
 | CollectionName | string | "ledger" | Collection holding the ledger and (under a different `_id`) the lock document. |
-| LockingEnabled | bool | false | Enable the distributed lock. Production deployments should set this true. |
+| LockingEnabled | bool | true | Take the distributed lock before running. Turn it off only for tests that own their database. |
 | LockName | string | "ledger" | Logical lock name surfaced in `MigrationLockUnavailableException` messages. |
 | LockMaxLifetime | TimeSpan | 1 hour | Hard cap on lock hold time; doubles as the lock document's expiry stamp. |
 
-For multi-provider hosts (e.g. PostgreSQL + MongoDB in the same app), resolve the typed runner `MongoDBMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.md) for the registration and invocation pattern.
+For multi-provider hosts (e.g. PostgreSQL + MongoDB in the same app), resolve the typed runner `MongoDBMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.html) for the registration and invocation pattern.
 
 ## Resource layout
 
@@ -77,7 +78,7 @@ Statements use a small SQL-flavored DSL -- not the Mongo-shell JavaScript syntax
 
 ### Statement file format
 
-The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.md)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. Both parse to the same statement list.
+The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.html)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. Both parse to the same statement list.
 
 Script form (`Resources/2000-AddSecondaryIndexes/statements`):
 
@@ -102,7 +103,7 @@ JSON-array form (`Resources/2000-AddSecondaryIndexes/statements.json`):
 }
 ```
 
-The script form supports `--`/`//` line comments and `/* ... */` block comments; statements are terminated by `;`. See [Resource Migrations](resource-migrations.md) for the cross-provider details.
+The script form supports `--`/`//` line comments and `/* ... */` block comments; statements are terminated by `;`. See [Resource Migrations](resource-migrations.html) for the cross-provider details.
 
 ### Statement summary
 
@@ -239,11 +240,11 @@ Capture uses BSON Extended JSON v2 (`CanonicalExtendedJson`) so MongoDB-specific
 
 The Roslyn-based `MongoDBMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations using `collection.InsertOneAsync`, `BulkWriteAsync`, `UpdateManyAsync`, and related write call-sites.
 
-See [Squashing migrations](squashing-migrations.md) for the cross-provider squash CLI + workflow.
+See [Squashing migrations](squashing-migrations.html) for the cross-provider squash CLI + workflow.
 
 ## Production deployment
 
-The companion runner project (`runners/Hyperbee.MigrationRunner.MongoDB`) is the recommended deployment shape. It binds the same `Migrations:*` configuration keys used by the in-process runner and is published as a Docker image alongside the other Hyperbee runners. See [Runners](runners.md) for CLI flags, the standard `appsettings.json` layout, and the `Migrations:FromAssemblies` / `Migrations:FromPaths` discovery shape.
+The companion runner project (`runners/Hyperbee.MigrationRunner.MongoDB`) is the recommended deployment shape. It binds the same `Migrations:*` configuration keys used by the in-process runner and is published as a Docker image alongside the other Hyperbee runners. See [Runners](runners.html) for CLI flags, the standard `appsettings.json` layout, and the `Migrations:FromAssemblies` / `Migrations:FromPaths` discovery shape.
 
 A typical environment configuration:
 

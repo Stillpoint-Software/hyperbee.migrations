@@ -1,12 +1,13 @@
 ---
 layout: default
 title: PostgreSQL Provider
+description: "Set up the PostgreSQL provider: data source registration, options, embedded SQL files, transactions, locking, rollback, and squash support."
 nav_order: 13
 ---
 
 # PostgreSQL Provider
 
-The `Hyperbee.Migrations.Providers.Postgres` package provides PostgreSQL support for Hyperbee Migrations. Unlike the document-store providers, the Postgres provider does not define a custom statement DSL -- migrations are written as plain `.sql` files (or as code migrations against `NpgsqlDataSource`) and executed in versioned order. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.md).
+The `Hyperbee.Migrations.Providers.Postgres` package provides PostgreSQL support for Hyperbee Migrations. Unlike the document-store providers, the Postgres provider does not define a custom statement DSL -- migrations are written as plain `.sql` files (or as code migrations against `NpgsqlDataSource`) and executed in versioned order. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
 
 ## Installation
 
@@ -27,7 +28,7 @@ services.AddPostgresMigrations( options =>
 {
     options.SchemaName     = "migration";    // default
     options.TableName      = "ledger";       // default
-    options.LockingEnabled = true;
+    options.LockingEnabled = true;           // default
 } );
 ```
 
@@ -36,12 +37,12 @@ services.AddPostgresMigrations( options =>
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | SchemaName | string | "migration" | Schema holding the ledger and lock tables. Created on first run if it does not exist. |
-| TableName | string | "ledger" | Table holding `MigrationRecord` rows (`id`, `run_on`, `checksum`, `kind`, `replaces`). |
-| LockingEnabled | bool | false | Enable the distributed lock. Production deployments should set this true. |
+| TableName | string | "ledger" | Table holding `MigrationRecord` rows (`record_id`, `run_on`, `checksum`, `kind`, `replaces`). |
+| LockingEnabled | bool | true | Take the distributed lock before running. Turn it off only for tests that own their database. |
 | LockName | string | "ledger_lock" | Table name (under `SchemaName`) holding the single-row lock record. |
 | LockMaxLifetime | TimeSpan | 1 hour | Hard cap on lock hold time; doubles as the lock row's expiry stamp written at acquisition. |
 
-For multi-provider hosts (e.g. PostgreSQL + MongoDB in the same app), resolve the typed runner `PostgresMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.md) for the registration and invocation pattern.
+For multi-provider hosts (e.g. PostgreSQL + MongoDB in the same app), resolve the typed runner `PostgresMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.html) for the registration and invocation pattern.
 
 ## Resource layout
 
@@ -165,13 +166,19 @@ The lock table and the ledger table both live under `SchemaName` and are created
 
 ## Rollback
 
-Postgres has true transactional DDL -- a `BEGIN; ... ROLLBACK;` undoes the whole batch on the server. Hyperbee Migrations does not wrap each migration in a transaction by default (some operations like `CREATE INDEX CONCURRENTLY` cannot run inside one), so authors choose the boundary:
+Work done through `PostgresResourceRunner` shares one connection and one transaction with the migration's ledger row. If a script fails or the run is canceled, the whole migration rolls back and no ledger row is written. This covers journaled `UpAsync` runs. `DownAsync`, cron migrations, squash bodies, and migrations declared with `journal: false` run without the shared transaction.
+
+To undo a migration that was already applied:
 
 - **Reversible by code migration.** Override `DownAsync` and run the inverse SQL (`DROP TABLE`, `DROP INDEX`, parameterized `DELETE`).
 - **Reversible by paired SQL files.** Add a sibling `*_down.sql` per up file and call `runner.SqlFromAsync(["create_users_down.sql"], ct)` from `DownAsync`.
-- **Wrap explicitly.** Where appropriate, begin the up SQL with `BEGIN;` and end with `COMMIT;` to make a single migration's failure roll back cleanly server-side. Skip this when any statement in the batch requires its own transaction context.
 
-The ledger writes are journaled per the framework's standard `WriteAsync` semantics; a successful Up write is the durability boundary.
+`AllSqlFromAsync` runs every `.sql` file in the folder, so name the up file too when the folder also has a down file.
+
+Two rules follow from the shared transaction:
+
+- **Don't put `BEGIN` or `COMMIT` in an up script.** The transaction is already open, and a `COMMIT` ends it early.
+- **Run `CREATE INDEX CONCURRENTLY` and `VACUUM` from a code migration.** They can't run inside a transaction. A connection that you open from `NpgsqlDataSource` is outside the shared one, and it commits separately from the ledger row, so make the work safe to repeat.
 
 ## Squash support
 
@@ -179,11 +186,11 @@ The Postgres provider is the squash-codegen reference implementation. It ships `
 
 The Roslyn-based `PostgresMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations using `NpgsqlCommand` writes outside the structural DDL surface.
 
-See [Squashing migrations](squashing-migrations.md) for the cross-provider squash CLI + workflow.
+See [Squashing migrations](squashing-migrations.html) for the cross-provider squash CLI + workflow.
 
 ## Production deployment
 
-The companion runner project (`runners/Hyperbee.MigrationRunner.Postgres`) is the recommended deployment shape. It binds the same `Migrations:*` configuration keys used by the in-process runner and is published as a Docker image alongside the other Hyperbee runners. See [Runners](runners.md) for CLI flags, the standard `appsettings.json` layout, and the `Migrations:FromAssemblies` / `Migrations:FromPaths` discovery shape.
+The companion runner project (`runners/Hyperbee.MigrationRunner.Postgres`) is the recommended deployment shape. It binds the same `Migrations:*` configuration keys used by the in-process runner and is published as a Docker image alongside the other Hyperbee runners. See [Runners](runners.html) for CLI flags, the standard `appsettings.json` layout, and the `Migrations:FromAssemblies` / `Migrations:FromPaths` discovery shape.
 
 A typical environment configuration:
 

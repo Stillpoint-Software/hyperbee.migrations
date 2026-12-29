@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Getting Started
+description: "Add Hyperbee.Migrations to a .NET project: install a provider, write a migration, register the services, and run it at startup."
 nav_order: 3
 ---
 
@@ -44,7 +45,10 @@ Migrations run in order and are tracked so they execute only once.
 
 ## Register Services
 
-Register the migration framework in your DI container. Each provider has its own extension method.
+Register the migration framework in your DI container. Each provider has its own extension method. The container must also have
+`IConfiguration` and logging, which `WebApplication.CreateBuilder` and `Host.CreateApplicationBuilder` add for you.
+
+If you add no assembly, the runner uses the assembly that calls the extension method.
 
 ### PostgreSQL
 
@@ -69,7 +73,7 @@ services.AddSqliteMigrations(options =>
 ### MongoDB
 
 ```csharp
-services.AddTransient<IMongoClient>(_ => new MongoClient(connectionString));
+services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
 services.AddMongoDBMigrations(options =>
 {
     options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
@@ -95,6 +99,22 @@ services.AddCouchbase(options => { /* cluster config */ });
 services.AddCouchbaseMigrations(options =>
 {
     options.BucketName = "myapp";
+    options.LockName = "migration-lock"; // required while locking is on
+    options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
+});
+```
+
+### OpenSearch
+
+```csharp
+services.AddOpenSearchClient(new Uri("http://localhost:9200"), auth =>
+{
+    auth.Mode = OpenSearchAuthenticationMode.Basic;
+    auth.UserName = "admin";
+    auth.Password = "password";
+});
+services.AddOpenSearchMigrations(options =>
+{
     options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
 });
 ```
@@ -119,4 +139,4 @@ For production environments you may prefer to run migrations outside your applic
 - [Concepts](concepts.html) -- Understand how the migration framework works
 - [Code Migrations](code-migrations.html) -- Write code-based migrations with full provider access
 - [Resource Migrations](resource-migrations.html) -- Use declarative, file-based migrations
-- [PostgreSQL](postgresql.html), [MongoDB](mongodb.html), [Couchbase](couchbase.html), [Aerospike](aerospike.html), [SQLite](sqlite.html) -- Provider-specific details
+- [PostgreSQL](postgresql.html), [MongoDB](mongodb.html), [Couchbase](couchbase.html), [Aerospike](aerospike.html), [OpenSearch](opensearch.html), [SQLite](sqlite.html) -- Provider-specific details

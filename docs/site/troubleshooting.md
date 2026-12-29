@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Troubleshooting
+description: "Common Hyperbee.Migrations errors, what causes them, and how to recover: locks, duplicate versions, interrupted runs, and squashes."
 nav_order: 16
 ---
 
@@ -8,158 +9,130 @@ nav_order: 16
 
 This page covers common runtime errors thrown by Hyperbee.Migrations and its providers, what they mean, and how to recover. Symptoms are organized by the exception or error message you are likely to see in logs.
 
-If you are looking for design-time concepts, see [Concepts](concepts.md). For squash-specific recovery flows, see [Squashing Migrations](squashing-migrations.md).
+If you are looking for design-time concepts, see [Concepts](concepts.html). For squash-specific recovery flows, see [Squashing Migrations](squashing-migrations.html).
 
 ---
 
 ## Symptom: `DuplicateMigrationException`
 
 ```
-Hyperbee.Migrations.DuplicateMigrationException: Multiple migrations declare version 20260101001500.
+Hyperbee.Migrations.DuplicateMigrationException: Migration number conflict detected for version number `20260101001500`.
 ```
 
-**Cause:** Two `[Migration(version)]` attributes in the loaded assemblies declare the same version number, OR a migration class was renamed/moved without updating an existing ledger row that referenced it.
+**Cause:** Two migrations that are in scope for this run declare the same version. The runner checks this before it runs anything, because the version decides the order.
 
-The runner refuses to proceed because version is the primary key for ordering and ledger lookup. Allowing duplicates would silently apply one and skip the other.
+**Recovery:** Search your source for the version, change one of the two, and rebuild. Version numbers are arbitrary `long` values. A common convention is `yyyyMMddHHmmss`.
 
-**Recovery:**
-
-1. Search the assembly for the duplicated version:
-
-   ```shell
-   dotnet build 2>&1 | grep "20260101001500"
-   ```
-
-2. If the duplicate is unintentional, change one of the version numbers and rebuild. Version numbers are arbitrary `long` values; the convention is `yyyyMMddHHmmss`.
-
-3. If a migration was renamed, the ledger may still reference the old class name. Inspect the ledger storage (provider-specific) and either:
-   - Delete the stale ledger row so the renamed migration runs cleanly, OR
-   - Update the row's `Name` column to match the new class name.
+**If you renamed a migration class:** this exception is not raised. The record ID contains the class name, so the renamed migration counts as new and runs again. Keep the old class name, or update the record ID in the ledger to `record.{version}.{new-class-name}`, in lower case.
 
 ---
 
 ## Symptom: `MigrationLockUnavailableException`
 
 ```
-Hyperbee.Migrations.MigrationLockUnavailableException: Could not acquire migration lock within 30s.
+The migration lock is unavailable. Skipping migrations.
 ```
 
-**Cause:** Another runner instance currently holds the global migration lock. The lock prevents concurrent runners from racing on the ledger.
+**Cause:** Another runner holds the migration lock. The runner catches `MigrationLockUnavailableException`, logs the warning above, and returns without running anything. It does not wait and try again.
 
-This is expected when two pods/containers boot simultaneously and both attempt migrations. It is unexpected if a previous runner crashed without releasing the lock.
+This is expected when two pods or containers start at the same time. It is unexpected if a previous runner crashed without releasing the lock.
 
 **Recovery:**
 
-1. **Wait it out.** If a legitimate concurrent runner exists, the second runner will succeed once the first finishes. The lock is short-lived for healthy migrations.
+1. **Nothing to do** if another runner is active. That runner applies the migrations. If your application must not start before they are applied, check for that separately.
 
-2. **Wait for TTL expiry.** If the holder crashed, the lock will expire automatically. Defaults vary by provider:
+2. **Wait for the lock to expire** if the holder crashed, and then run again. These are the defaults:
 
-   | Provider   | Default lock TTL |
-   |------------|------------------|
-   | Aerospike  | 60 seconds       |
-   | Couchbase  | 5 minutes        |
-   | PostgreSQL | 1 hour           |
-   | OpenSearch | 5 minutes        |
-   | MongoDB    | 5 minutes        |
-   | SQLite     | 1 hour           |
+   | Provider   | Lock expires after | Option               |
+   |------------|--------------------|----------------------|
+   | Aerospike  | 60 seconds         | `LockExpireInterval` |
+   | Couchbase  | 5 minutes          | `LockExpireInterval` |
+   | OpenSearch | 60 seconds         | `LockStaleAfter`     |
+   | PostgreSQL | 1 hour             | `LockMaxLifetime`    |
+   | MongoDB    | 1 hour             | `LockMaxLifetime`    |
+   | SQLite     | 1 hour             | `LockMaxLifetime`    |
 
-   These are configurable via `MigrationOptions.LockMaxLifetime` (or provider-specific options).
+3. **Release it by hand** if you can't wait. First confirm that no runner is active. With the default names:
 
-3. **Force-release.** If you cannot wait for TTL, manually delete the lock document/row. **AUDIT FIRST** in production - confirm no live runner is holding it.
+   - Aerospike: delete the record with key `migration_lock` in the set `SchemaMigrations`.
+   - Couchbase: delete the lock document for your `LockName` from the ledger collection.
+   - PostgreSQL: `DELETE FROM migration.ledger_lock;`
+   - OpenSearch: `DELETE /.migrations-lock/_doc/migration_lock`
+   - MongoDB: in the `migration` database, `db.ledger.deleteOne({ _id: 1 })`
+   - SQLite: `DELETE FROM migration_ledger_lock;`
 
-   - Aerospike: delete the record at `set=migrations_lock`, key=`migrations_lock`. See [Aerospike](aerospike.md).
-   - Couchbase: delete the document `migrations:lock` from the configured bucket/scope. See [Couchbase](couchbase.md).
-   - PostgreSQL: `DELETE FROM migrations_lock;`. See [PostgreSQL](postgresql.md).
-   - OpenSearch: `DELETE /<lock-index>/_doc/migrations_lock`. See [OpenSearch](opensearch.md).
-   - MongoDB: `db.migrations_lock.deleteOne({ _id: "migrations_lock" })`. See [MongoDB](mongodb.md).
-   - SQLite: `DELETE FROM migration_ledger_lock;`. See [SQLite](sqlite.md).
+**On Couchbase, check `LockName`.** It has no default. While locking is on, a missing name fails with `ArgumentException: Value cannot be null or empty. (Parameter 'name')`.
 
 ---
 
 ## Symptom: `MigrationLedgerIntegrityException`
 
 ```
-Hyperbee.Migrations.MigrationLedgerIntegrityException: Ledger row 20260301000000 has Kind=Squash but Replaces is empty.
+Hyperbee.Migrations.MigrationLedgerIntegrityException: Ledger row 'record.3000.squash-3000' has Kind=Squash but an empty Replaces set.
 ```
 
-**Cause:** A ledger row's `Kind` and `Replaces` columns are inconsistent. The runner validates ledger integrity at startup and refuses to proceed against a corrupted ledger.
+**Cause:** A ledger row's `Kind` and `Replaces` values don't fit together:
 
-Valid combinations:
+| Kind         | Replaces             |
+|--------------|----------------------|
+| `Migration`  | empty                |
+| `Squash`     | at least one version |
+| `Recovery`   | at least one version, and a checksum |
+| `InProgress` | empty                |
 
-| Kind        | Replaces             |
-|-------------|----------------------|
-| `Migration` | empty / null         |
-| `Squash`    | non-empty (>= 1 row) |
+The usual cause is a change from outside the library: a manual edit, a bad backfill script, or a partial restore.
 
-This is almost always caused by an external mutator - a manual SQL/N1QL edit, a bad backfill script, or a partial restore.
-
-**Recovery:**
-
-1. Inspect the ledger and identify the offending row(s).
-2. Determine the intended state by reviewing source control for the migration class.
-3. Either:
-   - **Restore the ledger from a known-good backup** (preferred for production), OR
-   - **Write a code migration** that repairs the row in `UpAsync` using the provider's record store API. This keeps the repair auditable.
-
-Do not silently `UPDATE` the ledger from an ad-hoc shell - the integrity check exists precisely to catch out-of-band mutations.
+**Recovery:** Find the row named in the message and compare it with the migration class in source control. Then restore the ledger from a known-good backup, or correct the row.
 
 ---
 
 ## Symptom: `MidRangeSquashException`
 
 ```
-Hyperbee.Migrations.MidRangeSquashException: Squash 20260301000000 replaces [v1, v2, v3, v4] but ledger only contains [v1, v2].
+Hyperbee.Migrations.MidRangeSquashException: Squash migration version 3000 cannot run: the ledger is in a mid-range state. Missing versions [2500, 3000]; already-applied versions [1000, 2000]. ...
 ```
 
-**Cause:** A squash migration was applied (or partially applied) but the ledger contains only a subset of its `Replaces` set. This means the environment is in an inconsistent state - some originals ran, some did not, and the squash either ran or is about to.
+**Cause:** The ledger has some, but not all, of the versions that the squash replaces. The squash has not run. The runner stops because running it would repeat work that is already applied.
 
-This is a serious state and the runner stops to prevent further damage.
+**Recovery:** The message lists three paths, in order of preference:
 
-**Recovery:** There are three documented paths. Pick based on whether originals still exist in the assembly and whether the environment is production.
+1. Restore the ledger from a backup that is older than the partial state.
+2. Bring the missing migrations back from version control and run again. The squash is then recorded without running.
+3. As a last resort, run `hyperbee-migrations recover from-mid-range` with the token from the message. Do this only after you have checked that the database matches the squashed schema.
 
-1. **Roll forward** (preferred when originals remain in the assembly). Use the recovery acknowledgement token to instruct the runner to converge to a consistent state. See [Squashing Migrations](squashing-migrations.md) for the token format and recovery flow.
-
-2. **Roll back the squash and re-apply originals.** Only viable if the original migration classes still exist in the deployed assembly. Delete the squash row from the ledger, redeploy with the originals, and let the runner apply the missing ones.
-
-3. **Reset the ledger and re-bootstrap.** Destructive - drops the ledger and re-applies everything from scratch. Only acceptable for ephemeral / non-production environments.
+See [Recovering from `MidRangeSquashException`](squashing-migrations.html#recovering-from-midrangesquashexception).
 
 ---
 
-## Symptom: `StaleFleetMemberException`
+## Symptom: `MidRangeFleetException`
 
 ```
-Hyperbee.Migrations.StaleFleetMemberException: Environment 'eu-west-2-prod' has not reported in 47 days (window: 30 days).
+Hyperbee.Migrations.Squash.MidRangeFleetException: Squash generation refused: 1 fleet member(s) are mid-range. ...
 ```
 
-**Cause:** A registered fleet environment has not run migrations within the configured staleness window (default 30 days). The runner refuses to proceed because the fleet manifest is no longer trustworthy - either the environment is dead, or its runner has been broken silently.
+**Cause:** The squash CLI read the ledger of each environment in the fleet manifest. At least one environment has not reached the end of the range that you want to squash.
 
-**Recovery:**
-
-1. Confirm whether the environment is decommissioned:
-   - **Yes, decommissioned.** Remove it from the fleet manifest and redeploy.
-   - **No, still active.** Run the migration there to refresh its `LastSeen` timestamp. If that environment cannot run, investigate why - likely a CI/CD failure or a long-disabled deployment pipeline.
-
-2. The staleness window is baked into the squash artifact (`SquashMetadata.MaxStalenessWindow`, default 30 days, set at generation time). To adopt a different window, regenerate the squash with the desired `--max-staleness` value. Increasing the window suppresses the symptom but does not fix the underlying fleet-drift.
-
-See [Multi-Provider Hosts](multi-provider-hosts.md) for fleet manifest details.
+**Recovery:** Apply the missing migrations in the environments that the message lists, and run the CLI again. If an environment will never get this squash, remove it from the manifest or add an `accept-stranding` entry. See [Write the fleet manifest](squashing-migrations.html#2-write-the-fleet-manifest).
 
 ---
 
-## Symptom: `UnregisteredEnvironmentException`
+## Symptom: `MigrationInterruptedException`
 
 ```
-Hyperbee.Migrations.UnregisteredEnvironmentException: Environment 'us-east-1-canary' is not in the fleet manifest.
+Hyperbee.Migrations.MigrationInterruptedException: Migration [3000] SeedData (`record.3000.seeddata`) was interrupted mid-run on a previous invocation: ...
 ```
 
-**Cause:** The runner started in an environment whose name is not listed in the fleet manifest. Fleet awareness is an opt-in safety mechanism; once enabled, only known environments are allowed to run migrations.
+**Cause:** An earlier run started this migration but did not finish it. The migration threw an exception, or the process stopped. The runner does not repeat it, because the part that already ran could be applied twice.
+
+PostgreSQL and SQLite run a migration and its ledger row in one transaction, so they roll back instead. On those two, this happens only for squash migrations.
 
 **Recovery:**
 
-1. **Add the environment** to the manifest if it is legitimate, then redeploy. This is the standard path for new regions or new staging slots.
+1. Check what the migration changed before it stopped, and correct the data if needed.
+2. Set `options.ForceResume = true` for one run. The runner clears the mark and runs the migration again.
+3. Turn `ForceResume` off again.
 
-2. **Override with explicit acknowledgement.** Pass the documented acknowledgement token to the runner to bypass the check for a single boot. This is intended for emergency cutovers, not for routine use.
-
-See [Multi-Provider Hosts](multi-provider-hosts.md) for manifest structure.
+If a migration is always safe to repeat, add the `[StructuralOnly]` attribute to its class. The runner then runs it again without asking.
 
 ---
 
@@ -192,14 +165,14 @@ AerospikeException: Error 22: FORBIDDEN_OP
 
   Without this env var, the generated config has NSUP disabled and TTL'd writes will fail.
 
-See [Aerospike](aerospike.md) for full configuration guidance.
+See [Aerospike](aerospike.html) for full configuration guidance.
 
 ---
 
 ## Symptom: OpenSearch "Cluster did not converge to GREEN within 180s"
 
 ```
-OpenSearchClusterException: Cluster did not converge to GREEN within 180s.
+Cluster did not converge to GREEN within 180s.
 ```
 
 **Cause:** A multi-node OpenSearch cluster failed to form. Common causes:
@@ -214,7 +187,7 @@ OpenSearchClusterException: Cluster did not converge to GREEN within 180s.
 
 - **CI:** This fundamentally does not work on standard GitHub-hosted runners due to memory and CPU limits. Mark cluster-formation tests `[TestCategory("LocalOnly")]` and exclude them from the CI matrix. Run them on a self-hosted runner or locally only.
 
-See [OpenSearch](opensearch.md) and [OpenSearch Template Propagation FAQ](opensearch-template-propagation-faq.md).
+See [OpenSearch](opensearch.html) and [OpenSearch Template Propagation FAQ](opensearch-template-propagation-faq.html).
 
 ---
 
@@ -226,45 +199,59 @@ CouchbaseException: Scope 'app' not found in CB datastore.
 
 **Cause:** The bucket/scope/collection was created via the management API, but N1QL has not yet observed it. There is a propagation gap between cluster manager state and query service state.
 
-The Couchbase provider waits up to 30s by default for N1QL visibility. If you still see this error, the gap is exceeding 30s on your cluster.
+By default, the Couchbase provider checks up to 30 times, 1 second apart. If you still see this error, your cluster needs longer.
 
 **Recovery:**
 
-1. Increase `CouchbaseProviderOptions.ProvisionAttempts` and/or `ProvisionRetryInterval` in your DI registration.
+1. Increase `CouchbaseMigrationOptions.ProvisionAttempts` and/or `ProvisionRetryInterval` in your DI registration.
 2. Check Couchbase server load - high indexing or GC pressure on the query nodes widens the propagation gap.
 3. Verify the scope was actually created (Couchbase UI -> Buckets -> Scopes & Collections).
 
-See [Couchbase](couchbase.md) for the full options reference.
+See [Couchbase](couchbase.html) for the full options reference.
 
 ---
 
 ## Symptom: MongoDB "ResourceLocation Cannot find ..."
 
 ```
-ResourceLocationException: Cannot find resource 'sample/users/alice.json'.
+FileNotFoundException: Cannot find 'Acme.App.Migrations.Resources._2000_AddSecondaryIndexes.statements.json'.
 ```
 
-**Cause:** A resource-based migration referenced an embedded JSON file that is not actually embedded in the assembly. The runner enumerates files under the path prefix passed to `DocumentsFromAsync(["sample/users"])` and fails fast if the prefix yields no resources.
+or
+
+```
+NotSupportedException: Missing required assembly attribute: ResourceLocationAttribute.
+```
+
+**Cause:** The migration names a file that is not embedded in the assembly, or the assembly does not say where its resources are.
+
+`DocumentsFromAsync` does not raise an error when a path has no files. If seed documents are missing after a run, check the same things.
 
 **Recovery:**
 
-1. Verify the `.csproj` includes the file as an embedded resource:
+1. Add the location once per assembly:
+
+   ```csharp
+   using Hyperbee.Migrations.Resources;
+
+   [assembly: ResourceLocation( "Acme.App.Migrations.Resources" )]
+   ```
+
+2. Check that the `.csproj` embeds the file:
 
    ```xml
    <ItemGroup>
-     <EmbeddedResource Include="Migrations/sample/users/*.json" />
+     <EmbeddedResource Include="Resources\1000-CreateInitialSchema\sample\users\*.json" />
    </ItemGroup>
    ```
 
-2. Rebuild and verify with `Assembly.GetManifestResourceNames()` if needed:
+3. List the names that are in the assembly, and compare them with the name in the message:
 
    ```csharp
    var names = typeof(MyMigration).Assembly.GetManifestResourceNames();
    ```
 
-3. Confirm the path prefix matches the embedded resource path. Resource paths use dots, not slashes - the runner normalises this internally, but typos in the prefix produce empty enumerations.
-
-See [Resource Migrations](resource-migrations.md) and [MongoDB](mongodb.md).
+See [Resource Migrations](resource-migrations.html) and [MongoDB](mongodb.html).
 
 ---
 
@@ -281,46 +268,50 @@ Microsoft.Data.Sqlite.SqliteException: SQLite Error 5: 'database is locked'.
 - Move the code that opens its own connection into a separate migration.
 - Otherwise, find the other process that is writing to the file, or raise `Default Timeout` in the connection string.
 
-See [SQLite](sqlite.md).
+See [SQLite](sqlite.html).
 
 ---
 
 ## Symptom: PostgreSQL connection failures during bootstrap
 
 ```
-NpgsqlException: 42501: permission denied for schema public
+PostgresException: 42501: permission denied for database app
 ```
 
 or
 
 ```
-NpgsqlException: 42P01: relation "migrations_ledger" does not exist
+PostgresException: 42P01: relation "migration.ledger" does not exist
 ```
 
-**Cause:** The provider creates both the lock and ledger tables in `InitializeAsync`. The configured role therefore needs DDL during bootstrap, plus DML on those tables for steady-state operation.
+**Cause:** The provider creates its schema, ledger table, and lock table in `InitializeAsync`. The configured role therefore needs DDL during bootstrap, plus DML on those tables for steady-state operation.
 
 **Recovery:**
 
-Verify the role has the following grants on the target schema:
+Verify that the role has these grants. The names are the defaults:
 
 ```sql
-GRANT CREATE ON SCHEMA public TO migrations_role;
-GRANT INSERT, UPDATE, DELETE, SELECT ON migrations_lock, migrations_ledger TO migrations_role;
+GRANT CREATE ON DATABASE app TO migrations_role;
+GRANT USAGE, CREATE ON SCHEMA migration TO migrations_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON migration.ledger, migration.ledger_lock TO migrations_role;
 ```
 
-If creating tables under a non-default schema, ensure the `search_path` includes it or qualify the table names in `PostgresProviderOptions`.
+To use another schema, set `SchemaName` on `PostgresMigrationOptions`. The role must own the ledger table, because the provider adds missing columns to it.
 
-Also verify the `ConnectionString` option resolves to the intended host/database. Connection-string typos produce 28P01 (auth) or 3D000 (database does not exist).
+Also verify that the connection string resolves to the intended host/database. Connection-string typos produce 28P01 (auth) or 3D000 (database does not exist).
 
-See [PostgreSQL](postgresql.md).
+See [PostgreSQL](postgresql.html).
 
 ---
 
 ## Symptom: "Migrations failed but the ledger doesn't show the failed row"
 
-**Cause:** This is by design, not a bug. The runner records ledger rows **after** `UpAsync` returns successfully. A migration that throws partway through leaves NO ledger row, so the next runner re-attempts it from scratch.
+**Cause:** This is by design. The runner records a migration as applied only **after** `UpAsync` returns.
 
-This is the correct behaviour for at-least-once semantics, but it places an obligation on migration authors:
+- **PostgreSQL and SQLite** roll the migration back, and the next run starts it again.
+- **The other providers** leave an in-progress mark, and the next run stops with [`MigrationInterruptedException`](#symptom-migrationinterruptedexception), unless the migration has the `[StructuralOnly]` attribute.
+
+In both cases, a migration can run more than once:
 
 **Recovery:** Make migrations idempotent so re-runs are safe.
 
@@ -332,7 +323,7 @@ This is the correct behaviour for at-least-once semantics, but it places an obli
 
 If a migration cannot be made idempotent, split it into two migrations so the failure boundary is at a safe checkpoint.
 
-See [Code Migrations](code-migrations.md).
+See [Code Migrations](code-migrations.html).
 
 ---
 
@@ -359,7 +350,7 @@ See [Code Migrations](code-migrations.md).
 
 For "mark a range of historical migrations as applied" at scale, use a squash. That is the supported workflow for collapsing migration history.
 
-See [Squashing Migrations](squashing-migrations.md) and [Code Migrations](code-migrations.md).
+See [Squashing Migrations](squashing-migrations.html) and [Code Migrations](code-migrations.html).
 
 ---
 
@@ -382,7 +373,7 @@ var settings = new ConnectionSettings( endpoint )
 
 Remove that once you upgrade. The library no longer relies on type inference for any ledger operation.
 
-See [OpenSearch](opensearch.md).
+See [OpenSearch](opensearch.html).
 
 ---
 
@@ -396,12 +387,12 @@ There is no error and no failed run. The only visible effect is that migrations 
 
 To confirm the fix is active, write a squash row and check that `IntersectWithSquashedAsync` returns its replaced versions.
 
-See [Squashing Migrations](squashing-migrations.md) and [MongoDB](mongodb.md).
+See [Squashing Migrations](squashing-migrations.html) and [MongoDB](mongodb.html).
 
 ---
 
 ## Still stuck?
 
-- Re-read the relevant provider page: [Aerospike](aerospike.md), [Couchbase](couchbase.md), [PostgreSQL](postgresql.md), [OpenSearch](opensearch.md), [MongoDB](mongodb.md), [SQLite](sqlite.md).
-- Review [Concepts](concepts.md) for the lock/ledger model and runner lifecycle.
+- Re-read the relevant provider page: [Aerospike](aerospike.html), [Couchbase](couchbase.html), [PostgreSQL](postgresql.html), [OpenSearch](opensearch.html), [MongoDB](mongodb.html), [SQLite](sqlite.html).
+- Review [Concepts](concepts.html) for the lock/ledger model and runner lifecycle.
 - File an issue at the [Hyperbee.Migrations repository](https://github.com/Stillpoint-Software/hyperbee.migrations) with the full exception message, the provider, and the migration class involved.

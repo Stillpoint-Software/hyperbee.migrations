@@ -1,6 +1,7 @@
 ---
 layout: default
 title: Resource Migrations
+description: "Run embedded SQL, N1QL, AQL, MongoDB, and OpenSearch files as migrations, and seed documents from JSON files."
 nav_order: 6
 ---
 
@@ -64,6 +65,17 @@ Each resource file must be marked `<EmbeddedResource>`; reference it by exact na
   <EmbeddedResource Include="Resources\7000-ReversibleAlias\statements.down.pql" />
 </ItemGroup>
 ```
+
+Then name the folder's namespace once per assembly. This is the project's root namespace, plus `Resources`:
+
+```csharp
+using Hyperbee.Migrations.Resources;
+
+[assembly: ResourceLocation( "MyProject.Resources" )]
+```
+
+Without the attribute, PostgreSQL and SQLite look in the namespace of the migration class. The other providers throw
+`NotSupportedException`.
 
 ## Statements (StatementsFromAsync)
 
@@ -171,7 +183,7 @@ inside each statement is provider-specific:
 - **MongoDB**: SQL-flavored DSL -- `CREATE UNIQUE INDEX idx_users_email ON sample.users (email)`. The grammar is intentionally narrow; for arbitrary MongoDB commands (aggregation pipelines, schema validation rules, time-series options) inject `IMongoClient` and use a code migration instead.
 - **OpenSearch**: OpenSearch DSL -- `CREATE INDEX logs_v1 WITH BODY @logs_v1.json`, `ALIAS SWAP app FROM logs_v1 TO logs_v2`, `WAIT FOR YELLOW ON logs_v2`
 - **PostgreSQL**: plain SQL -- `.sql` files invoked via `AllSqlFromAsync` (see below)
-- **SQLite**: plain SQL -- the same methods as PostgreSQL, on `SqliteResourceRunner<T>`. See [SQLite](sqlite.md)
+- **SQLite**: plain SQL -- the same methods as PostgreSQL, on `SqliteResourceRunner<T>`. See [SQLite](sqlite.html)
 
 ## Documents (DocumentsFromAsync)
 

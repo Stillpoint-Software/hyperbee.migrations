@@ -1,12 +1,13 @@
 ---
 layout: default
 title: SQLite Provider
+description: "Set up the SQLite provider: connection registration, options, embedded SQL files, transactions, foreign keys, locking, and squash support."
 nav_order: 14
 ---
 
 # SQLite Provider
 
-The `Hyperbee.Migrations.Providers.Sqlite` package provides SQLite support for Hyperbee Migrations, built on `Microsoft.Data.Sqlite`. Like the Postgres provider it defines no statement DSL: migrations are plain `.sql` files, or code migrations that use a connection factory, executed in versioned order. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.md).
+The `Hyperbee.Migrations.Providers.Sqlite` package provides SQLite support for Hyperbee Migrations, built on `Microsoft.Data.Sqlite`. Like the Postgres provider it defines no statement DSL: migrations are plain `.sql` files, or code migrations that use a connection factory, executed in versioned order. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
 
 ## Installation
 
@@ -33,7 +34,7 @@ services.AddSqliteMigrations( options =>
 Then resolve the runner and run it:
 
 ```csharp
-var runner = services.GetRequiredService<SqliteMigrationRunner>();
+var runner = app.Services.GetRequiredService<SqliteMigrationRunner>();
 await runner.RunAsync( cancellationToken );
 ```
 
@@ -49,7 +50,7 @@ await runner.RunAsync( cancellationToken );
 
 Table names may contain letters, digits and underscores only. There is no `SchemaName` option, because SQLite has no schemas: the database file is the namespace. Change the table names if they would collide with application tables in the same file.
 
-For multi-provider hosts (e.g. SQLite + PostgreSQL in the same app), resolve the typed runner `SqliteMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.md).
+For multi-provider hosts (e.g. SQLite + PostgreSQL in the same app), resolve the typed runner `SqliteMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.html).
 
 ### Connection strings
 
@@ -270,8 +271,12 @@ Add the squash package to the migration project, and `hyperbee-migrations squash
 dotnet add package Hyperbee.Migrations.Providers.Sqlite.Squash
 ```
 
+> The CLI is not published as a NuGet tool. Build it from the [repository](https://github.com/Stillpoint-Software/hyperbee.migrations):
+> `dotnet run --project runners/Hyperbee.Migrations.Cli -- squash ...`. The examples on this page write that as
+> `hyperbee-migrations squash ...`.
+
 ```shell
-dotnet hyperbee-migrations squash \
+hyperbee-migrations squash \
     --provider sqlite \
     --connection "Data Source=app.db" \
     --range 1000-3000 \
@@ -313,7 +318,7 @@ public class Squash_3000( SqliteResourceRunner<Squash_3000> runner ) : Migration
 }
 ```
 
-A database that already has every replaced version records the squash without running it. See [Squashing Migrations](squashing-migrations.md) for the full workflow, including the fleet manifest. In the manifest, set `table-name` under an environment's `topology` if its ledger table is not `migration_ledger`.
+A database that already has every replaced version records the squash without running it. See [Squashing Migrations](squashing-migrations.html) for the full workflow, including the fleet manifest. In the manifest, set `table-name` under an environment's `topology` if its ledger table is not `migration_ledger`.
 
 ## Production deployment
 
@@ -341,7 +346,7 @@ The runner exits with code 1 if a migration fails, so a deployment script can st
 
 - **Back up the file first.** With the application stopped, copy the database file along with any `-wal` file beside it. With it running, use `VACUUM INTO 'backup.db';`.
 - **Expect a skipped run, not an error, when another process holds the lock.** If the application must not start on an old schema, check the ledger after `RunAsync`.
-- **Load migrations from configuration if they ship separately.** `Migrations:FromAssemblies` and `Migrations:FromPaths` work as they do for every provider. See [Runners](runners.md).
+- **Load migrations from configuration if they ship separately.** `Migrations:FromAssemblies` and `Migrations:FromPaths` work as they do for every provider. See [Runners](runners.html).
 
 ## Samples
 

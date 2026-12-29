@@ -1,12 +1,13 @@
 ---
 layout: default
 title: Aerospike Provider
+description: "Set up the Aerospike provider: client registration, options, AQL-style statements, seed records, locking, and squash support."
 nav_order: 9
 ---
 
 # Aerospike Provider
 
-The `Hyperbee.Migrations.Providers.Aerospike` package provides Aerospike support for Hyperbee Migrations. It handles schema changes, index management, and data seeding through both code and resource-based migrations. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.md).
+The `Hyperbee.Migrations.Providers.Aerospike` package provides Aerospike support for Hyperbee Migrations. It handles schema changes, index management, and data seeding through both code and resource-based migrations. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
 
 ## Installation
 
@@ -36,6 +37,8 @@ services.AddAerospikeMigrations( options =>
 | Namespace | string | "test" |
 | MigrationSet | string | "SchemaMigrations" |
 | LockName | string | "migration_lock" |
+| LockExpireInterval | TimeSpan | 60 seconds |
+| LockRenewInterval | TimeSpan | 30 seconds |
 | LockMaxLifetime | TimeSpan | 1 hour |
 | LockingEnabled | bool | true |
 
@@ -48,7 +51,7 @@ services.AddAerospikeMigrations( options =>
 {
     options.LockingEnabled  = true;                            // default
     options.LockName        = "migration_lock";                // lock record key
-    options.LockMaxLifetime = TimeSpan.FromHours( 1 );         // max time-to-live
+    options.LockMaxLifetime = TimeSpan.FromHours( 1 );         // longest total hold
 } );
 ```
 
@@ -87,7 +90,7 @@ The grammar is a subset of AQL focused on the operations that make sense as migr
 
 ### Statement file format
 
-The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.md)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. Both parse to the same statement list.
+The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.html)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. Both parse to the same statement list.
 
 Script form (`Resources/2000-AddSecondaryIndexes/statements`):
 
@@ -110,7 +113,7 @@ JSON-array form (`Resources/2000-AddSecondaryIndexes/statements.json`):
 }
 ```
 
-The script form supports `--`/`//` line comments and `/* ... */` block comments; statements are terminated by `;`. See [Resource Migrations](resource-migrations.md) for the cross-provider details.
+The script form supports `--`/`//` line comments and `/* ... */` block comments; statements are terminated by `;`. See [Resource Migrations](resource-migrations.html) for the cross-provider details.
 
 ### Statement summary
 
@@ -283,11 +286,11 @@ The Aerospike provider ships full squash codegen via `InfoSnapshotStrategy`. The
 
 The Roslyn-based `AerospikeMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations that write data via the SDK.
 
-See [Squashing migrations](squashing-migrations.md) for the cross-provider squash CLI + workflow.
+See [Squashing migrations](squashing-migrations.html) for the cross-provider squash CLI + workflow.
 
 ## Production deployment
 
-The companion runner project (`runners/Hyperbee.MigrationRunner.Aerospike`) is the recommended deployment shape. See [Runners](runners.md) for CLI flags and configuration.
+The companion runner project (`runners/Hyperbee.MigrationRunner.Aerospike`) is the recommended deployment shape. See [Runners](runners.html) for CLI flags and configuration.
 
 ## Samples
 

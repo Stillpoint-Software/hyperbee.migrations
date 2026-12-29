@@ -9,17 +9,25 @@
     <Import_RootNamespace>docs</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory).todo.md" />
+    <None Include="$(MSBuildThisFileDirectory)advanced.md" />
+    <None Include="$(MSBuildThisFileDirectory)aerospike.md" />
+    <None Include="$(MSBuildThisFileDirectory)code-migrations.md" />
+    <None Include="$(MSBuildThisFileDirectory)concepts.md" />
+    <None Include="$(MSBuildThisFileDirectory)continuous-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)couchbase.md" />
+    <None Include="$(MSBuildThisFileDirectory)getting-started.md" />
     <None Include="$(MSBuildThisFileDirectory)index.md" />
-    <None Include="$(MSBuildThisFileDirectory)migration-runner.md" />
-    <None Include="$(MSBuildThisFileDirectory)postgresql.md" />
-    <None Include="$(MSBuildThisFileDirectory)sqlite.md" />
     <None Include="$(MSBuildThisFileDirectory)mongodb.md" />
     <None Include="$(MSBuildThisFileDirectory)multi-provider-hosts.md" />
-    <None Include="$(MSBuildThisFileDirectory)_config.yml" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="$(MSBuildThisFileDirectory)_includes\nav_footer_custom.html" />
+    <None Include="$(MSBuildThisFileDirectory)opensearch-template-propagation-faq.md" />
+    <None Include="$(MSBuildThisFileDirectory)opensearch.md" />
+    <None Include="$(MSBuildThisFileDirectory)postgresql.md" />
+    <None Include="$(MSBuildThisFileDirectory)resource-migrations.md" />
+    <None Include="$(MSBuildThisFileDirectory)runners.md" />
+    <None Include="$(MSBuildThisFileDirectory)sqlite.md" />
+    <None Include="$(MSBuildThisFileDirectory)squashing-migrations.md" />
+    <None Include="$(MSBuildThisFileDirectory)supported-versions.md" />
+    <None Include="$(MSBuildThisFileDirectory)troubleshooting.md" />
+    <None Include="$(MSBuildThisFileDirectory)llms-intro.txt" />
   </ItemGroup>
 </Project>
