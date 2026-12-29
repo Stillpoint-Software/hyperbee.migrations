@@ -5,14 +5,14 @@
     <IsPackable>true</IsPackable>
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>.NET;Migrations;Sqlite</PackageTags>
+    <PackageTags>migrations;database-migrations;sqlite;sql</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageProjectUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations/</PackageProjectUrl>
+    <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.migrations/</PackageProjectUrl>
     <PackageReleaseNotes>https://github.com/Stillpoint-Software/Hyperbee.Migrations/releases/latest</PackageReleaseNotes>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Migrations Sqlite Provider</Title>
-    <Description>SQLite provider for Hyperbee.Migrations. Versioned, journaled migration framework with raw .sql resources via SqliteResourceRunner, a ledger lock table for cross-process serialization (ADR-0005), transaction-scoped apply over a single connection (ADR-0028), and a normalized replaces child table for transitive squash reconciliation. Reference Hyperbee.Migrations.Providers.Sqlite.Squash as well to generate squashes.</Description>
+    <Description>Versioned, journaled SQLite migrations for .NET. Run embedded .sql files or C# classes. Each script and its ledger row commit in one transaction, and a lock lets only one process run them.</Description>
     <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>

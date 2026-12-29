@@ -1,49 +1,78 @@
 # Hyperbee.Migrations
 
-[![Build status](https://github.com/Stillpoint-Software/hyperbee.migrations/actions/workflows/pack_publish.yml/badge.svg)](https://github.com/Stillpoint-Software/hyperbee.migrations/actions/workflows/pack_publish.yml)
+[![Tests](https://github.com/Stillpoint-Software/hyperbee.migrations/actions/workflows/run_tests.yml/badge.svg)](https://github.com/Stillpoint-Software/hyperbee.migrations/actions/workflows/run_tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![NuGet](https://img.shields.io/nuget/v/Hyperbee.Migrations.svg)](https://www.nuget.org/packages/Hyperbee.Migrations/)
-[![.NET](https://img.shields.io/badge/.NET-8.0%20%7C%209.0%20%7C%2010.0-512BD4.svg)](https://dotnet.microsoft.com/)
 
-A versioned, journaled migration framework for .NET that supports relational and NoSQL databases through a single, consistent API.
+`Hyperbee.Migrations` runs versioned database migrations for .NET applications. You write each change as a C# class or an embedded
+script, and the runner applies it once per environment, in order. It supports Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL,
+and SQLite.
 
-**Documentation:** https://stillpoint-software.github.io/hyperbee.migrations/
+```
+dotnet add package Hyperbee.Migrations.Providers.Sqlite
+```
 
-## Why
+```csharp
+using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.Sqlite;
+using Hyperbee.Migrations.Providers.Sqlite.Resources;
+using Hyperbee.Migrations.Resources;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
-Database schema and data evolve over the life of an application. Hyperbee.Migrations gives you a structured, version-controlled way to evolve them across every environment -- local, test, staging, production -- with the same discipline you bring to source code. Migrations live in your repo as C# classes (or as embedded resource files), are discovered by reflection at runtime, and execute exactly once per environment.
+[assembly: ResourceLocation( "MyApp.Resources" )]
 
-## What's new in v3.0
+var builder = Host.CreateApplicationBuilder( args );
 
-v3.0 adds **migration squashing** across all five providers, plus the
-tooling and discovery surface that supports it:
+builder.Services.AddSqliteConnection( "Data Source=app.db" );
+builder.Services.AddSqliteMigrations();
 
-- **Migration squashing.** Collapse a long run of historical
-  migrations `[N..M]` into a single equivalent squash migration. Mature
-  environments auto-mark the squash via the `Replaces` graph (no re-run);
-  fresh installs run the squash body. Squashes are up-only and carry a
-  content checksum + `Kind`/`Replaces` ledger metadata.
-- **The `hyperbee-migrations` CLI.** Generates squash artifacts against an
-  ephemeral, topology-matched database, runs a verification round, and
-  emits the squash body + sidecar metadata + summary. Also hosts the
-  `recover from-mid-range` verb for the documented mid-range recovery
-  path. The CLI references zero provider packages -- it discovers
-  providers through the migration assembly's reference closure.
-- **Six `.Squash` provider packages.** `Hyperbee.Migrations.Providers.<P>.Squash`
-  (Postgres, Aerospike, MongoDB, OpenSearch, Couchbase, SQLite) each implement the
-  shared `ISquashProvider` contract (provider-specific snapshot capture +
-  canonicalization + verification). Install the `.Squash` package
-  alongside the provider package to enable `hyperbee-migrations squash
-  --provider <p>` for that store.
-- **`IMigrationHost` discovery.** A migration project exposes
-  exactly one `IMigrationHost` that builds a configured service provider
-  for an arbitrary connection. The CLI, the recovery verb, and the runner
-  all consume the same host through a single reflection scan -- the v1
-  Postgres-only static-method convention is gone.
+using var host = builder.Build();
 
-**Upgrading from v2:** existing v2 migrations continue to work unchanged;
-squash is additive. See the [v2 -> v3 upgrade guide](docs/guides/upgrading-from-v2.md)
-and the [squashing migrations guide](https://stillpoint-software.github.io/hyperbee.migrations/squashing-migrations.html).
+await host.Services.GetRequiredService<SqliteMigrationRunner>().RunAsync();
+
+[Migration( 1000 )]
+public class CreateUsers( SqliteResourceRunner<CreateUsers> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.AllSqlFromAsync( cancellationToken );
+}
+```
+
+```sql
+-- Resources/1000-CreateUsers/CreateUsers.sql
+CREATE TABLE users
+(
+    user_id INTEGER PRIMARY KEY,
+    name    TEXT NOT NULL
+);
+```
+
+```xml
+<!-- MyApp.csproj -->
+<ItemGroup>
+  <EmbeddedResource Include="Resources\**\*.sql" />
+</ItemGroup>
+```
+
+The first run creates the `users` table and records version 1000. The next run finds the record and does nothing.
+
+Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, and Postgres packages have a `net8.0` build instead of
+`netstandard2.1`. MIT licensed. [Read the documentation](https://stillpoint-software.github.io/hyperbee.migrations/).
+
+## When to use it
+
+**Use Hyperbee.Migrations when:**
+
+- You use a database that most .NET migration tools don't cover: Aerospike, Couchbase, MongoDB, or OpenSearch.
+- One application owns several databases and you want one way to migrate all of them.
+- You want migrations with constructor injection, so a migration can use your own services.
+- Several instances start at the same time and only one may run the migrations.
+
+**Use something else when:**
+
+- **You use EF Core and want migrations generated from your model.** Use [EF Core migrations](https://learn.microsoft.com/ef/core/managing-schemas/migrations/). Hyperbee.Migrations does not generate schema changes.
+- **You use SQL Server, MySQL, or Oracle.** There is no provider for them. [FluentMigrator](https://github.com/fluentmigrator/fluentmigrator) and [DbUp](https://github.com/DbUp/DbUp) cover more relational databases.
 
 ## Supported providers
 
@@ -53,84 +82,25 @@ and the [squashing migrations guide](https://stillpoint-software.github.io/hyper
 | **Couchbase**  | `Hyperbee.Migrations.Providers.Couchbase`  | N1QL             | Couchbase.Extensions.Locks      |
 | **MongoDB**    | `Hyperbee.Migrations.Providers.MongoDB`    | shell-like       | document conditional write      |
 | **OpenSearch** | `Hyperbee.Migrations.Providers.OpenSearch` | OpenSearch DSL   | `op_type=create` + realtime GET |
-| **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | session-level advisory lock     |
+| **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | lock table with expiry          |
 | **SQLite**     | `Hyperbee.Migrations.Providers.Sqlite`     | raw `.sql` files | lock table with expiry          |
 
-Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 applications. The Aerospike, Couchbase and Postgres providers ship a **net8.0** build instead of netstandard2.1, because their database clients publish no netstandard build. Each provider package is shipped independently on NuGet.
+Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 applications. The Aerospike, Couchbase and Postgres providers ship a **net8.0** build instead of netstandard2.1, because their database clients publish no netstandard build. Each package has its own version on NuGet.
 
-## Install
+The core `Hyperbee.Migrations` package comes with every provider. Install it directly only to write your own provider.
 
-```bash
-dotnet add package Hyperbee.Migrations.Providers.Postgres
-```
+To set up a provider, see [Getting started](https://stillpoint-software.github.io/hyperbee.migrations/getting-started.html) and the page for your database:
+[Aerospike](https://stillpoint-software.github.io/hyperbee.migrations/aerospike.html), [Couchbase](https://stillpoint-software.github.io/hyperbee.migrations/couchbase.html), [MongoDB](https://stillpoint-software.github.io/hyperbee.migrations/mongodb.html), [OpenSearch](https://stillpoint-software.github.io/hyperbee.migrations/opensearch.html),
+[PostgreSQL](https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html), or [SQLite](https://stillpoint-software.github.io/hyperbee.migrations/sqlite.html). For how migrations work, see [Concepts](https://stillpoint-software.github.io/hyperbee.migrations/concepts.html).
 
-Or whichever provider matches your store. The core `Hyperbee.Migrations` library is referenced transitively.
+## Squash old migrations
 
-## Quick start
+A squash collapses a range of old migrations into one. Environments that already ran the range record the squash without running it. New
+environments run only the squash. Each provider has a `.Squash` package, such as `Hyperbee.Migrations.Providers.Postgres.Squash`, and the
+`hyperbee-migrations` CLI in [`runners/`](runners/Hyperbee.Migrations.Cli/) generates the script. The CLI is built from this repository. It is not a NuGet
+tool.
 
-```csharp
-// Program.cs
-using Hyperbee.Migrations.Providers.Postgres;
-
-var builder = WebApplication.CreateBuilder( args );
-
-// Register the Npgsql data source the migration runner reads from.
-builder.Services.AddNpgsqlDataSource( builder.Configuration.GetConnectionString( "Migrations" ) );
-
-builder.Services.AddPostgresMigrations( opts =>
-{
-    opts.SchemaName = "migration";  // ledger schema (default: "migration")
-    // LockingEnabled defaults to true in v3.0 (production-safe). Set false
-    // explicitly only for dev/test fixtures that intentionally race.
-} );
-
-var app = builder.Build();
-
-using ( var scope = app.Services.CreateScope() )
-{
-    // Single-provider host: resolve the typed runner. Resolving the base
-    // MigrationRunner also works in single-provider hosts, but the typed
-    // runner is the documented entry point and the only one that works in
-    // multi-provider hosts (a multi-provider host throws on
-    // GetRequiredService<MigrationRunner>() to prevent silently routing to
-    // the wrong provider).
-    var runner = scope.ServiceProvider.GetRequiredService<PostgresMigrationRunner>();
-    await runner.RunAsync( app.Lifetime.ApplicationStopping );
-}
-
-app.Run();
-```
-
-> **Multi-provider hosts.** When you call more than one `Add{Provider}Migrations`
-> on the same service collection (e.g. one app applies Postgres + MongoDB
-> migrations), `GetRequiredService<MigrationRunner>()` throws to prevent
-> silently routing to the wrong provider. Resolve the typed runner directly:
-> `PostgresMigrationRunner`, `MongoDBMigrationRunner`, `CouchbaseMigrationRunner`,
-> `OpenSearchMigrationRunner`, `AerospikeMigrationRunner`,
-> `SqliteMigrationRunner`. See
-> [multi-provider hosts](https://stillpoint-software.github.io/hyperbee.migrations/multi-provider-hosts.html)
-> for the full pattern.
-
-A migration is a class:
-
-```csharp
-using Hyperbee.Migrations;
-
-[Migration( 20260101_001 )]
-public class CreateUsersTable( PostgresResourceRunner<CreateUsersTable> runner ) : Migration
-{
-    public override Task UpAsync( CancellationToken ct = default )
-        => runner.AllSqlFromAsync( ct );
-}
-```
-
-The companion resource file `Resources/20260101_001_CreateUsersTable.sql` ships in the assembly via `<EmbeddedResource>`.
-
-For detailed walk-throughs by provider, see the documentation site:
-
-- [Concepts](https://stillpoint-software.github.io/hyperbee.migrations/concepts.html)
-- [Getting Started](https://stillpoint-software.github.io/hyperbee.migrations/getting-started.html)
-- [PostgreSQL](https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html) | [Aerospike](https://stillpoint-software.github.io/hyperbee.migrations/aerospike.html) | [Couchbase](https://stillpoint-software.github.io/hyperbee.migrations/couchbase.html) | [MongoDB](https://stillpoint-software.github.io/hyperbee.migrations/mongodb.html) | [OpenSearch](https://stillpoint-software.github.io/hyperbee.migrations/opensearch.html) | [SQLite](https://stillpoint-software.github.io/hyperbee.migrations/sqlite.html)
+See [Squashing migrations](https://stillpoint-software.github.io/hyperbee.migrations/squashing-migrations.html). If you still use v2, start with the [v2 to v3 upgrade guide](docs/guides/upgrading-from-v2.md).
 
 ## Multi-provider hosts
 
@@ -157,7 +127,7 @@ See [Multi-Provider Hosts](https://stillpoint-software.github.io/hyperbee.migrat
 | [`src/Hyperbee.Migrations.Providers.*/`](src/)         | Per-provider implementations                                                |
 | [`runners/Hyperbee.MigrationRunner.*/`](runners/)      | Per-provider standalone runner executables (Docker-ready)                   |
 | [`runners/samples/`](runners/samples/)                 | Working samples per provider                                                |
-| [`docs/site/`](docs/site/)                             | Jekyll documentation source (just-the-docs)                                 |
+| [`docs/site/`](docs/site/)                             | Documentation content. The Starlight project is in [`docs/starlight/`](docs/starlight/) |
 | [`docs/decisions/`](docs/decisions/)                   | Architecture Decision Records                                               |
 | [`tests/`](tests/)                                     | Unit + Testcontainers integration tests                                     |
 

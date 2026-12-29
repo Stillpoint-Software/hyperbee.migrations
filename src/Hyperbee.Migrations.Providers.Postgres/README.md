@@ -48,11 +48,15 @@ public class CreateUsersTable( PostgresResourceRunner<CreateUsersTable> runner )
 }
 ```
 
-The companion file `Resources/20260101_001_CreateUsersTable.sql` ships in the assembly via `<EmbeddedResource>`.
+The runner executes every `.sql` file in the folder `Resources/20260101001-CreateUsersTable/`. Mark each one `<EmbeddedResource>`, and name the folder once per assembly:
+
+```csharp
+[assembly: ResourceLocation( "Acme.App.Migrations.Resources" )]
+```
 
 ## Documentation
 
-For configuration reference, resource layout, locking semantics (session-level advisory lock per [ADR-0005](https://github.com/Stillpoint-Software/hyperbee.migrations/blob/main/docs/decisions/0005-provider-native-distributed-locking.md)), and operational guidance, see:
+For configuration reference, resource layout, locking semantics (a lock table with an expiry time, per [ADR-0005](https://github.com/Stillpoint-Software/hyperbee.migrations/blob/main/docs/decisions/0005-provider-native-distributed-locking.md)), and operational guidance, see:
 
 **https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html**
 
