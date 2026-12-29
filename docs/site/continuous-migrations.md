@@ -209,9 +209,10 @@ public class LegacyRepeating : Migration
 ```
 
 **Limitations compared to IContinuousMigration:**
-- No CancellationToken -- methods cannot honor shutdown signals
-- String-based discovery -- if no public `Task<bool>` method has that name, the runner logs an error and
-  repeats the migration without end
+- No CancellationToken -- the runner can stop only between passes, after the method returns
+- String-based discovery -- the name must match a public method that takes no parameters and returns `Task<bool>`.
+  Otherwise the runner throws a `MigrationLoadException` before it runs any migration. `Hyperbee.Migrations` 4.1.2 and
+  earlier repeat the migration without end instead
 - No compile-time validation of method signatures
 
 If a migration implements `IContinuousMigration`, the interface methods take

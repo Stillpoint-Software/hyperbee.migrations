@@ -101,6 +101,10 @@ public class MigrationRunner
             .ConfigureAwait( false );
         var defaultApplyMode = appliedAtStart.Count == 0 ? MigrationApplyMode.Fresh : MigrationApplyMode.PartialCatchUp;
 
+        // Fail before any work, and before the scan below, when a migration that this
+        // run would execute names a lifecycle method that the runner cannot call.
+        ValidateLifecycleMethods( migrations, recordIdByVersion, appliedAtStart );
+
         // ADR-0027 Tier 1 — interruption pre-scan. A leftover in-flight sentinel
         // means a migration body started on a prior invocation but never wrote its
         // journal row (SIGTERM / SIGKILL / node death). Detect those before the run
@@ -298,6 +302,9 @@ public class MigrationRunner
                             if ( stopProcess == false )
                             {
                                 _logger.LogInformation( "[{version}] {name}: {direction} migration continuing", version, name, direction );
+
+                                // string-based lifecycle methods take no token, so a wait can only end here
+                                cancellationToken.ThrowIfCancellationRequested();
                             }
                         }
                     }
@@ -740,13 +747,7 @@ public class MigrationRunner
         if ( string.IsNullOrEmpty( migrationItem.Attribute.StartMethod ) )
             return true;
 
-        var methodInfo = migrationItem.Migration.GetType().GetMethod( migrationItem.Attribute.StartMethod );
-
-        if ( methodInfo != null && methodInfo.ReturnType == typeof( Task<bool> ) )
-            return await (Task<bool>) methodInfo.Invoke( migrationItem.Migration, null )!;
-
-        _logger.LogError( $"Method '{methodInfo?.Name}' not found or does not return a boolean or string." );
-        return false;
+        return await InvokeLifecycleMethod( migrationItem.Migration, migrationItem.Attribute.StartMethod );
     }
 
     private async Task<bool> StopMigration( MigrationItem migrationItem, CancellationToken cancellationToken )
@@ -761,12 +762,80 @@ public class MigrationRunner
         if ( string.IsNullOrEmpty( migrationItem.Attribute.StopMethod ) )
             return true;
 
-        var methodInfo = migrationItem.Migration.GetType().GetMethod( migrationItem.Attribute.StopMethod );
+        return await InvokeLifecycleMethod( migrationItem.Migration, migrationItem.Attribute.StopMethod );
+    }
 
-        if ( methodInfo != null && methodInfo.ReturnType == typeof( Task<bool> ) )
-            return await (Task<bool>) methodInfo.Invoke( migrationItem.Migration, null )!;
+    // ValidateLifecycleMethods reports a bad name before the run starts; throw here too, so
+    // that no path can treat one as "not ready" and repeat.
+    private static Task<bool> InvokeLifecycleMethod( Migration migration, string name )
+    {
+        var method = GetLifecycleMethod( migration.GetType(), name )
+            ?? throw new MigrationLoadException( $"Migration `{migration.GetType().Name}` has no usable lifecycle method `{name}`." );
 
-        _logger.LogError( $"Method '{methodInfo?.Name}' not found or does not return a boolean." );
-        return false;
+        return (Task<bool>) method.Invoke( migration, null )!;
+    }
+
+    private static MethodInfo GetLifecycleMethod( Type migrationType, string name )
+    {
+        var method = migrationType.GetMethod( name, Type.EmptyTypes );
+        return method?.ReturnType == typeof( Task<bool> ) ? method : null;
+    }
+
+    // StartMethod and StopMethod are strings, so the compiler cannot check them. A name that
+    // cannot be called reads as "not ready" or "not done", which would repeat without end.
+    // Checks only the migrations that this run would execute, with the same skip and stop
+    // conditions as the run loop, so an applied migration never blocks a run.
+    private void ValidateLifecycleMethods(
+        IEnumerable<MigrationDescriptor> migrations,
+        IReadOnlyDictionary<long, string> recordIdByVersion,
+        ReadOnlyIdSet appliedAtStart )
+    {
+        var isUp = _options.Direction == Direction.Up;
+
+        foreach ( var (type, attribute, resolvedReplaces) in migrations )
+        {
+            var version = attribute!.Version;
+            var isCron = !string.IsNullOrEmpty( attribute.Cron );
+
+            if ( !(isUp && isCron) && appliedAtStart.Contains( recordIdByVersion[version] ) == isUp )
+                continue;
+
+            // cron migrations, squashes, and IContinuousMigration never use the names
+
+            var usesNames = !isCron
+                && !(isUp && resolvedReplaces.Count > 0)
+                && !typeof( IContinuousMigration ).IsAssignableFrom( type );
+
+            if ( usesNames )
+            {
+                ValidateLifecycleMethod( type, attribute, nameof( MigrationAttribute.StartMethod ), attribute.StartMethod );
+                ValidateLifecycleMethod( type, attribute, nameof( MigrationAttribute.StopMethod ), attribute.StopMethod );
+            }
+
+            if ( version == _options.ToVersion )
+                break;
+        }
+    }
+
+    private static void ValidateLifecycleMethod( Type type, MigrationAttribute attribute, string property, string name )
+    {
+        if ( string.IsNullOrEmpty( name ) || GetLifecycleMethod( type, name ) != null )
+            return;
+
+        var message = $"Migration `{type.Name}` (version {attribute.Version}) names `{name}` as its {property}, " +
+            "but it has no public method with that name that takes no parameters and returns Task<bool>.";
+
+        // `[Migration( 1000, "development" )]` compiles, but sets StartMethod instead of a profile
+
+        if ( property == nameof( MigrationAttribute.StartMethod ) && !attribute.Profiles.Any() )
+        {
+            var names = string.Join( ", ", new[] { attribute.StartMethod, attribute.StopMethod }
+                .Where( x => !string.IsNullOrEmpty( x ) )
+                .Select( x => $"\"{x}\"" ) );
+
+            message += $" For a profile, write `[Migration( {attribute.Version}, null, null, true, {names} )]`.";
+        }
+
+        throw new MigrationLoadException( message );
     }
 }

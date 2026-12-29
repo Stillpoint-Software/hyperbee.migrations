@@ -5,6 +5,19 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
+  without end.** With a wrong start method the migration never ran. With a wrong stop method it
+  ran again on every pass. `[Migration( 1000, "development" )]` triggered this, because it sets a
+  start method and not a profile. `MigrationRunner` now throws `MigrationLoadException` before it
+  runs any migration. Applied migrations, and migrations that never use the names (cron, squash,
+  and `IContinuousMigration`), are not affected.
+- **Cancellation now ends a migration that keeps waiting** for its start or stop method.
+- An overload with parameters no longer hides the start or stop method without parameters.
+
 ## [4.1.2 / MongoDB 4.1.3 / Postgres 5.0.4 / SQLite 4.1.0] — 2026-12-24 — SQLite provider
 
 Adds a sixth provider, with the same parts as the other five: provider package, squash

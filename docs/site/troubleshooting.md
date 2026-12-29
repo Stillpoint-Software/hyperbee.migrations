@@ -27,6 +27,20 @@ Hyperbee.Migrations.DuplicateMigrationException: Migration number conflict detec
 
 ---
 
+## Symptom: `MigrationLoadException` that names a `StartMethod` or `StopMethod`
+
+```
+Hyperbee.Migrations.MigrationLoadException: Migration `SeedData` (version 1000) names `development` as its StartMethod, but it has no public method with that name that takes no parameters and returns Task<bool>. For a profile, write `[Migration( 1000, null, null, true, "development" )]`.
+```
+
+**Cause:** The second and third arguments of `[Migration]` are method names. `[Migration( 1000, "development" )]` compiles, but it sets a start method, not a profile. The runner checks the names of the migrations it is about to run, and stops before it runs any of them.
+
+**Recovery:** For a profile, use the form in the message. For a lifecycle method, make it public, without parameters, and return `Task<bool>`, or implement [`IContinuousMigration`](continuous-migrations.html).
+
+**If an earlier version hung here:** `Hyperbee.Migrations` 4.1.2 and earlier repeated without end instead. If you stopped that process, the next run can report a [`MigrationInterruptedException`](#symptom-migrationinterruptedexception) for the same migration. With a wrong start method, the migration itself never ran. With a wrong stop method, it may have run many times, so check the data first.
+
+---
+
 ## Symptom: `MigrationLockUnavailableException`
 
 ```
