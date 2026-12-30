@@ -46,7 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`ToVersion` was ignored when the run had nothing to do at that version.** If that migration was
   already applied, a second `Up` run applied every later one. If it was already undone, a second
   `Down` run undid every earlier one. A version that no migration has was ignored too. The runner now
-  never goes past `ToVersion`.
+  never goes past `ToVersion`, and logs how many migrations it holds back. **Check your
+  applications for an old `ToVersion` before you update:** one that still has it set may have been
+  getting new migrations anyway, and now stops getting them.
 - **A generated Postgres squash failed on a new database** with `schema "migration" already exists`,
   because it contained the migration ledger and every migration before the range. It now holds only
   what the range adds. Generate again any Postgres squash that you have not deployed yet.

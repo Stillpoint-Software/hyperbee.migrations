@@ -105,6 +105,18 @@ public class MigrationRunner
         // because the loop skips applied migrations and so may never reach ToVersion itself.
         var selected = migrations.Where( x => IsInRange( x.Attribute!.Version ) ).ToList();
 
+        // Says why these do not run. Without this line, a ToVersion that someone forgot looks like
+        // a run with nothing to do.
+        var heldBack = migrations.Count( x =>
+            !IsInRange( x.Attribute!.Version ) && !IsDone( x.Attribute, recordIdByVersion[x.Attribute.Version], appliedAtStart ) );
+
+        if ( heldBack > 0 )
+        {
+            _logger.LogInformation(
+                "ToVersion is {toVersion}. {heldBack} {direction} migration(s) beyond it will not run.",
+                _options.ToVersion, heldBack, direction );
+        }
+
         // Fail before any work, and before the scan below, when a migration that this
         // run would execute names a lifecycle method that the runner cannot call.
         ValidateLifecycleMethods( selected, recordIdByVersion, appliedAtStart );
@@ -505,6 +517,14 @@ public class MigrationRunner
     private bool IsInRange( long version ) =>
         _options.ToVersion == 0 || (_options.Direction == Direction.Up ? version <= _options.ToVersion : version >= _options.ToVersion);
 
+    // Nothing left to do for this migration in the direction of the run. An Up cron migration is never done.
+    private bool IsDone( MigrationAttribute attribute, string recordId, ReadOnlyIdSet appliedAtStart )
+    {
+        var isUp = _options.Direction == Direction.Up;
+
+        return !(isUp && !string.IsNullOrEmpty( attribute.Cron )) && appliedAtStart.Contains( recordId ) == isUp;
+    }
+
     private static IEnumerable<MigrationDescriptor> DiscoverMigrations( MigrationOptions options )
     {
         // raw discovery — collect all migration types with their attributes (no Replaces
@@ -824,7 +844,7 @@ public class MigrationRunner
             var version = attribute!.Version;
             var isCron = !string.IsNullOrEmpty( attribute.Cron );
 
-            if ( !(isUp && isCron) && appliedAtStart.Contains( recordIdByVersion[version] ) == isUp )
+            if ( IsDone( attribute, recordIdByVersion[version], appliedAtStart ) )
                 continue;
 
             // cron migrations, squashes, and IContinuousMigration never use the names

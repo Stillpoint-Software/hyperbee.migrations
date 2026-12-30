@@ -159,6 +159,56 @@ public class RunnerTests
     }
 
     [TestMethod]
+    [DataRow( Direction.Up, 1L, "ToVersion is 1. 7 Up migration(s) beyond it will not run." )]
+    [DataRow( Direction.Up, 10L, "ToVersion is 10. 1 Up migration(s) beyond it will not run." )]
+    [DataRow( Direction.Up, 11L, null )] // the last version
+    [DataRow( Direction.Up, 0L, null )]
+    [DataRow( Direction.Down, 2L, "ToVersion is 2. 1 Down migration(s) beyond it will not run." )]
+    [DataRow( Direction.Down, 1L, null )]
+    public async Task ToVersion_logs_how_many_migrations_it_holds_back( Direction direction, long toVersion, string expected )
+    {
+        var store = new List<(string Id, MigrationRecord Record)>
+        {
+            new("record.1.first-migration", new MigrationRecord()),
+        };
+        var options = GetMigrationOptions();
+        options.Direction = direction;
+        options.ToVersion = toVersion;
+
+        var logger = Substitute.For<ILogger<MigrationRunner>>();
+        await new MigrationRunner( InitializeStore( store ), options, logger ).RunAsync();
+
+        var line = logger.ReceivedCalls()
+            .Where( call => call.GetMethodInfo().Name == nameof( ILogger.Log ) )
+            .Select( call => call.GetArguments()[2]?.ToString() )
+            .SingleOrDefault( message => message != null && message.StartsWith( "ToVersion", StringComparison.Ordinal ) );
+
+        Assert.AreEqual( expected, line );
+    }
+
+    [TestMethod]
+    public async Task ToVersion_logs_nothing_when_later_migrations_are_already_applied()
+    {
+        var types = new[] { typeof( First_Migration ), typeof( Second_Migration ) };
+        var store = new List<(string Id, MigrationRecord Record)>
+        {
+            new("record.1.first-migration", new MigrationRecord()),
+            new("record.2.second-migration", new MigrationRecord()),
+        };
+        var assembly = Substitute.For<Assembly>();
+        assembly.GetTypes().Returns( types );
+
+        var options = GetMigrationOptions();
+        options.Assemblies = [assembly];
+        options.ToVersion = 1;
+
+        var logger = Substitute.For<ILogger<MigrationRunner>>();
+        await new MigrationRunner( InitializeStore( store ), options, logger ).RunAsync();
+
+        Assert.IsFalse( logger.ReceivedCalls().Any( call => call.GetArguments().Any( x => x?.ToString()?.StartsWith( "ToVersion", StringComparison.Ordinal ) == true ) ) );
+    }
+
+    [TestMethod]
     public async Task Migrations_run_with_up_direction_in_development()
     {
         // arrange
