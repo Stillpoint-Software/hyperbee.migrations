@@ -28,7 +28,7 @@ See [how to write and run scripts](resource-migrations.html#write-the-scripts) f
 ### CREATE INDEX
 
 ```
-CREATE INDEX <name> [IF NOT EXISTS] [WITH BODY <body>] [NO WAIT("<reason>")]
+CREATE INDEX <name> [IF NOT EXISTS] [WITH BODY <body>] [NO WAIT[("<reason>")]]
 ```
 
 ```sql
@@ -74,7 +74,7 @@ UPDATE MAPPING ON users-v1 WITH BODY {
 ### UPDATE SETTINGS
 
 ```
-UPDATE SETTINGS ON <index> [CLOSE] [WITH BODY <body>] [NO WAIT("<reason>")]
+UPDATE SETTINGS ON <index> [CLOSE] [WITH BODY <body>] [NO WAIT[("<reason>")]]
 ```
 
 ```sql
@@ -126,7 +126,7 @@ ALIAS REMOVE users ON users-v1;
 ### ALIAS SWAP
 
 ```
-ALIAS SWAP <alias> FROM <old> TO <new> [NO WAIT("<reason>")]
+ALIAS SWAP <alias> FROM <old> TO <new> [NO WAIT[("<reason>")]]
 ```
 
 Moves an alias to another index in one step. The alias always points to exactly one of them. It fails, and changes nothing, if the alias isn't on the old index.
@@ -140,7 +140,7 @@ ALIAS SWAP users FROM users-v1 TO users-v2;
 ### REINDEX
 
 ```
-REINDEX [UNSAFE("<reason>")] FROM <source> TO <target> [WITH BODY <body>] [NO WAIT("<reason>")]
+REINDEX [UNSAFE[("<reason>")]] FROM <source> TO <target> [WITH BODY <body>] [NO WAIT[("<reason>")]]
 ```
 
 Copies documents to an index that exists.
@@ -157,7 +157,7 @@ REINDEX FROM users-v1 TO users-v2 WITH BODY {
 };
 ```
 
-The copy doesn't overwrite documents that are already in the target, so a repeated run is safe. To overwrite them, say why:
+The copy doesn't overwrite documents that are already in the target, so a repeated run is safe. To overwrite them, use `UNSAFE` and say why:
 
 ```sql
 REINDEX UNSAFE("the target is rebuilt on every run") FROM users-v1 TO users-v2;
@@ -298,7 +298,7 @@ CREATE POLICY logs-lifecycle WITH BODY @bodies/logs-lifecycle.json;
 ### APPLY POLICY
 
 ```
-APPLY POLICY <id> TO <pattern> [NO WAIT("<reason>")]
+APPLY POLICY <id> TO <pattern> [NO WAIT[("<reason>")]]
 ```
 
 Attaches a policy to the indices that match now. It fails if none match.
@@ -310,7 +310,7 @@ APPLY POLICY logs-lifecycle TO logs-*;
 ### DETACH POLICY
 
 ```
-DETACH POLICY FROM INDEX <pattern> [NO WAIT("<reason>")]
+DETACH POLICY FROM INDEX <pattern> [NO WAIT[("<reason>")]]
 ```
 
 Removes the policy from the indices that match. It does nothing if none match, but it fails if a matching index has no policy.
@@ -371,8 +371,10 @@ WHEN VERSION >= '2.10' CREATE INDEX events IF NOT EXISTS;
 
 ### NO WAIT
 
-By default, the provider [waits for the cluster](reference.html#wait-mode) after some statements. To skip that for one statement, put `NO WAIT` at the end, with a reason:
+By default, the provider [waits for the cluster](reference.html#wait-mode) after some statements. To skip that for one statement, put `NO WAIT` at the end:
 
 ```sql
 CREATE INDEX archive NO WAIT("nothing reads this index yet");
 ```
+
+The reason goes to the log. You can leave it out, here and after `UNSAFE`, unless [`RequireUnsafeJustification`](reference.html#options) is on. [`WithProductionDefaults()`](reference.html#production-defaults) turns it on.

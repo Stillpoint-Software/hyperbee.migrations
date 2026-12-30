@@ -30,16 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking
 
-- **A provider now implements one squash interface, `ISquashProvider`** (ADR-0033). These types are
-  removed from `Hyperbee.Migrations.Squash`, because nothing outside a provider used them:
+- **A provider now implements one squash interface, `ISquashProvider`** (ADR-0033). These types in
+  `Hyperbee.Migrations.Squash` are obsolete and hidden, because nothing outside a provider used them.
+  They stay so that earlier provider packages still work:
   `ISquashStrategy`, `ISnapshotCanonicalizer`, `ISquashVerifier`, `IDataOpClassifier`,
   `ISquashGenerationContext`, `SquashStrategyDescriptor` and `NullSquashStrategy`.
 - **`Add{Provider}Migrations` no longer registers squash classes.** Create them with `new` if you
   used them directly. They no longer have a `ProviderId`, and their methods take the provider's own
   context type.
-- **Every package moves to 5.0, and the two Postgres packages to 6.0.** Upgrade them together: a 4.x
-  provider does not work with `Hyperbee.Migrations` 5.0. Squash output, the CLI and the ledger do
-  not change, so a project that only runs migrations or squashes them needs no code change.
+- **Upgrade a provider and its `.Squash` package together.** An earlier `.Squash` package does not
+  work with the new provider package. Earlier provider packages do work with `Hyperbee.Migrations`
+  4.2, and a project that only runs migrations needs no code change.
 
 ### Changed
 
@@ -89,6 +90,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A Couchbase script could not use a scope or collection right after creating it.** The runner now
   waits until the query service knows it. `CREATE SCOPE` and `CREATE COLLECTION` also skip what
   already exists, so an interrupted migration can run again.
+- **`DROP BUCKET` on Couchbase never deleted a bucket that exists.** It now does, and waits until the
+  bucket is gone. Check scripts that contain it before you run them on a new environment.
+- **Couchbase seed documents for a collection outside the default scope went to the default scope.**
+  `DocumentsFromAsync` with `bucket/scope/collection` now writes to that scope. A migration that has
+  already run does not run again, so move documents that it put in the wrong place.
+- **The Couchbase runner took the lock with `Migrations:Lock:Enabled` set to `false`,** and then
+  stopped because it had no lock name. It now runs without a lock.
+- **`RequireUnsafeJustification` on OpenSearch had no effect.** `UNSAFE` and `NO WAIT` always needed a
+  reason. They now need one only when the option is on, which `WithProductionDefaults()` does.
+- **OpenSearch scripts failed in an application with several providers** with `Multiple migration
+  providers ... are registered`. `OpenSearchResourceRunner` now works beside other providers.
 - **`CREATE INDEX` on Couchbase was skipped when another collection in the bucket had an index with
   the same name.**
 - **The migration runner could not read a generated OpenSearch squash,** for the same reason. It is now

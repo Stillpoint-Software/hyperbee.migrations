@@ -74,10 +74,7 @@ internal static partial class StartupExtensions
             c.ScopeName = scopeName;
             c.CollectionName = collectionName;
 
-            if ( !lockingEnabled )
-                return;
-
-            c.LockingEnabled = true;
+            c.LockingEnabled = lockingEnabled;
             c.LockName = lockName;
             c.LockExpireInterval = lockExpireInterval;
             c.LockRenewInterval = lockRenewInterval;
