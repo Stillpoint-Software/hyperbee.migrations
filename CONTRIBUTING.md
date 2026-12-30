@@ -126,7 +126,7 @@ and nobody noticing for three months.
 | `runners/Hyperbee.MigrationRunner.*/` | Per-provider standalone runner executables |
 | `runners/samples/` | Working samples per provider |
 | `tests/` | Unit and integration tests |
-| `docs/site/` | Documentation content (Markdown) |
+| `docs/site/` | Documentation content (Markdown). For a new provider, follow the [page outline](docs/starlight/README.md#add-a-provider) |
 | `docs/starlight/` | Starlight project that builds the documentation site |
 | `docs/decisions/` | Architecture Decision Records (ADRs) |
 | `docs/guides/` | Operator guides |
