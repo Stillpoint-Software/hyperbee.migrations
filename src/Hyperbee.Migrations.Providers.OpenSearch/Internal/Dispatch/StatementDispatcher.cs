@@ -89,6 +89,8 @@ public sealed class StatementDispatcher
             CreateComponentAst cc => DispatchCreateComponentAsync( cc, context ),
             DropTemplateAst dt => DispatchDropTemplateAsync( dt, context ),
             DropComponentAst dc => DispatchDropComponentAsync( dc, context ),
+            CreatePipelineAst cpl => DispatchCreatePipelineAsync( cpl, context ),
+            DropPipelineAst dpl => DispatchDropPipelineAsync( dpl, context ),
             CreatePolicyAst cp => DispatchCreatePolicyAsync( cp, context ),
             ApplyPolicyAst ap => DispatchApplyPolicyAsync( ap, context ),
             DropPolicyAst dp => DispatchDropPolicyAsync( dp, context ),
@@ -816,6 +818,52 @@ public sealed class StatementDispatcher
         return BuildResult( verb, response, $"component `{ast.ComponentName}` deleted" );
     }
 
+    // --- CREATE PIPELINE <id> WITH BODY $body ---
+
+    private static async Task<StatementResult> DispatchCreatePipelineAsync( CreatePipelineAst ast, StatementContext context )
+    {
+        var verb = ast.Verb;
+
+        if ( context.ResolvedBody is null )
+        {
+            return new StatementResult( StatementOutcome.Failed, verb,
+                Detail: "CREATE PIPELINE requires a body — supply WITH BODY $<name>.",
+                Exception: new InvalidOperationException( "CREATE PIPELINE with null body" ) );
+        }
+
+        var response = await context.Client.LowLevel.DoRequestAsync<StringResponse>(
+            HttpMethod.PUT,
+            $"_ingest/pipeline/{ast.PipelineId}",
+            context.CancellationToken,
+            data: PostData.String( context.ResolvedBody.ToJsonString() ) ).ConfigureAwait( false );
+
+        return BuildResult( verb, response, $"pipeline `{ast.PipelineId}` created/updated" );
+    }
+
+    // --- DROP PIPELINE <id> [IF EXISTS] ---
+
+    private static async Task<StatementResult> DispatchDropPipelineAsync( DropPipelineAst ast, StatementContext context )
+    {
+        var verb = ast.Verb;
+        var path = $"_ingest/pipeline/{ast.PipelineId}";
+
+        // the pipeline API has no HEAD verb
+        if ( ast.IfExists && !await ProbePresentAsync( context.Client.LowLevel, path, context.CancellationToken ).ConfigureAwait( false ) )
+        {
+            context.Logger.LogInformation( "{verb} `{name}` skipped: IF EXISTS guard (not present)",
+                verb, ast.PipelineId );
+            return new StatementResult( StatementOutcome.Skipped, verb,
+                Detail: $"IF EXISTS: pipeline `{ast.PipelineId}` did not exist" );
+        }
+
+        var response = await context.Client.LowLevel.DoRequestAsync<StringResponse>(
+            HttpMethod.DELETE,
+            path,
+            context.CancellationToken ).ConfigureAwait( false );
+
+        return BuildResult( verb, response, $"pipeline `{ast.PipelineId}` deleted" );
+    }
+
     // --- CREATE POLICY <id> WITH BODY $body ---
 
     private async Task<StatementResult> DispatchCreatePolicyAsync( CreatePolicyAst ast, StatementContext context )
@@ -1046,7 +1094,7 @@ public sealed class StatementDispatcher
             // ISM has no HEAD endpoint for policies; probe with GET and treat
             // any non-200 response (including thrown OpenSearchClientException
             // under ThrowExceptions-configured clients) as "not present".
-            var present = await ProbePolicyPresentAsync(
+            var present = await ProbePresentAsync(
                 ll, policyPath, context.CancellationToken ).ConfigureAwait( false );
 
             if ( !present )
@@ -1133,11 +1181,11 @@ public sealed class StatementDispatcher
         }
     }
 
-    // GET-based presence probe for an ISM policy. ISM exposes no HEAD verb;
+    // GET-based presence probe for an ISM policy or an ingest pipeline. They have no HEAD verb;
     // any non-200 response - including thrown OpenSearchClientException when
-    // the client is configured with ThrowExceptions - means the policy is
+    // the client is configured with ThrowExceptions - means the object is
     // absent.
-    private static async Task<bool> ProbePolicyPresentAsync(
+    private static async Task<bool> ProbePresentAsync(
         IOpenSearchLowLevelClient ll, string path, CancellationToken ct )
     {
         try

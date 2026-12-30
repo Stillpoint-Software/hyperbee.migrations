@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **MongoDB resource files can run any database command** with `RUN COMMAND ON <db> { ... }`.
 - **`CREATE BUCKET ... WITH { ... }`** sets `evictionPolicy`, `replicaIndex`, `durabilityMinLevel`,
   `conflictResolutionType`, `compressionMode`, `storageBackend` and `maxTTL` on Couchbase.
+- **`CREATE PIPELINE` and `DROP PIPELINE`** manage ingest pipelines on OpenSearch.
 
 ### Breaking
 
@@ -74,6 +75,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already exists, so an interrupted migration can run again.
 - **`CREATE INDEX` on Couchbase was skipped when another collection in the bucket had an index with
   the same name.**
+- **The migration runner could not read a generated OpenSearch squash,** for the same reason. It is now
+  a `.pql` file with the statements for every pipeline, index, alias, template and ISM policy that the
+  range adds, and the command checks it on a new cluster before it writes a file. Generate again any
+  OpenSearch squash that you have not deployed yet.
+- **An OpenSearch squash could lose a mapping or a setting.** Fields named `version`, `uuid` or
+  `creation_date` were removed everywhere, also inside a mapping.
+- **The OpenSearch fleet check read an index that is not the default ledger.** Its default is now
+  `.migrations`.
+- **OpenSearch script files did not wait for new indices** when `WaitMode` is `PerMigration`.
 - **The .NET 10 squash command failed with `MissingMethodException`** when the migration project loaded
   a newer `System.Text.Encodings.Web` than the tool, for example through console logging.
 

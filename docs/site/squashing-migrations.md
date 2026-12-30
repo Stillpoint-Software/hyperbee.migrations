@@ -266,8 +266,8 @@ migration was manually marked applied. Three documented recovery paths:
 
 All six providers ship squash codegen. Each provider's strategy
 canonicalizes the snapshot in its own way (pg_dump for Postgres;
-`sqlite_schema` for SQLite; index +
-mapping + template + ISM-policy diff for OpenSearch; collection +
+`sqlite_schema` for SQLite; pipeline +
+index + template + ISM-policy diff for OpenSearch; collection +
 secondary-index diff for Couchbase / MongoDB; namespace + set + secondary-
 index diff for Aerospike), but the orchestration -- fleet readiness gate,
 verification round, ledger-record shape, recovery semantics -- is identical.
@@ -277,7 +277,7 @@ verification round, ledger-record shape, recovery semantics -- is identical.
 | Postgres | `pg_dump --schema-only` against an ephemeral container | `PgDumpSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | SQLite | `sqlite_schema`, read from a temp-file database | `SchemaSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | Aerospike | `info("namespaces;sets;sindex")` per namespace | `InfoSnapshotStrategy` | AQL statement form (`ContentKind.SqlText`) |
-| OpenSearch | `_index_template` / `_component_template` / `_index/<n>/_mapping` + ISM policy GET | `RestStateDiffStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
+| OpenSearch | REST reads of pipelines, indices, templates and ISM policies | `RestStateDiffStrategy` | OpenSearch statements with JSON bodies (`ContentKind.SqlText`) |
 | MongoDB | `listCollections` + per-collection `Indexes.List` admin commands | `IntrospectionSnapshotStrategy` | `RUN COMMAND` statements (`ContentKind.SqlText`) |
 | Couchbase | Bucket and collection management APIs + `/indexStatus` (REST) | `HybridStrategy` | N1QL and `CREATE BUCKET` statements (`ContentKind.SqlText`) |
 
