@@ -15,6 +15,7 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 public sealed class PostgresEphemeralCapture : IAsyncDisposable
 {
     private readonly IEphemeralProvisioner _provisioner;
+    private readonly string _image;
     private readonly Func<string, long, CancellationToken, Task> _applyMigrations;
 
     /// <param name="applyMigrations">
@@ -31,12 +32,15 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
     /// Optional alternate provisioner; defaults to
     /// <see cref="PostgresEphemeralProvisioner"/>.
     /// </param>
+    /// <param name="image">The CockroachDB or YugabyteDB image to use, or null for the default.</param>
     public PostgresEphemeralCapture(
         Func<string, long, CancellationToken, Task> applyMigrations,
-        IEphemeralProvisioner provisioner = null )
+        IEphemeralProvisioner provisioner = null,
+        string image = null )
     {
         _applyMigrations = applyMigrations ?? throw new ArgumentNullException( nameof( applyMigrations ) );
         _provisioner = provisioner ?? new PostgresEphemeralProvisioner();
+        _image = image;
     }
 
     /// <summary>Applies the migrations through a version and reads the schema.</summary>
@@ -69,7 +73,10 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
     {
         var hints = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase )
         {
-            ["server-major"] = topology.ServerMajor.ToString()
+            ["server-major"] = topology.ServerMajor.ToString(),
+            ["engine"] = topology.Engine,
+            ["engine-version"] = topology.EngineVersion,
+            ["image"] = _image ?? ""
         };
 
         await using var rawFixture = await _provisioner.ProvisionAsync( hints, cancellationToken )
@@ -87,6 +94,9 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
                 "(or a derived type) so the snapshot pipeline can run pg_dump via docker exec." );
         }
 
+        await using var dataSource = new NpgsqlDataSourceBuilder( pgFixture.ConnectionString ).Build();
+        await RequireSameVersionAsync( dataSource, topology, cancellationToken ).ConfigureAwait( false );
+
         // Apply migrations through the connection string verbatim. See
         // the docstring on _applyMigrations for the Npgsql 10 password-
         // stripping rationale.
@@ -95,13 +105,14 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
 
         if ( script != null )
         {
-            await using var dataSource = new NpgsqlDataSourceBuilder( pgFixture.ConnectionString ).Build();
             await using var command = dataSource.CreateCommand( script );
             await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
         }
 
-        var dump = await DumpSchemaAsync( pgFixture, cancellationToken ).ConfigureAwait( false );
-        var sequenceLastValues = await CaptureSequencesAsync( pgFixture, cancellationToken )
+        var dump = topology.Engine == PostgresEngine.CockroachDb
+            ? await CockroachDbSchema.DumpAsync( dataSource, cancellationToken ).ConfigureAwait( false )
+            : await DumpSchemaAsync( pgFixture, topology.Engine, cancellationToken ).ConfigureAwait( false );
+        var sequenceLastValues = await CaptureSequencesAsync( dataSource, topology.Engine, cancellationToken )
             .ConfigureAwait( false );
 
         return new SnapshotCaptureResult( dump, sequenceLastValues );
@@ -109,18 +120,33 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private static async Task<string> DumpSchemaAsync(
-        PostgresEphemeralFixture fixture, CancellationToken cancellationToken )
+    // Another version can print the same schema differently.
+    private static async Task RequireSameVersionAsync(
+        NpgsqlDataSource dataSource, PostgresTopologySignature topology, CancellationToken cancellationToken )
     {
-        var result = await fixture.Container.ExecAsync( new[]
-        {
-            "pg_dump",
-            "--schema-only",
-            "--no-owner",
-            "--no-privileges",
-            "-U", "squash",
-            "-d", "squashdb"
-        }, cancellationToken ).ConfigureAwait( false );
+        if ( topology.Engine == PostgresEngine.Postgres )
+            return;
+
+        await using var command = dataSource.CreateCommand( "SELECT version()" );
+        var scratch = PostgresEngine.Parse( (string) await command.ExecuteScalarAsync( cancellationToken ).ConfigureAwait( false ) );
+
+        if ( scratch.Name != topology.Engine || PostgresEngine.Series( scratch.Version ) != PostgresEngine.Series( topology.EngineVersion ) )
+            throw new MigrationException(
+                $"The server is {topology.Engine} {topology.EngineVersion}, but the scratch container is {scratch.Name} {scratch.Version}. " +
+                "Name an image with the version of the server: `--provider-option image=<image>`." );
+    }
+
+    private static async Task<string> DumpSchemaAsync(
+        PostgresEphemeralFixture fixture, string engine, CancellationToken cancellationToken )
+    {
+        const string options = "--schema-only --no-owner --no-privileges";
+
+        // YugabyteDB does not listen on localhost.
+        var result = await fixture.Container.ExecAsync(
+            engine == PostgresEngine.YugabyteDb
+                ? ["bash", "-c", $"postgres/bin/ysql_dump -h $(hostname) {options} -U yugabyte -d {fixture.Metadata["database"]}"]
+                : ["pg_dump", .. options.Split( ' ' ), "-U", fixture.Metadata["username"], "-d", fixture.Metadata["database"]],
+            cancellationToken ).ConfigureAwait( false );
 
         if ( result.ExitCode != 0 )
             throw new InvalidOperationException(
@@ -130,9 +156,8 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
     }
 
     private static async Task<IReadOnlyDictionary<string, long>> CaptureSequencesAsync(
-        PostgresEphemeralFixture fixture, CancellationToken cancellationToken )
+        NpgsqlDataSource dataSource, string engine, CancellationToken cancellationToken )
     {
-        await using var dataSource = new NpgsqlDataSourceBuilder( fixture.ConnectionString ).Build();
         await using var conn = await dataSource.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
 
         const string sql =
@@ -142,16 +167,27 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
             "ORDER BY qualified_name";
 
         var results = new SortedDictionary<string, long>( StringComparer.Ordinal );
+        var unknown = new List<string>();
 
-        await using var cmd = new NpgsqlCommand( sql, conn );
-        await using var reader = await cmd.ExecuteReaderAsync( cancellationToken ).ConfigureAwait( false );
-        while ( await reader.ReadAsync( cancellationToken ).ConfigureAwait( false ) )
+        await using ( var cmd = new NpgsqlCommand( sql, conn ) )
+        await using ( var reader = await cmd.ExecuteReaderAsync( cancellationToken ).ConfigureAwait( false ) )
         {
-            var name = reader.GetString( 0 );
-            if ( reader.IsDBNull( 1 ) )
-                continue;
-            var lastValue = reader.GetInt64( 1 );
-            results[name] = lastValue;
+            while ( await reader.ReadAsync( cancellationToken ).ConfigureAwait( false ) )
+            {
+                var name = reader.GetString( 0 );
+                if ( reader.IsDBNull( 1 ) )
+                    unknown.Add( name );
+                else
+                    results[name] = reader.GetInt64( 1 );
+            }
+        }
+
+        // In YugabyteDB, pg_sequences never has the position. The sequence itself does.
+        foreach ( var name in engine == PostgresEngine.YugabyteDb ? unknown : [] )
+        {
+            await using var cmd = new NpgsqlCommand( $"SELECT last_value FROM {name} WHERE is_called", conn );
+            if ( await cmd.ExecuteScalarAsync( cancellationToken ).ConfigureAwait( false ) is long lastValue )
+                results[name] = lastValue;
         }
 
         return results;

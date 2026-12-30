@@ -291,7 +291,7 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
             await using var command = _dataSource.CreateCommand( "SELECT version()" );
             var version = (string) await command.ExecuteScalarAsync( cancellationToken ).ConfigureAwait( false );
 
-            _transactionalDdl = !version.Contains( "CockroachDB" ) && !version.Contains( "-YB-" );
+            _transactionalDdl = PostgresEngine.Parse( version ).Name == PostgresEngine.Postgres;
         }
 
         return _transactionalDdl.Value;
