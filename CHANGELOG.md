@@ -14,13 +14,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so there the runner marks a migration as in progress (ADR-0027) instead of running it in a
   transaction. The `squash` command does not support them.
 
+### Changed
+
+- **`LockMaxLifetime` no longer has an effect on Aerospike, Couchbase and OpenSearch**, and is
+  marked obsolete there. It used to end the lock with the migration still running. The
+  matching `Migrations:Lock:MaxLifetime` setting of the Aerospike and Couchbase runners is
+  ignored. A hung migration now holds the lock until its process is stopped.
+- `MigrationLockExpiredException` (OpenSearch) was never thrown and is marked obsolete.
+
 ### Fixed
 
+- **A second runner could start while a long migration was still running.** Every provider let
+  go of the lock after `LockMaxLifetime` (1 hour by default). All six now renew the lock until
+  the migrations finish, however long that takes. On MongoDB, Postgres and SQLite,
+  `LockMaxLifetime` is now how long the lock of a dead runner blocks the next one.
 - **PostgreSQL: runners that started together on a new database could crash** with
   `duplicate key value violates unique constraint "pg_namespace_nspname_index"` or a similar error,
   because all of them create the ledger tables before any can hold the lock. The provider now
   retries.
-
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
   without end.** With a wrong start method the migration never ran. With a wrong stop method it
   ran again on every pass. `[Migration( 1000, "development" )]` triggered this, because it sets a

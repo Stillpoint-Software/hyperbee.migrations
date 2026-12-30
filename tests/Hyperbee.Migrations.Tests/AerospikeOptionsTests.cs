@@ -12,7 +12,6 @@ public class AerospikeOptionsTests
         Assert.AreEqual( "test", options.Namespace );
         Assert.AreEqual( "SchemaMigrations", options.MigrationSet );
         Assert.AreEqual( "migration_lock", options.LockName );
-        Assert.AreEqual( TimeSpan.FromHours( 1 ), options.LockMaxLifetime );
     }
 
     [TestMethod]
@@ -39,13 +38,11 @@ public class AerospikeOptionsTests
         {
             Namespace = "production",
             MigrationSet = "Migrations",
-            LockName = "deploy_lock",
-            LockMaxLifetime = TimeSpan.FromMinutes( 30 )
+            LockName = "deploy_lock"
         };
 
         Assert.AreEqual( "production", options.Namespace );
         Assert.AreEqual( "Migrations", options.MigrationSet );
         Assert.AreEqual( "deploy_lock", options.LockName );
-        Assert.AreEqual( TimeSpan.FromMinutes( 30 ), options.LockMaxLifetime );
     }
 }

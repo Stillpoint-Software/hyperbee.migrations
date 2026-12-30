@@ -1,5 +1,6 @@
 ﻿using DotNet.Testcontainers.Builders;
 using Hyperbee.Migrations.Providers.Postgres;
+using Hyperbee.Migrations.Tests.LongRun;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -14,7 +15,7 @@ namespace Hyperbee.Migrations.Integration.Tests.WireCompatible;
 //
 // CI picks each provider's tests by name, so neither the namespace nor a class here may
 // contain "Postgres": that job starts a container these tests do not use.
-public abstract class WireCompatibleTests
+public abstract class WireCompatibleTests : LongRunTests
 {
     private const string Profile = "wire-compatible";
     private readonly string _schema = $"s{Guid.NewGuid():N}";
@@ -110,6 +111,17 @@ public abstract class WireCompatibleTests
             Assert.IsNull( await TryLockAsync( store ), "the winner still holds it" );
             locks.Single( x => x != null ).Dispose();
         }
+    }
+
+    protected override void Register( IServiceCollection services, string run, Action<MigrationOptions> configure )
+    {
+        services.AddSingleton( DataSource );
+        services.AddPostgresMigrations( options =>
+        {
+            options.SchemaName = run;
+            options.LockMaxLifetime = TimeSpan.FromSeconds( LockSeconds );
+            configure( options );
+        } );
     }
 
     private async Task RunAsync( params Type[] migrations )

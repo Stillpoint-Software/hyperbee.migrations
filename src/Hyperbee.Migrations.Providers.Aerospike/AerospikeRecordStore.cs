@@ -147,7 +147,7 @@ internal class AerospikeRecordStore : IMigrationRecordStore
             throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
 
         // Start the auto-renew loop. Runs in the background and extends the lock TTL
-        // until the disposable is disposed or LockMaxLifetime elapses (whichever comes first).
+        // until the disposable is disposed, however long the migrations take.
 
         var renewCts = new CancellationTokenSource();
         var renewTask = RenewLockLoopAsync( key, expireSeconds, renewCts.Token );
@@ -157,7 +157,6 @@ internal class AerospikeRecordStore : IMigrationRecordStore
 
     private async Task RenewLockLoopAsync( Key key, int expireSeconds, CancellationToken cancellationToken )
     {
-        var deadline = _timeProvider.GetUtcNow() + _options.LockMaxLifetime;
         var policy = new WritePolicy { expiration = expireSeconds };
 
         try
@@ -170,14 +169,6 @@ internal class AerospikeRecordStore : IMigrationRecordStore
                 }
                 catch ( OperationCanceledException )
                 {
-                    return;
-                }
-
-                if ( _timeProvider.GetUtcNow() >= deadline )
-                {
-                    _logger.LogCritical(
-                        "{action} reached LockMaxLifetime ({lifetime}); renewals stopped. Migration is still running but the lock will expire and another runner may acquire it.",
-                        nameof( CreateLockAsync ), _options.LockMaxLifetime );
                     return;
                 }
 

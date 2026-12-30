@@ -40,7 +40,7 @@ services.AddMongoDBMigrations( options =>
 | CollectionName | string | "ledger" | Collection holding the ledger and (under a different `_id`) the lock document. |
 | LockingEnabled | bool | true | Take the distributed lock before running. Turn it off only for tests that own their database. |
 | LockName | string | "ledger" | Logical lock name surfaced in `MigrationLockUnavailableException` messages. |
-| LockMaxLifetime | TimeSpan | 1 hour | Hard cap on lock hold time; doubles as the lock document's expiry stamp. |
+| LockMaxLifetime | TimeSpan | 1 hour | How long the lock of a dead runner blocks the next one. A running migration renews it. |
 
 For multi-provider hosts (e.g. PostgreSQL + MongoDB in the same app), resolve the typed runner `MongoDBMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.html) for the registration and invocation pattern.
 
@@ -209,9 +209,9 @@ public class AddSecondaryIndexes( MongoDBResourceRunner<AddSecondaryIndexes> run
 
 ## Locking semantics
 
-The provider uses a single MongoDB document inside the ledger collection as a distributed lock (provider-native locking). Acquisition is one conditional upsert against a fixed `_id`: the filter matches the document only once its `ReleaseOn` has passed, so an expired lock is taken over in place, and a live lock falls through to the upsert's insert where `_id` uniqueness rejects it as `MigrationLockUnavailableException`. `LockMaxLifetime` caps total wall-clock hold and is stamped on the document at acquisition time, so a crashed runner does not lock forever.
+The provider uses a single MongoDB document inside the ledger collection as a distributed lock (provider-native locking). Acquisition is one conditional upsert against a fixed `_id`: the filter matches the document only once its `ReleaseOn` has passed, so an expired lock is taken over in place, and a live lock falls through to the upsert's insert where `_id` uniqueness rejects it as `MigrationLockUnavailableException`. The runner renews `ReleaseOn` until its migrations finish, however long they take. If the runner dies, the lock expires after `LockMaxLifetime`.
 
-Release is scoped to the acquisition that holds the document. Each acquisition stamps `LockedOn`, and the delete filters on both `_id` and that timestamp, so a runner that overran `LockMaxLifetime` and lost the lock to a successor removes nothing when it finishes. Before this, release deleted whichever document it found, which let a stale runner free its successor's lock and admit a third runner alongside it.
+Release is scoped to the acquisition that holds the document. Each acquisition stamps `LockedOn`, and the delete filters on both `_id` and that timestamp, so a runner that could not renew its lock and lost it to a successor removes nothing when it finishes. Before this, release deleted whichever document it found, which let a stale runner free its successor's lock and admit a third runner alongside it.
 
 The lock and the ledger share the same collection (`<database>.<collection>`); reads use `ReadConcern.Majority` and `ReadPreference.Primary` so replica-set deployments see committed writes and standalones fall back to local semantics automatically.
 
