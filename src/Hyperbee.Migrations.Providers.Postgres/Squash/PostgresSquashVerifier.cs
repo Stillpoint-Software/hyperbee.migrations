@@ -4,43 +4,21 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 
 /// <summary>
-/// Postgres squash verifier per ADR-0019 + amendment A4 (snapshot caching +
-/// parallel A/B capture) and A18 (container lifecycle on failure).
+/// Proves that the generated squash leaves a new database in the same state as the migrations it
+/// replaces (per ADR-0019).
 /// </summary>
 /// <remarks>
-/// <para>
-/// V1 verification round shape:
-/// <list type="number">
-///   <item>Capture snapshot A by applying migrations through the upper bound.
-///         (This IS snapshot B from the generator's perspective; the
-///         verifier re-applies to a fresh container to simulate the
-///         "reproduction" path.)</item>
-///   <item>Capture snapshot B by applying the GENERATED squash content to a
-///         fresh container.</item>
-///   <item>Canonicalize both via <see cref="PostgresSnapshotCanonicalizer"/>.</item>
-///   <item>Byte-compare. Mismatch surfaces a <see cref="VerificationResult.Failed"/>
-///         with a unified-diff-style summary; per A18 the failed container is
-///         retained only when caller policy opts in.</item>
-/// </list>
-/// </para>
-/// <para>
-/// The actual container lifecycle (spin / tear down / retain on failure) is
-/// driven by the injected
-/// <see cref="PostgresSquashGenerationContext.CaptureSnapshotAsync"/>
-/// delegate; the verifier is policy-only.
-/// </para>
+/// Both databases are built by <see cref="PostgresSquashGenerationContext.CaptureSnapshotAsync"/>
+/// and <see cref="CaptureFromGeneratedAsync"/>; the verifier only compares.
 /// </remarks>
 public sealed class PostgresSquashVerifier
 {
     private readonly PostgresSnapshotCanonicalizer _canonicalizer;
 
     /// <summary>
-    /// Optional: capture snapshot from generated content rather than from
-    /// re-applying the historical migrations. The verifier requires this
-    /// shape because the squash content itself is what's being verified.
-    /// Tests inject a fake; production wires Testcontainers.
+    /// Applies the migrations before the range and then the squash to a new database, and reads it.
     /// </summary>
-    public Func<string, PostgresTopologySignature, CancellationToken, Task<SnapshotCaptureResult>> CaptureFromGeneratedAsync { get; init; }
+    public Func<SquashGenerationResult.Generated, CancellationToken, Task<SnapshotCaptureResult>> CaptureFromGeneratedAsync { get; init; }
 
     public PostgresSquashVerifier( PostgresSnapshotCanonicalizer canonicalizer )
     {
@@ -79,13 +57,12 @@ public sealed class PostgresSquashVerifier
                 cancellationToken ).ConfigureAwait( false );
 
             // Capture B: apply the GENERATED squash to a fresh container.
-            var snapshotB = await CaptureFromGeneratedAsync(
-                generated.Content, topology, cancellationToken ).ConfigureAwait( false );
+            var snapshotB = await CaptureFromGeneratedAsync( generated, cancellationToken ).ConfigureAwait( false );
 
             // Canonicalize both before compare so transient pg_dump
             // differences (preamble, comments) don't false-positive.
-            var canonA = _canonicalizer.Canonicalize( snapshotA.DumpText );
-            var canonB = _canonicalizer.Canonicalize( snapshotB.DumpText );
+            var canonA = _canonicalizer.Canonicalize( snapshotA.DumpText ) + DescribeSequences( snapshotA );
+            var canonB = _canonicalizer.Canonicalize( snapshotB.DumpText ) + DescribeSequences( snapshotB );
 
             stopwatch.Stop();
 
@@ -115,6 +92,11 @@ public sealed class PostgresSquashVerifier
                 Cause: ex );
         }
     }
+
+    private static string DescribeSequences( SnapshotCaptureResult snapshot ) =>
+        string.Concat( (snapshot.SequenceLastValues ?? new Dictionary<string, long>())
+            .OrderBy( sequence => sequence.Key, StringComparer.Ordinal )
+            .Select( sequence => $"-- sequence {sequence.Key} is at {sequence.Value}\n" ) );
 
     /// <summary>
     /// Produce a compact human-readable summary of the line-by-line diff

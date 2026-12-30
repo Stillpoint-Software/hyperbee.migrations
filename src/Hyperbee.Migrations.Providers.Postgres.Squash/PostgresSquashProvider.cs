@@ -1,5 +1,4 @@
-﻿using Hyperbee.Migrations.Providers.Postgres.Squash;
-using Hyperbee.Migrations.Squash;
+﻿using Hyperbee.Migrations.Squash;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -75,8 +74,20 @@ public sealed class PostgresSquashProvider : ISquashProvider
         var dataOpClassifier = new PostgresDataOpClassifier();
         var strategy = new PgDumpSnapshotStrategy( canonicalizer, dataOpClassifier );
 
-        return await strategy.GenerateAsync( ctx, context.Descriptors, context.Options )
+        var result = await strategy.GenerateAsync( ctx, context.Descriptors, context.Options, cancellationToken )
             .ConfigureAwait( false );
+
+        if ( result is not SquashGenerationResult.Generated generated || context.Options?.SkipVerifyForTestingOnly == true )
+            return result;
+
+        // The verifier runs the original migrations again, so a migration that builds something
+        // different each time is caught too.
+        var verifier = new PostgresSquashVerifier( canonicalizer ) { CaptureFromGeneratedAsync = capture.CaptureFromGeneratedAsync };
+        var verification = await verifier.VerifyAsync( ctx, generated, cancellationToken ).ConfigureAwait( false );
+
+        return verification is VerificationResult.Failed failed
+            ? new SquashGenerationResult.Failed( $"{failed.Detail}\n{failed.DiffSummary}".TrimEnd(), failed.Cause )
+            : generated;
     }
 
     public IReadOnlyList<MigrationSourceVerdict> ScanSource( string sourceDirectory )
@@ -111,12 +122,12 @@ public sealed class PostgresSquashProvider : ISquashProvider
             && providerOptions.TryGetValue( "schema-name", out var schema )
             && !string.IsNullOrWhiteSpace( schema )
             ? schema
-            : "migration"; // matches PostgresMigrationOptions default
+            : PostgresMigrationOptions.DefaultSchema;
         var tableName = providerOptions != null
             && providerOptions.TryGetValue( "table-name", out var table )
             && !string.IsNullOrWhiteSpace( table )
             ? table
-            : "migrations";
+            : PostgresMigrationOptions.DefaultMigrationTable;
 
         // Sanitize: schema/table identifiers come from operator config; quote
         // them via Npgsql.NpgsqlCommand's identifier quoting to prevent SQL
@@ -170,8 +181,7 @@ public sealed class PostgresSquashProvider : ISquashProvider
         // Per ADR-0024: every migration assembly contains exactly one public
         // IMigrationHost implementation. SquashVerb hands us the already-
         // activated host; we call ConfigureAsync against the ephemeral
-        // container's connection string, with an override that bounds the
-        // run to <= upToVersion. RB-4 close-out: this path is the
+        // container's connection string, and bound the run to <= upToVersion. RB-4 close-out: this path is the
         // replacement for the v1 ApplyToDataSourceAsync static reflection
         // convention -- the host class is the single supported integration
         // point. The connection string MUST be passed verbatim from the
@@ -180,19 +190,16 @@ public sealed class PostgresSquashProvider : ISquashProvider
         // auth on the ephemeral container.
         ArgumentNullException.ThrowIfNull( host );
 
-        var ctx = new MigrationHostContext( ephemeralConnectionString )
-        {
-            OverrideOptions = opts => opts.ToVersion = upToVersion
-        };
+        var ctx = new MigrationHostContext( ephemeralConnectionString );
 
         var serviceProvider = await host.ConfigureAsync( ctx, cancellationToken ).ConfigureAwait( false );
         try
         {
-            // Resolve the typed Postgres runner: works in both single- and
-            // multi-provider hosts (the base MigrationRunner throws in
-            // multi-provider hosts per ADR-0023).
-            var runner = serviceProvider.GetRequiredService<PostgresMigrationRunner>();
-            await runner.RunAsync( cancellationToken ).ConfigureAwait( false );
+            // Resolve the typed Postgres services: they work in both single- and
+            // multi-provider hosts (the base types throw in multi-provider hosts
+            // per ADR-0023).
+            SquashSnapshot.StopAt( serviceProvider.GetRequiredService<PostgresMigrationOptions>(), upToVersion );
+            await serviceProvider.GetRequiredService<PostgresMigrationRunner>().RunAsync( cancellationToken ).ConfigureAwait( false );
         }
         finally
         {

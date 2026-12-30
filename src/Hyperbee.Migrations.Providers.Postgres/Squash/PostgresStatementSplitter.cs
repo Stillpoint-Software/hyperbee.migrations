@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 
@@ -19,6 +20,9 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 
 public static class PostgresStatementSplitter
 {
+    private static readonly Regex PsqlDirectiveLine = new(
+        @"^[ \t]*\\(?:un)?restrict\b[^\n]*(?:\n|\z)", RegexOptions.Compiled | RegexOptions.Multiline );
+
     public static IReadOnlyList<string> Split( string script )
     {
         ArgumentNullException.ThrowIfNull( script );
@@ -159,41 +163,10 @@ public static class PostgresStatementSplitter
         return results;
     }
 
-    private static string StripPsqlDirectives( string script )
-    {
-        // Line-oriented: a line that, after leading whitespace, starts with `\`
-        // is a psql client directive. Strip the entire line (including its
-        // newline) so the surrounding statements aren't bundled with it.
-        if ( !script.Contains( '\\' ) )
-            return script;
-
-        var sb = new StringBuilder( script.Length );
-        var i = 0;
-        var n = script.Length;
-        while ( i < n )
-        {
-            // skip leading whitespace on the current line
-            var lineStart = i;
-            while ( i < n && (script[i] == ' ' || script[i] == '\t') )
-                i++;
-
-            if ( i < n && script[i] == '\\' )
-            {
-                // psql directive — consume to end-of-line (including newline)
-                while ( i < n && script[i] != '\n' )
-                    i++;
-                if ( i < n ) i++;
-                continue;
-            }
-
-            // not a directive — emit from lineStart to end-of-line + newline
-            while ( i < n && script[i] != '\n' )
-                i++;
-            if ( i < n ) i++;
-            sb.Append( script, lineStart, i - lineStart );
-        }
-        return sb.ToString();
-    }
+    // pg_dump 16+ wraps its output in `\restrict <key>` and `\unrestrict <key>`. Only those two
+    // are removed: any other line that starts with `\` can be text inside a function body.
+    private static string StripPsqlDirectives( string script ) =>
+        script.Contains( '\\' ) ? PsqlDirectiveLine.Replace( script, "" ) : script;
 
     private static bool TryReadDollarTag( string s, int i, out string tag, out int len )
     {
