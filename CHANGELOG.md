@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`Hyperbee.Migrations.Providers.Cassandra`**, a provider for Apache Cassandra and ScyllaDB,
+  built on `CassandraCSharpDriver`. `.cql` scripts and code migrations. The lock is a
+  lightweight transaction with a time to live. Cassandra cannot undo a schema change, so a
+  failed migration makes the next run stop with `MigrationInterruptedException` (ADR-0027).
+  Targets `net11.0;net10.0;netstandard2.1`.
+- **`Hyperbee.Migrations.Providers.Cassandra.Squash`**, which adds Cassandra and ScyllaDB to
+  `hyperbee-migrations squash`. It builds and checks the squash in single-node containers.
+- A standalone runner and a sample project for Cassandra.
+
 ### Changed
 
 - **`LockMaxLifetime` no longer has an effect on Aerospike, Couchbase and OpenSearch**, and is

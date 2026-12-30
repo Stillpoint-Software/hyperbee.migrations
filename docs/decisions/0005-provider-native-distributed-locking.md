@@ -25,7 +25,7 @@ let go of the lock at `LockMaxLifetime` (default 1 hour) with the migration stil
 so a second runner could start. Now every provider renews its lock until the run ends.
 The expiry only frees the lock of a runner that died:
 
-- **MongoDB, Postgres, SQLite:** `LockMaxLifetime` after the last renewal.
+- **Cassandra, MongoDB, Postgres, SQLite:** `LockMaxLifetime` after the last renewal.
 - **Aerospike, Couchbase:** `LockExpireInterval` after the last renewal.
 - **OpenSearch:** `LockStaleAfter` after the last renewal.
 

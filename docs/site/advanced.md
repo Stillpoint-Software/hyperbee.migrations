@@ -189,17 +189,17 @@ Each provider implements locking at the database layer using native primitives:
 
 ### Provider Lock Options
 
-| Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQLite |
-|---------------------|-----------|-----------|---------|------------|------------|--------|
-| LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockMaxLifetime     | No        | No        | Yes     | No         | Yes        | Yes    |
-| LockExpireInterval  | Yes       | Yes       | No      | No         | No         | No     |
-| LockRenewInterval   | Yes       | Yes       | No      | Yes        | No         | No     |
-| LockStaleAfter      | No        | No        | No      | Yes        | No         | No     |
+| Option              | Aerospike | Couchbase | Cassandra | MongoDB | OpenSearch | PostgreSQL | SQLite |
+|---------------------|-----------|-----------|-----------|---------|------------|------------|--------|
+| LockName            | Yes       | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
+| LockMaxLifetime     | No        | No        | Yes       | Yes     | No         | Yes        | Yes    |
+| LockExpireInterval  | Yes       | Yes       | No        | No      | No         | No         | No     |
+| LockRenewInterval   | Yes       | Yes       | No        | No      | Yes        | No         | No     |
+| LockStaleAfter      | No        | No        | No        | No      | Yes        | No         | No     |
 
 `LockMaxLifetime`, `LockExpireInterval` and `LockStaleAfter` set how long the lock
 of a dead runner blocks the next one. They do not limit how long migrations may take.
-MongoDB, PostgreSQL and SQLite renew the lock at a third of `LockMaxLifetime`, and at
+Cassandra, MongoDB, PostgreSQL and SQLite renew the lock at a third of `LockMaxLifetime`, and at
 least once an hour.
 
 ## Error Handling

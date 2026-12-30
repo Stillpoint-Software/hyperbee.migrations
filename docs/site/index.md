@@ -1,12 +1,12 @@
 ---
 layout: default
 title: Database migrations for .NET
-description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, or SQLite."
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Cassandra, Couchbase, MongoDB, OpenSearch, PostgreSQL, or SQLite."
 nav_order: 1
 tableOfContents: false
 hero:
   title: Database migrations for .NET
-  tagline: Versioned, journaled migrations for PostgreSQL, SQLite, MongoDB, Couchbase, Aerospike, and OpenSearch.
+  tagline: Versioned, journaled migrations for PostgreSQL, SQLite, Cassandra, MongoDB, Couchbase, Aerospike, and OpenSearch.
   image:
     alt: Hyperbee logo
     light: ../starlight/src/assets/hyperbee-light.svg
@@ -77,7 +77,7 @@ or embedded resource files, which are discovered, ordered, and run automatically
 
 ## Key Features
 
-- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
+- Supports **Aerospike**, **Cassandra**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
 - Code migrations with full dependency injection
 - Resource migrations with embedded SQL, N1QL, AQL, MongoDB commands, and OpenSearch DDL
 - Document seeding from JSON files
@@ -123,6 +123,7 @@ they only run once.
 | [Multi-Provider Hosts](multi-provider-hosts.html) | Composing two or more providers in a single application |
 | [Aerospike](aerospike.html) | Aerospike provider reference |
 | [Couchbase](couchbase.html) | Couchbase provider reference |
+| [Cassandra](cassandra.html) | Cassandra provider reference |
 | [MongoDB](mongodb.html) | MongoDB provider reference |
 | [OpenSearch](opensearch.html) | OpenSearch provider reference |
 | [OpenSearch FAQ - Template Propagation](opensearch-template-propagation-faq.html) | Detailed FAQ on OpenSearch index-template behavior |
@@ -140,6 +141,7 @@ Install the provider package that matches your database:
 ```bash
 dotnet add package Hyperbee.Migrations.Providers.Aerospike
 dotnet add package Hyperbee.Migrations.Providers.Couchbase
+dotnet add package Hyperbee.Migrations.Providers.Cassandra
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres

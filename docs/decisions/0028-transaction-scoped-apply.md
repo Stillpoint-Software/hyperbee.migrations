@@ -14,6 +14,7 @@ transaction (three of them physically cannot wrap a DDL-heavy migration):
 |------------|------|-----------|
 | Postgres   | **Tier 2 (fail-clean)** | `PostgresRecordStore : ITransactionalRecordStore`; shared `NpgsqlConnection`+`NpgsqlTransaction` enrolled by the resource runner (body) and the record store (journal). Verified: 7 integration tests incl. atomic body+journal rollback/commit. |
 | MongoDB    | Tier 1 (for now) | Multi-doc transactions need a replica set and DDL-in-transaction is version-limited; Testcontainers (4.10) has no replica-set helper to verify against. The `ITransactionalRecordStore` seam is ready for a future replica-set-gated opt-in. Until then, the Tier-1 sentinel applies. |
+| Cassandra  | Tier 1 | No transactions for schema changes. |
 | Couchbase  | Tier 1 | KV/N1QL transactions exist but **DDL (bucket/scope/collection/index) is not transactional** — migrations are DDL-heavy, so no transaction can wrap them. |
 | Aerospike  | Tier 1 | No multi-record transactions in this client usage. |
 | OpenSearch | Tier 1 | No transactions in the engine. |

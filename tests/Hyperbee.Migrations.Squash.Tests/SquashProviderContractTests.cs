@@ -1,5 +1,6 @@
 ﻿using FluentAssertions;
 using Hyperbee.Migrations.Providers.Aerospike.Squash;
+using Hyperbee.Migrations.Providers.Cassandra.Squash;
 using Hyperbee.Migrations.Providers.Couchbase.Squash;
 using Hyperbee.Migrations.Providers.MongoDB.Squash;
 using Hyperbee.Migrations.Providers.OpenSearch.Squash;
@@ -46,6 +47,16 @@ public class SquashProviderContractTests
         var provider = new OpenSearchSquashProvider();
         provider.ProviderId.Should().Be( "opensearch" );
         provider.SquashFileExtension.Should().Be( ".pql" );
+        provider.ScanSource( null! ).Should().BeEmpty();
+        provider.ScanSource( "" ).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void CassandraProvider_ContractValues()
+    {
+        var provider = new CassandraSquashProvider();
+        provider.ProviderId.Should().Be( "cassandra" );
+        provider.SquashFileExtension.Should().Be( ".cql" );
         provider.ScanSource( null! ).Should().BeEmpty();
         provider.ScanSource( "" ).Should().BeEmpty();
     }

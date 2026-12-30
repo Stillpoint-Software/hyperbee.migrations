@@ -183,6 +183,17 @@ choices are specific to it:
   SQLite's default would create an empty file, which the fleet gate would read
   as an environment with nothing applied.
 
+Cassandra, added later, follows the same rule, for ScyllaDB too. It implements
+`ISquashProvider`, which is all the CLI uses, and not the five interfaces behind it, which
+nothing outside a provider calls. These choices are specific to it:
+
+- The body is the A->B delta of what `DESCRIBE SCHEMA` returns. Changes that Cassandra cannot
+  make in place are refused.
+- Table options that have the default value of the scratch server are left out.
+- The migration project's session must be connected to the scratch server. The provider
+  compares host ids before it runs a migration.
+- Verification runs inside `GenerateAsync` on every squash.
+
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper
 versions to rot. Docker socket access is a documented prerequisite;

@@ -5,7 +5,7 @@
 [![NuGet](https://img.shields.io/nuget/v/Hyperbee.Migrations.svg)](https://www.nuget.org/packages/Hyperbee.Migrations/)
 
 `Hyperbee.Migrations` runs versioned database migrations for .NET applications. You write each change as a C# class or an embedded
-script, and the runner applies it once per environment, in order. It supports Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL,
+script, and the runner applies it once per environment, in order. It supports Aerospike, Cassandra, Couchbase, MongoDB, OpenSearch, PostgreSQL,
 and SQLite.
 
 ```
@@ -80,6 +80,7 @@ Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, an
 | -------------- | ------------------------------------------ | ---------------- | ------------------------------- |
 | **Aerospike**  | `Hyperbee.Migrations.Providers.Aerospike`  | AQL-like         | CREATE_ONLY record + TTL        |
 | **Couchbase**  | `Hyperbee.Migrations.Providers.Couchbase`  | N1QL             | Couchbase.Extensions.Locks      |
+| **Cassandra**  | `Hyperbee.Migrations.Providers.Cassandra`  | CQL              | lightweight transaction + TTL   |
 | **MongoDB**    | `Hyperbee.Migrations.Providers.MongoDB`    | shell-like       | document conditional write      |
 | **OpenSearch** | `Hyperbee.Migrations.Providers.OpenSearch` | OpenSearch DSL   | `op_type=create` + realtime GET |
 | **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | lock table with expiry          |
@@ -90,7 +91,7 @@ Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 application
 The core `Hyperbee.Migrations` package comes with every provider. Install it directly only to write your own provider.
 
 To set up a provider, see [Getting started](https://stillpoint-software.github.io/hyperbee.migrations/getting-started.html) and the page for your database:
-[Aerospike](https://stillpoint-software.github.io/hyperbee.migrations/aerospike.html), [Couchbase](https://stillpoint-software.github.io/hyperbee.migrations/couchbase.html), [MongoDB](https://stillpoint-software.github.io/hyperbee.migrations/mongodb.html), [OpenSearch](https://stillpoint-software.github.io/hyperbee.migrations/opensearch.html),
+[Aerospike](https://stillpoint-software.github.io/hyperbee.migrations/aerospike.html), [Couchbase](https://stillpoint-software.github.io/hyperbee.migrations/couchbase.html), [Cassandra](https://stillpoint-software.github.io/hyperbee.migrations/cassandra.html), [MongoDB](https://stillpoint-software.github.io/hyperbee.migrations/mongodb.html), [OpenSearch](https://stillpoint-software.github.io/hyperbee.migrations/opensearch.html),
 [PostgreSQL](https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html), or [SQLite](https://stillpoint-software.github.io/hyperbee.migrations/sqlite.html). For how migrations work, see [Concepts](https://stillpoint-software.github.io/hyperbee.migrations/concepts.html).
 
 ## Squash old migrations

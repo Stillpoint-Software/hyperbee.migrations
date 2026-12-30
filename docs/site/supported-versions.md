@@ -25,7 +25,7 @@ central package list in `Directory.Packages.props`.
 | .NET 9.0 (STS)   | Works     | `netstandard2.1` or `net8.0`   |
 | .NET 8.0 (LTS)   | Works     | `netstandard2.1` or `net8.0`   |
 
-The core library and the MongoDB, OpenSearch, and SQLite packages target `net11.0`,
+The core library and the Cassandra, MongoDB, OpenSearch, and SQLite packages target `net11.0`,
 `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, and Postgres
 packages target `net11.0`, `net10.0`, and `net8.0`, because their database
 clients publish no netstandard build. .NET 8.0 and 9.0 reached end of
@@ -49,6 +49,7 @@ the floor as a soft guarantee and validate against their own fixtures.
 |------------|-----------------------------------------|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Aerospike  | `aerospike/aerospike-server:latest` (CE 7+) | 6.x               | Lock and ledger sets are created on first run. The namespace must allow records with TTL -- set `DEFAULT_TTL > 0` if using the official Docker image (see test container).         |
 | Couchbase  | `couchbase:community-7.6.2`             | 7.0               | Provider creates bucket / scope / collection on first run. The configured user needs roles with bucket-create and collection-create.                               |
+| Cassandra  | `cassandra:5.0`, `scylladb/scylla:2025.1` | 4.0             | ScyllaDB is supported through the same package. |
 | MongoDB    | `mongo:6.0`                             | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
 | OpenSearch | `opensearchproject/opensearch:2.18.0`   | 2.0               | AWS Managed OpenSearch is supported via the AWS extension package using SigV4 auth. The bootstrap probes `_plugins/_ism` vs `_opendistro/_ism` for AWS domain compatibility. |
 | PostgreSQL | `postgres:15.1`                         | 14                | The configured role needs `CREATE` on the target schema during `InitializeAsync` so the runner can create its ledger table.                                        |
@@ -69,6 +70,7 @@ not supported.
 | CouchbaseNetClient                            | 3.10.2    |
 | Couchbase.Extensions.DependencyInjection      | 3.10.2    |
 | Couchbase.Extensions.Locks                    | 5.0.1     |
+| CassandraCSharpDriver                         | 3.23.0    |
 | MongoDB.Driver                                | 3.14.2    |
 | MongoDB.Bson                                  | 3.14.2    |
 | OpenSearch.Client                             | 2.4.0     |

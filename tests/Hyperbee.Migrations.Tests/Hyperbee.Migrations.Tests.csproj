@@ -37,6 +37,8 @@
   <ItemGroup>
     <!-- The long-run contract that every provider passes. The other providers need a container. -->
     <Compile Include="..\Hyperbee.Migrations.Integration.Tests\LongRun\LongRunTests.cs" Link="LongRun\LongRunTests.cs" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra\Hyperbee.Migrations.Providers.Cassandra.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra.Squash\Hyperbee.Migrations.Providers.Cassandra.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Couchbase\Hyperbee.Migrations.Providers.Couchbase.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Aerospike\Hyperbee.Migrations.Providers.Aerospike.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MongoDB\Hyperbee.Migrations.Providers.MongoDB.csproj" />
