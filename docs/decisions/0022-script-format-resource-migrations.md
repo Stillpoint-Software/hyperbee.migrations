@@ -187,7 +187,7 @@ The squash CLI's emitter applies these canonicalization rules to ensure C12 byte
 5. **Modifier ordering for commutative clauses** is alphabetical/positional consistently. E.g., `CREATE INDEX foo IF NOT EXISTS WAIT` — the modifier order is grammar-fixed, not author-controlled.
 6. **Embedded JSON bodies** canonicalized per the body's native rules (sort properties, sort required, normalize `bsonType`, etc. — already specified per provider in the consensus's per-provider canonicalization sections).
 
-Each provider's canonical-formatter is part of `ISnapshotCanonicalizer` (per consensus C2/C12) — the same canonicalizer that drives byte-stable snapshots also drives byte-stable script emission.
+Each provider's canonical-formatter is part of its snapshot canonicalizer (per consensus C2/C12) — the same canonicalizer that drives byte-stable snapshots also drives byte-stable script emission.
 
 ### Per-provider notes
 

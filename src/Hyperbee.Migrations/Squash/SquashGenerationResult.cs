@@ -1,15 +1,10 @@
 ﻿namespace Hyperbee.Migrations.Squash;
 
 /// <summary>
-/// Outcome of an <see cref="ISquashStrategy.GenerateAsync"/> invocation.
-/// Per ADR-0019 (A11) only two variants exist — <see cref="Generated"/> on
-/// success, <see cref="Failed"/> on refusal. The earlier <c>Unsupported</c>
-/// "hand-author" variant was removed in the destructive-model rework
-/// (Assessment 0007 P0-11) because it papered over real provider gaps.
-/// A future or third-party provider without codegen yet can ship the
-/// retained <see cref="NullSquashStrategy"/> extension point (ADR-0025),
-/// returning <see cref="Failed"/> with a roadmap-pointing message. All
-/// five first-party providers ship a real strategy.
+/// Outcome of an <see cref="ISquashProvider.GenerateAsync"/> invocation.
+/// Per ADR-0019 (A11) only two variants exist: <see cref="Generated"/> on
+/// success, <see cref="Failed"/> on refusal. A provider that cannot squash
+/// yet returns <see cref="Failed"/> and names the reason.
 /// </summary>
 public abstract record SquashGenerationResult
 {

@@ -30,10 +30,8 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 /// delegate; the verifier is policy-only.
 /// </para>
 /// </remarks>
-public sealed class PostgresSquashVerifier : ISquashVerifier
+public sealed class PostgresSquashVerifier
 {
-    public string ProviderId => PostgresTopologySignature.ProviderIdValue;
-
     private readonly PostgresSnapshotCanonicalizer _canonicalizer;
 
     /// <summary>
@@ -50,13 +48,13 @@ public sealed class PostgresSquashVerifier : ISquashVerifier
     }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        PostgresSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not PostgresSquashGenerationContext pgContext )
+        if ( context == null )
             return new VerificationResult.Failed(
-                $"PostgresSquashVerifier requires PostgresSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`).",
+                "PostgresSquashVerifier requires a PostgresSquashGenerationContext.",
                 DiffSummary: "" );
 
         if ( CaptureFromGeneratedAsync == null )
@@ -73,7 +71,7 @@ public sealed class PostgresSquashVerifier : ISquashVerifier
 
             // Capture A: re-apply the historical migration range (snapshot B
             // from the generator's view — historic state at the upper bound).
-            var snapshotA = await pgContext.CaptureSnapshotAsync(
+            var snapshotA = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "verifier-snapshot-A",
                     UpToVersion: generated.Replaces[^1],

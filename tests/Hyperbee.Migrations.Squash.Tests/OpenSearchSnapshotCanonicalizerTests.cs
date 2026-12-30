@@ -23,12 +23,6 @@ public class OpenSearchSnapshotCanonicalizerTests
 {
     private static readonly OpenSearchSnapshotCanonicalizer Canonicalizer = new();
 
-    [TestMethod]
-    public void ProviderId_IsOpenSearch()
-    {
-        Canonicalizer.ProviderId.Should().Be( "opensearch" );
-    }
-
     // ---- section parsing ---------------------------------------------------
 
     [TestMethod]

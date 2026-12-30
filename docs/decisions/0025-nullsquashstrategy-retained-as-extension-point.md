@@ -1,6 +1,6 @@
 # ADR-0025: NullSquashStrategy Retained as a Public Extension Point
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0033
 **Date:** 2026-05-16
 **Related ADRs:** ADR-0019 (Squash via Replaces Graph), ADR-0024 (Migration Host Discovery)
 

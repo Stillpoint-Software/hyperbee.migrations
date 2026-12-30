@@ -282,6 +282,19 @@ internal class MySqlRecordStore : IMigrationRecordStore
         return found;
     }
 
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        var ids = new HashSet<string>( StringComparer.Ordinal );
+        await using var connection = await _dataSource.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
+        await using var command = new MySqlCommand( $"SELECT record_id FROM `{_ledger}`", connection );
+
+        await using var reader = await command.ExecuteReaderAsync( cancellationToken ).ConfigureAwait( false );
+        while ( await reader.ReadAsync( cancellationToken ).ConfigureAwait( false ) )
+            ids.Add( reader.GetString( 0 ) );
+
+        return ids;
+    }
+
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )

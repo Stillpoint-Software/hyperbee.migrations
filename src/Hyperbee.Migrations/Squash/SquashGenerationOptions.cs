@@ -1,7 +1,7 @@
 ﻿namespace Hyperbee.Migrations.Squash;
 
 /// <summary>
-/// Caller-supplied options for an <see cref="ISquashStrategy.GenerateAsync"/>
+/// Caller-supplied options for an <see cref="ISquashProvider.GenerateAsync"/>
 /// invocation. Subset of CLI flags (per Phase 8 plan) that are relevant at
 /// the strategy boundary; CLI-only knobs like output paths live elsewhere.
 /// </summary>

@@ -1,5 +1,4 @@
 ﻿#nullable enable
-using Hyperbee.Migrations.Squash;
 using OpenSearch.Client;
 
 namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
@@ -23,9 +22,8 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
 /// <see cref="OpenSearchSnapshotCanonicalizer"/>.
 /// </para>
 /// </remarks>
-public sealed class OpenSearchSquashGenerationContext : ISquashGenerationContext
+public sealed class OpenSearchSquashGenerationContext
 {
-    public string ProviderId => OpenSearchTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 

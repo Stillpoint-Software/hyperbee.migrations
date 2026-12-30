@@ -1,14 +1,11 @@
-﻿using Hyperbee.Migrations.Squash;
-
-namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
+﻿namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
 
 /// <summary>
 /// SQLite-specific squash generation context: the operator's live database, used only to
 /// capture the topology, plus an injected way to capture a snapshot of a scratch one.
 /// </summary>
-public sealed class SqliteSquashGenerationContext : ISquashGenerationContext
+public sealed class SqliteSquashGenerationContext
 {
-    public string ProviderId => SqliteTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 

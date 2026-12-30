@@ -112,26 +112,6 @@ public class AerospikeSquashEndToEndTests
             .Which.Detail.Should().Contain( "No migrations supplied" );
     }
 
-    [TestMethod]
-    public async Task GenerateAsync_WrongContextType_ReturnsFailed()
-    {
-        var strategy = new InfoSnapshotStrategy(
-            new AerospikeSnapshotCanonicalizer(),
-            new AerospikeDataOpClassifier() );
-
-        // Use a substitute ISquashGenerationContext that isn't the Aerospike type.
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "postgres" );
-
-        var result = await strategy.GenerateAsync(
-            context: wrongContext,
-            descriptors: MakeDescriptors( 1000 ),
-            options: new SquashGenerationOptions() );
-
-        result.Should().BeOfType<SquashGenerationResult.Failed>()
-            .Which.Detail.Should().Contain( "AerospikeSquashGenerationContext" );
-    }
-
     // ---- canonicalization + classification through a manual pipeline -------
 
     // These tests exercise the pure-data pipeline (canonicalizer + classifier)
@@ -202,26 +182,15 @@ public class AerospikeSquashEndToEndTests
     }
 
     [TestMethod]
-    public void Context_ProviderId_IsAerospike()
+    public void Context_ExposesConstructorArguments()
     {
         var client = Substitute.For<Aerospike.Client.IAerospikeClient>();
         var ctx = new AerospikeSquashGenerationContext( "n", 1, client, "test",
             ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( "" ) ) );
 
-        ctx.ProviderId.Should().Be( "aerospike" );
         ctx.SquashName.Should().Be( "n" );
         ctx.SquashVersion.Should().Be( 1 );
         ctx.Namespace.Should().Be( "test" );
-    }
-
-    [TestMethod]
-    public void Strategy_ProviderId_IsAerospike()
-    {
-        var strategy = new InfoSnapshotStrategy(
-            new AerospikeSnapshotCanonicalizer(),
-            new AerospikeDataOpClassifier() );
-
-        strategy.ProviderId.Should().Be( "aerospike" );
     }
 
     [TestMethod]
@@ -244,7 +213,7 @@ public class AerospikeSquashEndToEndTests
             new AerospikeDataOpClassifier(),
             logger: null );
 
-        strategy.ProviderId.Should().Be( "aerospike" );
+        strategy.Should().NotBeNull();
     }
 
     [TestMethod]

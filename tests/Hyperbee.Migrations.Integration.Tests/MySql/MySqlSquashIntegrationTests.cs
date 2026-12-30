@@ -56,22 +56,21 @@ public abstract partial class MySqlIntegrationTests
         Assert.AreEqual( 1, await ScalarAsync( "SELECT @@foreign_key_checks" ) );
     }
 
-    // As a new environment does it. The run stops at the squash, because the runner still wants the
-    // originals in the assembly and would go on to them.
+    // On a new environment, once the originals are deleted from the project.
     [TestMethod]
-    [DataRow( 1000, 500, DisplayName = "from the start" )]
-    [DataRow( 2000, 1500, DisplayName = "a later range" )]
-    public async Task The_runner_applies_a_squash_instead_of_the_originals( int from, int version )
+    [DataRow( 1000, DisplayName = "from the start" )]
+    [DataRow( 2000, DisplayName = "a later range" )]
+    public async Task The_runner_applies_a_squash_in_place_of_the_originals( int from )
     {
         var squash = SquashProject.Compile(
-            Generated( await SquashAsync( from, 2000, Shop ) ), version, MySqlFixture.Profile,
+            Generated( await SquashAsync( from, 2000, Shop ) ), 2001, MySqlFixture.Profile,
             "squash.sql", typeof( MySqlResourceRunner<> ), "AllSqlFromAsync( cancellationToken )" );
 
         await RunAsync( Shop );
         var original = await SnapshotAsync();
 
         await Setup(); // another database
-        await RunAsync( options => options.ToVersion = version, [squash, .. Shop] );
+        await RunAsync( [.. Shop.Take( from / 1000 - 1 ), squash] );
 
         Assert.AreEqual( "", MySqlSnapshot.Compare( original, await SnapshotAsync() ) );
     }
@@ -81,6 +80,18 @@ public abstract partial class MySqlIntegrationTests
         await using var connection = await _dataSource.OpenConnectionAsync();
         return await MySqlSnapshot.ReadAsync( connection, default );
     }
+
+    [TestMethod]
+    public Task The_ledger_decides_when_the_originals_are_deleted() => DeletedOriginals.VerifyAsync<MySqlMigrationRunner>( ( services, name, configure ) =>
+    {
+        services.AddSingleton( _dataSource );
+        services.AddMySqlMigrations( options =>
+        {
+            options.TableName = name;
+            options.LockName = $"{name}_lock";
+            configure( options );
+        } );
+    } );
 
     [TestMethod]
     public async Task A_range_that_changes_nothing_gives_a_script_without_statements() =>

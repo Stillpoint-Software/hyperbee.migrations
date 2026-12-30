@@ -154,6 +154,9 @@ way in milliseconds, with no container.
 - Default format: `record.{version}.{normalized-class-name}`, in lower case
 - Override by implementing `IMigrationConventions` and assigning it to
   `options.Conventions` during registration.
+- If you squash migrations and delete the originals, also implement `GetVersion`,
+  which reads the version back from a record ID. The runner throws
+  `NotSupportedException` when it needs the method and it is missing.
 
 ## Custom Migration Activator
 

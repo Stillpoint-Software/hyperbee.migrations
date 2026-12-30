@@ -149,7 +149,7 @@ Migration project authors who used the legacy pattern delete the static method a
 ## Compliance
 
 - **ADR-0006** (Options Inheritance) — unaffected. The host wires `Add{Provider}Migrations` which produces the per-provider options subclass; nothing in this ADR changes options shape.
-- **ADR-0019** (Squash via Replaces Graph) — `ISquashStrategy` capture/verifier delegates remain unchanged. `IMigrationHost` is upstream: the squash CLI uses the host to build a service provider and resolve the `{Provider}MigrationRunner`; the runner then drives the existing strategy machinery.
+- **ADR-0019** (Squash via Replaces Graph) — the providers' capture/verifier delegates remain unchanged. `IMigrationHost` is upstream: the squash CLI uses the host to build a service provider and resolve the `{Provider}MigrationRunner`; the runner then drives the existing strategy machinery.
 - **ADR-0023** (Multi-Runner Composition) — composes cleanly. A host that registers multiple providers produces a service provider where each `{Provider}MigrationRunner` resolves independently; the squash CLI's `--provider` flag selects which typed runner to invoke. The base `MigrationRunner` resolution still throws in multi-provider hosts.
 
 ## Decisions

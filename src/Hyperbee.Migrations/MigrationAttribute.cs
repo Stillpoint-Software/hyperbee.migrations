@@ -14,20 +14,19 @@ public class MigrationAttribute : Attribute
     /// Explicit set of prior migration versions this migration replaces (squash).
     /// Empty for regular migrations. When non-empty, the migration is recognized
     /// as a squash and is recorded with <see cref="MigrationRecordKind.Squash"/>
-    /// per ADR-0019. Combine with <see cref="ReplacesRange"/> to express
-    /// contiguous ranges concisely; the union of both forms is resolved against
-    /// the assembly's actual <see cref="MigrationAttribute"/>-decorated types
-    /// at discovery time.
+    /// per ADR-0019. Each one is taken as written, whether or not a migration with that
+    /// version is still in the assembly. Use this form when the originals will be deleted.
+    /// Can be combined with <see cref="ReplacesRange"/>.
     /// </summary>
     public long[] Replaces { get; set; } = Array.Empty<long>();
 
     /// <summary>
     /// Range syntax for the replaced version set, e.g. <c>"1000-1500, 1700, 1800-1850"</c>.
     /// Each comma-separated term is either a single version or an inclusive
-    /// <c>start-end</c> range. Resolved against the assembly's actual
-    /// <see cref="MigrationAttribute"/>-decorated types at discovery time;
-    /// any version named here that doesn't correspond to a discovered migration
-    /// raises <see cref="MigrationLoadException"/>.
+    /// <c>start-end</c> range. A range stands for the migrations between its ends that are
+    /// in the assembly, so gaps in the numbering are fine. When it holds none, because the
+    /// originals were deleted, the runner raises <see cref="MigrationLoadException"/>: list
+    /// the versions in <see cref="Replaces"/> instead.
     /// </summary>
     public string ReplacesRange { get; set; }
 

@@ -33,10 +33,8 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 /// policy-only.
 /// </para>
 /// </remarks>
-public sealed class CouchbaseSquashVerifier : ISquashVerifier
+public sealed class CouchbaseSquashVerifier
 {
-    public string ProviderId => CouchbaseTopologySignature.ProviderIdValue;
-
     private readonly CouchbaseSnapshotCanonicalizer _canonicalizer;
 
     /// <summary>
@@ -55,13 +53,13 @@ public sealed class CouchbaseSquashVerifier : ISquashVerifier
     }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        CouchbaseSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not CouchbaseSquashGenerationContext cbContext )
+        if ( context == null )
             return new VerificationResult.Failed(
-                Detail: $"CouchbaseSquashVerifier requires CouchbaseSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`).",
+                "CouchbaseSquashVerifier requires a CouchbaseSquashGenerationContext.",
                 DiffSummary: "" );
 
         if ( CaptureFromGeneratedAsync == null )
@@ -90,7 +88,7 @@ public sealed class CouchbaseSquashVerifier : ISquashVerifier
 
             // Capture A: re-apply the historical migration range up to the
             // squash's upper bound against a fresh ephemeral cluster.
-            var snapshotA = await cbContext.CaptureSnapshotAsync(
+            var snapshotA = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "verifier-snapshot-A",
                     UpToVersion: upperBound,
