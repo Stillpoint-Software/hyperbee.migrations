@@ -1,174 +1,106 @@
-﻿using System.Text;
-using MongoDB.Bson;
+﻿using MongoDB.Bson;
 using MongoDB.Bson.IO;
 using MongoDB.Driver;
 
 namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 
 /// <summary>
-/// Production capture helper that turns a live <see cref="IMongoClient"/>
-/// into the section-headered snapshot blob consumed by
-/// <see cref="MongoDBSnapshotCanonicalizer"/> and
-/// <see cref="IntrospectionSnapshotStrategy"/>.
+/// Reads the structure of a MongoDB server as the statements that build it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Probes the cluster for structural state: <c>listCollections</c> for the
-/// per-collection options (type, validator, time-series settings, capped
-/// flags), then per-collection <c>indexes</c> for the index set. Result
-/// is assembled as a UTF-8 string with section headers
-/// (<c>[collections]</c>, <c>[indexes]</c>) keyed by collection name.
+/// Each collection, view and index is one <c>RUN COMMAND</c> statement, which the migration
+/// runner can execute. Two servers have the same structure when the statements are the same.
 /// </para>
 /// <para>
-/// BSON-to-JSON serialization uses
-/// <see cref="JsonOutputMode.CanonicalExtendedJson"/> so MongoDB-specific
-/// types (ObjectId, BinData, Decimal128, BsonDateTime) round-trip
-/// losslessly via the Extended JSON v2 spec. The canonicalizer downstream
-/// treats the result as opaque JSON strings (BSON content rides through
-/// per the OpenSearch precedent established in Task 2.0 painless spike).
-/// </para>
-/// <para>
-/// System collections (<c>system.*</c>) are filtered out by default --
-/// the ledger collection itself, MongoDB internal collections
-/// (<c>system.indexes</c>, <c>system.namespaces</c>, etc.), and the
-/// implicit <c>_id_</c> index are operational infrastructure, not
-/// migration-managed state.
+/// The commands are in canonical Extended JSON, which keeps every BSON type. The order of keys
+/// is kept too: it is part of a compound index.
 /// </para>
 /// </remarks>
 public static class MongoDBSnapshotCapture
 {
+    private static readonly string[] ServerDatabases = ["admin", "config", "local"];
+
+    private static readonly JsonWriterSettings Json = new() { OutputMode = JsonOutputMode.CanonicalExtendedJson };
+
     /// <summary>
-    /// Captures the structural state of the supplied database as a section-
-    /// headered snapshot blob suitable for
-    /// <see cref="MongoDBSnapshotCanonicalizer.Canonicalize"/>.
+    /// Reads every database except the server's own. A migration can write to any of them.
     /// </summary>
-    public static async Task<string> CaptureAsync(
-        IMongoClient client,
-        string databaseName,
-        CancellationToken cancellationToken = default )
+    public static async Task<IReadOnlyList<string>> CaptureAsync( IMongoClient client, CancellationToken cancellationToken = default )
     {
         if ( client == null )
             throw new ArgumentNullException( nameof( client ) );
-        if ( string.IsNullOrWhiteSpace( databaseName ) )
-            throw new ArgumentException( "Database name is required.", nameof( databaseName ) );
 
-        cancellationToken.ThrowIfCancellationRequested();
+        using var cursor = await client.ListDatabaseNamesAsync( cancellationToken ).ConfigureAwait( false );
+        var names = await cursor.ToListAsync( cancellationToken ).ConfigureAwait( false );
 
-        var database = client.GetDatabase( databaseName );
+        var statements = new List<string>();
+        foreach ( var name in names.Except( ServerDatabases ).OrderBy( name => name, StringComparer.Ordinal ) )
+            statements.AddRange( await CaptureAsync( client.GetDatabase( name ), cancellationToken ).ConfigureAwait( false ) );
 
-        // listCollections per database. Returns one BsonDocument per
-        // collection with shape:
-        //   { name, type, options, info, idIndex }
-        // Capture the full document; the canonicalizer strips ephemeral
-        // sub-fields (uuid, readOnly, v, ns) at every nesting level.
-        using var collectionsCursor = await database
-            .ListCollectionsAsync( cancellationToken: cancellationToken )
-            .ConfigureAwait( false );
+        return statements;
+    }
 
-        var collectionDocs = await collectionsCursor.ToListAsync( cancellationToken ).ConfigureAwait( false );
+    private static async Task<IReadOnlyList<string>> CaptureAsync( IMongoDatabase database, CancellationToken cancellationToken )
+    {
+        using var cursor = await database.ListCollectionsAsync( cancellationToken: cancellationToken ).ConfigureAwait( false );
+        var collections = await cursor.ToListAsync( cancellationToken ).ConfigureAwait( false );
 
-        var collections = new SortedDictionary<string, BsonDocument>( StringComparer.Ordinal );
-        var indexes = new SortedDictionary<string, BsonArray>( StringComparer.Ordinal );
+        var creates = new List<string>();
+        var indexes = new List<string>();
 
-        foreach ( var doc in collectionDocs )
+        foreach ( var collection in collections.OrderBy( doc => doc["name"].AsString, StringComparer.Ordinal ) )
         {
-            if ( !doc.TryGetValue( "name", out var nameValue ) || !nameValue.IsString )
+            var name = collection["name"].AsString;
+
+            // the server makes these itself, for views and time series
+            if ( name.StartsWith( "system.", StringComparison.Ordinal ) )
                 continue;
 
-            var collectionName = nameValue.AsString;
+            creates.Add( CreateCollection( database.DatabaseNamespace.DatabaseName, collection ) );
 
-            // Skip system collections -- operational infrastructure, not
-            // migration-managed state. Filtering at the capture layer keeps
-            // the canonical output meaningful regardless of which provider
-            // collections happen to live in the operator's database.
-            if ( collectionName.StartsWith( "system.", StringComparison.Ordinal ) )
+            // a view has no indexes, and the server refuses to list them
+            if ( collection.GetValue( "type", "collection" ) == "view" )
                 continue;
 
-            // Strip the per-collection "name" field; the dictionary key
-            // already holds it. The remaining document is the collection's
-            // structural metadata.
-            var collectionMetadata = doc.DeepClone().AsBsonDocument;
-            collectionMetadata.Remove( "name" );
-            collections[collectionName] = collectionMetadata;
+            using var indexCursor = await database.GetCollection<BsonDocument>( name ).Indexes
+                .ListAsync( cancellationToken ).ConfigureAwait( false );
 
-            // Capture indexes for each collection. Filter the implicit
-            // _id_ index -- it's automatic on every collection and adds
-            // noise to the canonical diff. Operators can override by
-            // recording their own custom _id_ index if needed.
-            cancellationToken.ThrowIfCancellationRequested();
-            var collection = database.GetCollection<BsonDocument>( collectionName );
-            using var indexCursor = await collection.Indexes.ListAsync( cancellationToken )
-                .ConfigureAwait( false );
-            var indexDocs = await indexCursor.ToListAsync( cancellationToken ).ConfigureAwait( false );
-
-            var indexArray = new BsonArray();
-            foreach ( var indexDoc in indexDocs.OrderBy( d => d.TryGetValue( "name", out var n ) && n.IsString ? n.AsString : "", StringComparer.Ordinal ) )
+            foreach ( var index in (await indexCursor.ToListAsync( cancellationToken ).ConfigureAwait( false ))
+                .OrderBy( doc => doc["name"].AsString, StringComparer.Ordinal ) )
             {
-                if ( indexDoc.TryGetValue( "name", out var ixName ) && ixName.IsString
-                     && string.Equals( ixName.AsString, "_id_", StringComparison.Ordinal ) )
-                    continue;
-                indexArray.Add( indexDoc );
+                // every collection gets this one with its creation
+                if ( index["name"] != "_id_" )
+                    indexes.Add( CreateIndex( database.DatabaseNamespace.DatabaseName, name, index ) );
             }
-            if ( indexArray.Count > 0 )
-                indexes[collectionName] = indexArray;
         }
 
-        return ComposeBlob( databaseName, collections, indexes );
+        return [.. creates, .. indexes];
     }
 
-    /// <summary>
-    /// Assembles the section-headered snapshot blob from sorted collection
-    /// + index dictionaries. Exposed for callers that already hold captured
-    /// data (test fixtures, custom harnesses).
-    /// </summary>
-    public static string ComposeBlob(
-        string databaseName,
-        IReadOnlyDictionary<string, BsonDocument> collections,
-        IReadOnlyDictionary<string, BsonArray> indexes )
+    /// <param name="database">The database name.</param>
+    /// <param name="collection">An entry of <c>listCollections</c>.</param>
+    internal static string CreateCollection( string database, BsonDocument collection )
     {
-        if ( collections == null )
-            throw new ArgumentNullException( nameof( collections ) );
-        if ( indexes == null )
-            throw new ArgumentNullException( nameof( indexes ) );
-
-        var sb = new StringBuilder();
-        sb.Append( "# mongodb-snapshot v1\n" );
-        sb.Append( "# database: " ).Append( databaseName ?? "" ).Append( '\n' );
-        sb.Append( '\n' );
-
-        // [collections] section: BsonDocument with collection names as keys.
-        if ( collections.Count > 0 )
-        {
-            sb.Append( "[collections]\n" );
-            var collectionsDoc = new BsonDocument();
-            foreach ( var (name, meta) in collections.OrderBy( kv => kv.Key, StringComparer.Ordinal ) )
-                collectionsDoc[name] = meta;
-            sb.Append( ToCanonicalJson( collectionsDoc ) ).Append( '\n' );
-            sb.Append( '\n' );
-        }
-
-        // [indexes] section: BsonDocument keyed by collection name -> index array.
-        if ( indexes.Count > 0 )
-        {
-            sb.Append( "[indexes]\n" );
-            var indexesDoc = new BsonDocument();
-            foreach ( var (name, indexArr) in indexes.OrderBy( kv => kv.Key, StringComparer.Ordinal ) )
-                indexesDoc[name] = indexArr;
-            sb.Append( ToCanonicalJson( indexesDoc ) ).Append( '\n' );
-            sb.Append( '\n' );
-        }
-
-        return sb.ToString();
+        var command = new BsonDocument( "create", collection["name"] );
+        command.AddRange( collection.GetValue( "options", new BsonDocument() ).AsBsonDocument );
+        return RunCommand( database, command );
     }
 
-    private static string ToCanonicalJson( BsonDocument document )
+    /// <param name="database">The database name.</param>
+    /// <param name="collection">The collection name.</param>
+    /// <param name="index">An entry of <c>listIndexes</c>.</param>
+    internal static string CreateIndex( string database, string collection, BsonDocument index )
     {
-        // CanonicalExtendedJson is the round-trippable form per Extended
-        // JSON v2: ObjectId -> {"$oid":...}, Date -> {"$date":...}, etc.
-        // The canonicalizer treats the result as opaque JSON content.
-        return document.ToJson( new JsonWriterSettings
+        // the server chooses the index format, and old servers add the namespace
+        var definition = new BsonDocument( index.Where( element => element.Name is not ("v" or "ns") ) );
+        return RunCommand( database, new BsonDocument
         {
-            OutputMode = JsonOutputMode.CanonicalExtendedJson
+            { "createIndexes", collection },
+            { "indexes", new BsonArray { definition } }
         } );
     }
+
+    private static string RunCommand( string database, BsonDocument command ) =>
+        $"RUN COMMAND ON `{database}` {command.ToJson( Json )}";
 }

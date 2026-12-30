@@ -8,28 +8,13 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Per Phase 3 reconciliation, mature environments auto-mark the squash row
-/// without running its body — the squash body is consumed only on fresh
-/// installs (per ADR-0019 ApplyMode.Fresh path). For fresh installs, the
-/// canonical snapshot B (full schema at the squash's upper bound) is the
-/// correct re-create script.
+/// An environment that already has the replaced migrations skips the squash body. A new database
+/// runs it after the migrations that come before the range. So the body is the difference between
+/// two snapshots: the ledger and the earlier migrations, and the same with the range applied.
 /// </para>
 /// <para>
-/// V1 happy path:
-/// <list type="number">
-///   <item>Capture topology from the operator's live ledger DB.</item>
-///   <item>Capture snapshot B (apply migrations through the upper bound) via the
-///         injected <see cref="PostgresSquashGenerationContext.CaptureSnapshotAsync"/>.</item>
-///   <item>Canonicalize via <see cref="PostgresSnapshotCanonicalizer"/>.</item>
-///   <item>Classify each statement; collect non-determinism diagnostics via
-///         <see cref="PostgresDataOpClassifier"/>.</item>
-///   <item>Emit the canonicalized snapshot B as the squash body, plus
-///         <c>setval(...)</c> entries for any captured sequence last_values.</item>
-///   <item>Return <see cref="SquashGenerationResult.Generated"/> with content,
-///         the resolved Replaces set, and the captured topology.</item>
-/// </list>
-/// Snapshot A capture (residual head) is reserved for the verification round
-/// (Phase 7) and is not emitted by this strategy directly.
+/// The squash carries schema, not rows, and it can only add. A range that changes or drops
+/// something from an earlier migration is refused.
 /// </para>
 /// </remarks>
 public sealed class PgDumpSnapshotStrategy
@@ -82,19 +67,18 @@ public sealed class PgDumpSnapshotStrategy
                 return new SquashGenerationResult.Failed(
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
-            // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await context.CaptureSnapshotAsync(
-                new SnapshotCaptureRequest(
-                    Label: "snapshot-B",
-                    UpToVersion: upperBound,
-                    RequiredTopology: topology ),
+            var before = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-A", replaces[0] - 1, topology ),
                 cancellationToken ).ConfigureAwait( false );
 
-            // Canonicalize. CONCURRENTLY refusal is enforced inside the canonicalizer.
-            string canonicalized;
+            var after = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-B", replaces[^1], topology ),
+                cancellationToken ).ConfigureAwait( false );
+
+            string content;
             try
             {
-                canonicalized = _canonicalizer.Canonicalize( captureResult.DumpText );
+                content = PostgresSnapshotScript.Difference( before, after );
             }
             catch ( MigrationException ex )
             {
@@ -105,7 +89,7 @@ public sealed class PgDumpSnapshotStrategy
             // populate the Generated.Diagnostics list so the CLI can surface
             // them.
             var diagnostics = new List<string>();
-            var statements = PostgresStatementSplitter.Split( canonicalized );
+            var statements = PostgresSnapshotCanonicalizer.Statements( content );
             foreach ( var statementText in statements )
             {
                 var ddl = PostgresStatementClassifier.Classify( statementText );
@@ -122,17 +106,10 @@ public sealed class PgDumpSnapshotStrategy
                         statementText.Substring( 0, Math.Min( 80, statementText.Length ) ).Replace( '\n', ' ' ) );
             }
 
-            // Append sequence setval block (per A6 Phase 6 task spec). One
-            // setval per captured sequence, in deterministic name order so the
-            // emitted content is byte-stable across re-runs.
-            var content = canonicalized;
-            if ( captureResult.SequenceLastValues is { Count: > 0 } seqs )
+            if ( content.Length == 0 )
             {
-                var setvalBlock = string.Join(
-                    Environment.NewLine,
-                    seqs.OrderBy( kv => kv.Key, StringComparer.Ordinal )
-                        .Select( kv => $"SELECT setval('{kv.Key}', {kv.Value}, true);" ) );
-                content = content.TrimEnd( '\n' ) + "\n\n-- Sequence post-emission\n" + setvalBlock + "\n";
+                diagnostics.Add( "[Empty] the range leaves the schema as it found it, so the squash body has no statements." );
+                content = "-- The squashed migrations made no schema changes.\n";
             }
 
             // Final canonical-emission pass (for ADR-0022 script-form output).

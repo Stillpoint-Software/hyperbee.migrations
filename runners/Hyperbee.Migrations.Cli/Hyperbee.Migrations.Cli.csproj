@@ -23,6 +23,15 @@
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
+  <!--
+    The providers bring System.Text.Json 11 and its companions. Without them here, a migration
+    project loads those next to the tool's own version 10, and the two do not fit together:
+    Docker.DotNet then fails with a MissingMethodException. .NET 11 already has them.
+  -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>Hyperbee.Migrations.Cli.Tests</_Parameter1>

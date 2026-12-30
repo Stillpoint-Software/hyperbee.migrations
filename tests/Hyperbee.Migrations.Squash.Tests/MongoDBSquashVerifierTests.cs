@@ -16,21 +16,8 @@ namespace Hyperbee.Migrations.Squash.Tests;
 [TestClass]
 public class MongoDBSquashVerifierTests
 {
-    private const string SnapshotBlob = """
-        [collections]
-        {"users": {"type": "collection"}}
-
-        [indexes]
-        {"users": [{"key": {"email": 1}, "name": "idx_email"}]}
-        """;
-
-    private const string DivergentSnapshotBlob = """
-        [collections]
-        {"users": {"type": "collection"}}
-
-        [indexes]
-        {"users": [{"key": {"phone": 1}, "name": "idx_phone"}]}
-        """;
+    private static readonly string[] Snapshot = ["create users", "create index idx_email"];
+    private static readonly string[] DivergentSnapshot = ["create users", "create index idx_phone"];
 
     private static MongoDBTopologySignature SyntheticTopology() => new()
     {
@@ -45,7 +32,7 @@ public class MongoDBSquashVerifierTests
         StorageEngine = "wiredTiger"
     };
 
-    private static MongoDBSquashGenerationContext MakeContext( string captureBlob = SnapshotBlob )
+    private static MongoDBSquashGenerationContext MakeContext( string[] statements = null )
     {
         var client = Substitute.For<IMongoClient>();
 
@@ -54,7 +41,7 @@ public class MongoDBSquashVerifierTests
             squashVersion: 2000,
             client: client,
             databaseName: "appdb",
-            captureSnapshotAsync: ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( captureBlob ) ) );
+            captureSnapshotAsync: ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( statements ?? Snapshot ) ) );
     }
 
     private static SquashGenerationResult.Generated MakeGenerated(
@@ -63,7 +50,7 @@ public class MongoDBSquashVerifierTests
     {
         return new SquashGenerationResult.Generated(
             Content: content,
-            Kind: ContentKind.CanonicalJson,
+            Kind: ContentKind.SqlText,
             Encoding: ContentEncoding.Utf8,
             Replaces: replaces ?? new long[] { 1000, 2000 },
             Diagnostics: Array.Empty<string>(),
@@ -71,16 +58,9 @@ public class MongoDBSquashVerifierTests
     }
 
     [TestMethod]
-    public void Constructor_NullCanonicalizer_Throws()
-    {
-        Action act = () => new MongoDBSquashVerifier( null );
-        act.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-    }
-
-    [TestMethod]
     public async Task VerifyAsync_MissingCaptureDelegate_ReturnsFailed()
     {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() );
+        var verifier = new MongoDBSquashVerifier();
 
         var result = await verifier.VerifyAsync( MakeContext(), MakeGenerated() );
 
@@ -91,9 +71,9 @@ public class MongoDBSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_NullGenerated_ReturnsFailed()
     {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
+        var verifier = new MongoDBSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
         var result = await verifier.VerifyAsync( MakeContext(), generated: null );
@@ -105,9 +85,9 @@ public class MongoDBSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_EmptyReplaces_ReturnsFailed()
     {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
+        var verifier = new MongoDBSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
         var result = await verifier.VerifyAsync( MakeContext(), MakeGenerated( replaces: Array.Empty<long>() ) );
@@ -119,12 +99,12 @@ public class MongoDBSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_MatchingSnapshots_ReturnsSuccess()
     {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
+        var verifier = new MongoDBSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Success>();
         var success = (VerificationResult.Success) result;
@@ -135,12 +115,12 @@ public class MongoDBSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_DivergentSnapshots_ReturnsFailedWithDiff()
     {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
+        var verifier = new MongoDBSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( DivergentSnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( DivergentSnapshot ) )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Failed>();
         var failed = (VerificationResult.Failed) result;
@@ -151,47 +131,14 @@ public class MongoDBSquashVerifierTests
     }
 
     [TestMethod]
-    public async Task VerifyAsync_EphemeralDifferenceOnly_ReturnsSuccess()
-    {
-        // Two captures whose ONLY difference is in ephemeral fields
-        // (uuid, v) must canonicalize identically -> Success. Critical
-        // for verification rounds where the A and B containers have
-        // different server-generated UUIDs.
-        const string blobA = """
-            [collections]
-            {"users": {"info": {"uuid": "uuid-aaa"}, "type": "collection"}}
-
-            [indexes]
-            {"users": [{"v": 1, "key": {"email": 1}, "name": "idx_email"}]}
-            """;
-
-        const string blobB = """
-            [collections]
-            {"users": {"info": {"uuid": "uuid-bbb"}, "type": "collection"}}
-
-            [indexes]
-            {"users": [{"v": 2, "key": {"email": 1}, "name": "idx_email"}]}
-            """;
-
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
-        {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( blobB ) )
-        };
-
-        var result = await verifier.VerifyAsync( MakeContext( blobA ), MakeGenerated() );
-
-        result.Should().BeOfType<VerificationResult.Success>();
-    }
-
-    [TestMethod]
     public async Task VerifyAsync_CaptureThrows_ReturnsFailedWithCause()
     {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
+        var verifier = new MongoDBSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => throw new InvalidOperationException( "container exploded" )
+            CaptureFromGeneratedAsync = ( _, _ ) => throw new InvalidOperationException( "container exploded" )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Failed>();
         var failed = (VerificationResult.Failed) result;
@@ -205,12 +152,12 @@ public class MongoDBSquashVerifierTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
+        var verifier = new MongoDBSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, ct ) =>
+            CaptureFromGeneratedAsync = ( _, ct ) =>
             {
                 ct.ThrowIfCancellationRequested();
-                return Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( Snapshot ) );
             }
         };
 
@@ -222,7 +169,7 @@ public class MongoDBSquashVerifierTests
             captureSnapshotAsync: ( _, ct ) =>
             {
                 ct.ThrowIfCancellationRequested();
-                return Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( Snapshot ) );
             } );
 
         Func<Task> act = async () => await verifier.VerifyAsync( ctx, MakeGenerated(), cts.Token );
