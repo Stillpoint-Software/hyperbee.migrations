@@ -53,12 +53,10 @@ public sealed class OpenSearchSquashProvider : ISquashProvider
         // shape so the strategy + topology probe see byte-for-byte identical
         // SDK behavior whether invoked from the test container or the CLI
         // provider. DefaultIndex avoids the "Index name is null for the given
-        // type" SDK error path on the typed surface; the squash codegen only
-        // walks the migration ledger from the typed surface so "migrations"
-        // is a reasonable default.
+        // type" SDK error path on the typed surface.
         var liveSettings = new ConnectionSettings( new Uri( context.ConnectionString ) )
             .DisableDirectStreaming()
-            .DefaultIndex( "migrations" );
+            .DefaultIndex( OpenSearchMigrationOptions.DefaultLedgerIndex );
         var liveClient = new OpenSearchClient( liveSettings );
 
         var ctx = new OpenSearchSquashGenerationContext(
@@ -67,12 +65,24 @@ public sealed class OpenSearchSquashProvider : ISquashProvider
             client: liveClient,
             captureSnapshotAsync: ( req, ct ) => capture.CaptureAsync( req, image, ct ) );
 
-        var canonicalizer = new OpenSearchSnapshotCanonicalizer();
-        var dataOpClassifier = new OpenSearchDataOpClassifier();
-        var strategy = new RestStateDiffStrategy( canonicalizer, dataOpClassifier );
-
-        return await strategy.GenerateAsync( ctx, context.Descriptors, context.Options )
+        var result = await new RestStateDiffStrategy()
+            .GenerateAsync( ctx, context.Descriptors, context.Options, cancellationToken )
             .ConfigureAwait( false );
+
+        if ( result is not SquashGenerationResult.Generated generated || context.Options?.SkipVerifyForTestingOnly == true )
+            return result;
+
+        // The verifier runs the original migrations again, so a migration that builds something
+        // different each time is caught too.
+        var verifier = new OpenSearchSquashVerifier
+        {
+            CaptureFromGeneratedAsync = ( squash, ct ) => capture.CaptureFromGeneratedAsync( squash, image, ct )
+        };
+        var verification = await verifier.VerifyAsync( ctx, generated, cancellationToken ).ConfigureAwait( false );
+
+        return verification is VerificationResult.Failed failed
+            ? new SquashGenerationResult.Failed( $"{failed.Detail}\n{failed.DiffSummary}".TrimEnd(), failed.Cause )
+            : generated;
     }
 
     public IReadOnlyList<MigrationSourceVerdict> ScanSource( string sourceDirectory )
@@ -99,12 +109,11 @@ public sealed class OpenSearchSquashProvider : ISquashProvider
         CancellationToken cancellationToken )
     {
         // RB-3: read ledger index name from per-environment overrides.
-        // Default matches OpenSearchMigrationOptions: `migrations`.
         var ledgerIndex = providerOptions != null
             && providerOptions.TryGetValue( "ledger-index", out var idx )
             && !string.IsNullOrWhiteSpace( idx )
             ? idx
-            : "migrations";
+            : OpenSearchMigrationOptions.DefaultLedgerIndex;
 
         var settings = new ConnectionSettings( new Uri( liveConnectionString ) );
         var client = new OpenSearchClient( settings );
@@ -159,16 +168,13 @@ public sealed class OpenSearchSquashProvider : ISquashProvider
     {
         ArgumentNullException.ThrowIfNull( host );
 
-        var ctx = new MigrationHostContext( endpoint.ToString() )
-        {
-            OverrideOptions = opts => opts.ToVersion = upToVersion
-        };
+        var ctx = new MigrationHostContext( endpoint.ToString() );
 
         var serviceProvider = await host.ConfigureAsync( ctx, cancellationToken ).ConfigureAwait( false );
         try
         {
-            var runner = serviceProvider.GetRequiredService<OpenSearchMigrationRunner>();
-            await runner.RunAsync( cancellationToken ).ConfigureAwait( false );
+            SquashSnapshot.StopAt( serviceProvider.GetRequiredService<OpenSearchMigrationOptions>(), upToVersion );
+            await serviceProvider.GetRequiredService<OpenSearchMigrationRunner>().RunAsync( cancellationToken ).ConfigureAwait( false );
         }
         finally
         {

@@ -2,66 +2,30 @@
 using Hyperbee.Migrations.Squash;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using OpenSearch.Client;
 
 namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
 
 /// <summary>
-/// OpenSearch squash strategy that captures cluster state via REST probes
-/// (per ADR-0019). Uses the resolved ISM endpoint prefix
-/// (<c>_plugins/_ism</c> or <c>_opendistro/_ism</c>) from the captured
-/// <see cref="OpenSearchTopologySignature"/>.
+/// Generates a OpenSearch squash from the REST API (per ADR-0019).
 /// </summary>
 /// <remarks>
 /// <para>
-/// V1 happy path (mirrors the Aerospike <c>InfoSnapshotStrategy</c> shape):
-/// <list type="number">
-///   <item>Validate the context is <see cref="OpenSearchSquashGenerationContext"/>
-///         and the descriptor set is non-empty.</item>
-///   <item>Capture topology (cluster version, distribution, plugin matrix,
-///         ISM endpoint prefix) from the operator's live cluster.</item>
-///   <item>Compute bounds + sorted Replaces from descriptors.</item>
-///   <item>Capture snapshot B via the injected
-///         <see cref="OpenSearchSquashGenerationContext.CaptureSnapshotAsync"/>
-///         delegate. The capture function applies migrations through the upper
-///         bound against an ephemeral cluster, then calls
-///         <see cref="OpenSearchSnapshotCapture.CaptureAsync"/> with the
-///         resolved ISM prefix.</item>
-///   <item>Canonicalize via <see cref="OpenSearchSnapshotCanonicalizer"/>.</item>
-///   <item>Return <see cref="SquashGenerationResult.Generated"/> with content,
-///         resolved Replaces, captured topology, and any collected diagnostics.</item>
-/// </list>
+/// An environment that already has the replaced migrations skips the squash body. A new database
+/// runs it after the migrations that come before the range. So the body is the difference between
+/// two snapshots: the ledger and the earlier migrations, and the same with the range applied.
 /// </para>
 /// <para>
-/// V3.0 emits the section-headered canonical form as <see cref="ContentKind.CanonicalJson"/>
-/// content. The canonicalizer's output is the embeddable form -- per Task 2.0
-/// spike, no separate "script-form" emission is required because painless
-/// preservation makes the canonical form operator-applyable via the CLI's
-/// apply path. A richer <c>WITH BODY @path</c> script emission is a Phase 5
-/// polish item if operator feedback warrants.
-/// </para>
-/// <para>
-/// <b>MigrationSourceRoot gate</b>: per Aerospike Phase 1 Sev 1 D, the
-/// strategy exposes a <see cref="MigrationSourceRoot"/> init-property that
-/// (when set) drives a Roslyn-based migration source scan refusing squash
-/// generation if any <c>[Migration]</c>-attributed class contains data ops
-/// without an explicit annotation. The OpenSearch scanner ships in Task 2.7;
-/// until then, the property defaults to null and the gate is skipped.
+/// The squash carries structure, not documents, and it can only add. A range that changes or drops
+/// something from an earlier migration is refused, and so is one that adds something the statement
+/// grammar has no form for, such as a data stream or a stored script.
 /// </para>
 /// </remarks>
 public sealed class RestStateDiffStrategy
 {
-    private readonly OpenSearchSnapshotCanonicalizer _canonicalizer;
-    private readonly OpenSearchDataOpClassifier _dataOpClassifier;
     private readonly ILogger<RestStateDiffStrategy> _logger;
 
-    public RestStateDiffStrategy(
-        OpenSearchSnapshotCanonicalizer canonicalizer,
-        OpenSearchDataOpClassifier dataOpClassifier,
-        ILogger<RestStateDiffStrategy>? logger = null )
+    public RestStateDiffStrategy( ILogger<RestStateDiffStrategy>? logger = null )
     {
-        _canonicalizer = canonicalizer ?? throw new ArgumentNullException( nameof( canonicalizer ) );
-        _dataOpClassifier = dataOpClassifier ?? throw new ArgumentNullException( nameof( dataOpClassifier ) );
         _logger = logger ?? NullLogger<RestStateDiffStrategy>.Instance;
     }
 
@@ -93,11 +57,9 @@ public sealed class RestStateDiffStrategy
         {
             // Source-scan refusal gate (ADR-0019 A5). When MigrationSourceRoot
             // is set, walk the migration assemblies' source tree and refuse
-            // generation if any class extending Migration looks like a data
-            // op (uses _client.Index*/Update*/Delete*/Bulk*/Reindex* or has
-            // a flagged non-determinism call site) without an explicit
-            // annotation. Runs BEFORE topology capture so a refused squash
-            // does not spin up an unnecessary cluster probe.
+            // generation if any class extending Migration looks like a data op
+            // without an explicit annotation. Runs BEFORE topology capture so
+            // a refused squash does not waste a cluster probe.
             if ( !string.IsNullOrWhiteSpace( MigrationSourceRoot ) )
             {
                 var verdicts = OpenSearchMigrationSourceScanner.Scan( MigrationSourceRoot );
@@ -116,9 +78,7 @@ public sealed class RestStateDiffStrategy
             }
 
             // Topology: capture from the live cluster so the squash carries
-            // the operator's actual version + distribution + plugin matrix.
-            // Topology capture also resolves the ISM endpoint prefix that
-            // the snapshot capture delegate needs.
+            // the operator's actual version + distribution + plugins.
             var topology = await OpenSearchTopologySignature
                 .CaptureAsync( context.Client, cancellationToken )
                 .ConfigureAwait( false );
@@ -127,7 +87,6 @@ public sealed class RestStateDiffStrategy
             var lowerBound = options?.LowerBound ?? descriptors.Min( d => d.Attribute.Version );
             var upperBound = options?.UpperBound ?? descriptors.Max( d => d.Attribute.Version );
 
-            // The set of versions this squash subsumes.
             var replaces = descriptors
                 .Where( d => d.Attribute.Version >= lowerBound && d.Attribute.Version <= upperBound )
                 .Select( d => d.Attribute.Version )
@@ -138,47 +97,45 @@ public sealed class RestStateDiffStrategy
                 return new SquashGenerationResult.Failed(
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
-            // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await context.CaptureSnapshotAsync(
-                new SnapshotCaptureRequest(
-                    Label: "snapshot-B",
-                    UpToVersion: upperBound,
-                    RequiredTopology: topology ),
+            var before = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-A", replaces[0] - 1, topology ),
                 cancellationToken ).ConfigureAwait( false );
 
-            if ( captureResult == null || string.IsNullOrEmpty( captureResult.SnapshotBlob ) )
-                return new SquashGenerationResult.Failed(
-                    "Snapshot capture returned empty blob. Verify the capture delegate produced section content." );
+            var after = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-B", replaces[^1], topology ),
+                cancellationToken ).ConfigureAwait( false );
 
-            // Canonicalize.
-            string canonicalized;
+            string content;
             try
             {
-                canonicalized = _canonicalizer.Canonicalize( captureResult.SnapshotBlob );
+                var added = SquashSnapshot.Added( before.Statements, after.Statements );
+                var unsupported = added.Where( x => x.StartsWith( OpenSearchSnapshotCapture.Unsupported, StringComparison.Ordinal ) ).ToArray();
+                if ( unsupported.Length > 0 )
+                    return new SquashGenerationResult.Failed(
+                        "The range adds something that the squash has no statement for. Create it in a migration outside the range: " +
+                        string.Join( " | ", unsupported.Select( x => x[OpenSearchSnapshotCapture.Unsupported.Length..] ) ) );
+
+                content = SquashSnapshot.ToScript( added );
             }
             catch ( MigrationException ex )
             {
                 return new SquashGenerationResult.Failed( ex.Message, ex );
             }
 
-            // Diagnostic pass for OpenSearch is intentionally minimal in v3.0.
-            // The canonical form is JSON (not statement-form), so there is no
-            // per-statement classification to run. Phase 5 polish may add a
-            // structural walk that flags painless containing non-deterministic
-            // sources (e.g., `Math.random()`, `Instant.now()`) but the data-op
-            // classifier is consulted only at the source-scanner gate above.
             var diagnostics = new List<string>();
-
-            // Final canonical-emission pass.
-            var emitted = _canonicalizer.EmitScript( canonicalized );
+            if ( content.Length == 0 )
+            {
+                diagnostics.Add( "[Empty] the range leaves the structure as it found it, so the squash body has no statements." );
+                content = "-- The squashed migrations made no structural changes.\n";
+            }
 
             _logger.LogInformation(
                 "OpenSearch squash generated: range [{Lower}..{Upper}], {ReplaceCount} migration(s) replaced, {Length} bytes",
-                lowerBound, upperBound, replaces.Length, emitted.Length );
+                lowerBound, upperBound, replaces.Length, content.Length );
 
             return new SquashGenerationResult.Generated(
-                Content: emitted,
-                Kind: ContentKind.CanonicalJson,
+                Content: content,
+                Kind: ContentKind.SqlText,
                 Encoding: ContentEncoding.Utf8,
                 Replaces: replaces,
                 Diagnostics: diagnostics,
