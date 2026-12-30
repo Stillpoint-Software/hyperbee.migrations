@@ -82,7 +82,7 @@ Set everything else in code, or use the standalone runner.
 }
 ```
 
-The lock times are in seconds. **The file in the repository sets `Lock:Enabled` to `false`, but the runner takes the lock anyway**, and then needs a lock name that it doesn't get. Set it to `true`.
+The lock times are in seconds. **The file in the repository sets `Lock:Enabled` to `false`.** Set it to `true` if more than one runner can start at the same time.
 
 Command-line flags override the file:
 

@@ -125,23 +125,11 @@ public class CouchbaseResourceRunner<TMigration>
 
     public async Task DocumentsFromAsync( string[] resourcePaths, TimeSpan? timeout, CancellationToken cancellationToken = default )
     {
-        // resourcePath => name/bucket[/scope]/collection
+        // resourcePath => bucket[/scope]/collection
 
         static DocumentItem CreateDocumentItem( string resourcePath, JsonNode node, JsonSerializerOptions options )
         {
-            // validate resource path and split into bucket, scope and collection parts
-
-            var resourceParts = resourcePath.Split( '.', '/' );
-            var count = resourceParts.Length;
-
-            if ( count < 2 || count > 4 )
-                throw new ArgumentException( "Invalid resource path. Path must be in the form 'name/bucket[/scope]/collection'.", nameof( resourcePaths ) );
-
-            var bucketName = resourceParts[0];
-            var scopeName = count == 4 ? resourceParts[^2] : DefaultName;
-            var collectionName = resourceParts[^1];
-
-            var keyspace = new KeyspaceRef( default, bucketName, scopeName, collectionName );
+            var keyspace = ParseDocumentPath( resourcePath );
 
             // read document data and extract id
 
@@ -203,6 +191,18 @@ public class CouchbaseResourceRunner<TMigration>
             operationCancelToken.ThrowIfCancellationRequested();
             await UpsertDocumentAsync( clusterHelper, keyspace, id, content ).ConfigureAwait( false );
         }
+    }
+
+    internal static KeyspaceRef ParseDocumentPath( string resourcePath )
+    {
+        var parts = resourcePath.Split( '.', '/' );
+
+        // Four parts are not documented, but they were the only way to reach another scope before
+        // three parts worked. The second part is ignored, as it always was.
+        if ( parts.Length is < 2 or > 4 )
+            throw new ArgumentException( $"Invalid resource path `{resourcePath}`. Path must be in the form 'bucket[/scope]/collection'.", nameof( resourcePath ) );
+
+        return new KeyspaceRef( default, parts[0], parts.Length > 2 ? parts[^2] : DefaultName, parts[^1] );
     }
 
     // operations

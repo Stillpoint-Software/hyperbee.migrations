@@ -66,6 +66,19 @@ public class CouchbaseRunnerTest
     }
 
     [TestMethod]
+    public async Task Should_Succeed_WhenLockingIsOff()
+    {
+        var migrationImage = await CouchbaseMigrationContainer.BuildMigrationImageAsync();
+        var migrationContainer = await CouchbaseMigrationContainer.BuildMigrationsAsync( ConnectionString, Network, migrationImage, locking: false );
+
+        await migrationContainer.StartAsync();
+        var (stdOut, _) = await migrationContainer.GetLogsAsync();
+
+        // The number depends on which test in this class ran first.
+        Assert.MatchesRegex( "Executed [03] migrations", stdOut );
+    }
+
+    [TestMethod]
     // Flaky (ADR-0031): asserts on a race. It launches concurrent runner containers and
     // requires at least one to observe lock contention -- on a fast host they all finish
     // before contending, and the assert fails with no defect present. Measured locally:
