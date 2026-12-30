@@ -237,7 +237,9 @@ internal class CouchbaseRecordStore : IMigrationRecordStore
             var mutex = await collection.RequestMutexAsync( _options.LockName, _options.LockExpireInterval )
                 .ConfigureAwait( false );
 
-            mutex.AutoRenew( _options.LockRenewInterval, _options.LockMaxLifetime );
+            // The library requires a limit. The lock is held until the migrations are done,
+            // so this one is never reached.
+            mutex.AutoRenew( _options.LockRenewInterval, TimeSpan.FromDays( 36500 ) );
             return mutex;
         }
         catch ( CouchbaseLockUnavailableException ex )
@@ -340,6 +342,24 @@ internal class CouchbaseRecordStore : IMigrationRecordStore
         }
 
         return found;
+    }
+
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        var cluster = await _clusterProvider.GetClusterAsync().ConfigureAwait( false );
+        var (bucketName, scopeName, collectionName) = _options;
+
+        // RequestPlus: a row that the index has not caught up with would look like a missing migration.
+        var result = await cluster.QueryAsync<string>(
+            $"SELECT RAW META(d).id FROM `{bucketName}`.`{scopeName}`.`{collectionName}` d",
+            new QueryOptions().ScanConsistency( QueryScanConsistency.RequestPlus ).CancellationToken( cancellationToken ) )
+            .ConfigureAwait( false );
+
+        var ids = new HashSet<string>( StringComparer.Ordinal );
+        await foreach ( var id in result.WithCancellation( cancellationToken ).ConfigureAwait( false ) )
+            ids.Add( id );
+
+        return ids;
     }
 
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(

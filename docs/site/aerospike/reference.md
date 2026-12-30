@@ -36,7 +36,6 @@ Set these in `AddAerospikeMigrations( options => ... )`.
 | LockName | `string` | `migration_lock` | The key of the lock record. |
 | LockExpireInterval | `TimeSpan` | 60 seconds | When the lock expires if the runner stops renewing it. |
 | LockRenewInterval | `TimeSpan` | 30 seconds | How often the runner renews the lock. It must be shorter than `LockExpireInterval`. |
-| LockMaxLifetime | `TimeSpan` | 1 hour | When the runner stops renewing the lock. |
 
 These options are the same for every provider:
 
@@ -76,15 +75,14 @@ Set everything else in code, or use the standalone runner.
     "MigrationSet": "SchemaMigrations",
     "Lock": {
       "Enabled": true,
-      "Name": "migration_lock",
-      "MaxLifetime": 3600
+      "Name": "migration_lock"
     },
     "FromPaths": ["./MyApp.Migrations.dll"]
   }
 }
 ```
 
-`MaxLifetime` is in seconds. **The file in the repository sets `Lock:Enabled` to `false`.** Set it to `true` if more than one runner can start at the same time.
+**The file in the repository sets `Lock:Enabled` to `false`.** Set it to `true` if more than one runner can start at the same time.
 
 Command-line flags override the file:
 
@@ -110,7 +108,8 @@ The runner logs a failed migration and still exits with code 0, so a pipeline ha
 The lock is one record in the ledger set. It expires unless the runner renews it.
 
 - **Only one runner can create the record**, so two runners can't both get the lock.
-- **The runner renews it** every `LockRenewInterval`, for at most `LockMaxLifetime`. After that, the runner logs a critical message and stops renewing, but **the migration goes on**. Set `LockMaxLifetime` longer than your longest run, or a second runner can start before the first one finishes.
+- **It names its owner**, so a runner that lost its lock can't renew or delete the next runner's lock. The runner logs a critical message if it loses the lock.
+- **The runner renews it** every `LockRenewInterval` until its migrations finish, however long they take.
 - **After a crash**, the lock expires within `LockExpireInterval`. To release it sooner, confirm that no runner is active, then delete the record with the key `migration_lock`.
 
 If another runner holds the lock, `RunAsync` logs a warning and returns without running anything. It does not wait. If your application must not start on an old schema, check for that separately.

@@ -237,7 +237,7 @@ Its main operations are:
 - `WriteAsync` -- records a completed migration
 - `DeleteAsync` -- removes a migration record (used during Down)
 
-Two more, `IntersectWithAppliedAsync` and `IntersectWithSquashedAsync`, support squashing. See
+Three more, `IntersectWithAppliedAsync`, `IntersectWithSquashedAsync`, and `ReadRecordIdsAsync`, support squashing. See
 [Extending the Library](advanced.html#imigrationrecordstore-interface).
 
 The store creates its own schema automatically on first use. Record IDs follow the

@@ -31,7 +31,6 @@ Set these in `AddCouchbaseMigrations( options => ... )`.
 | LockName | `string` | none, required while locking is on | The key of the lock document. |
 | LockExpireInterval | `TimeSpan` | 5 minutes | When the lock expires if the runner stops renewing it. |
 | LockRenewInterval | `TimeSpan` | 2 minutes | How often the runner renews the lock. It must be shorter than `LockExpireInterval`. |
-| LockMaxLifetime | `TimeSpan` | 1 hour | When the runner stops renewing the lock. |
 
 These options are the same for every provider:
 
@@ -75,7 +74,6 @@ Set everything else in code, or use the standalone runner.
     "Lock": {
       "Enabled": true,
       "Name": "migration-lock",
-      "MaxLifetime": 3600,
       "ExpireInterval": 300,
       "RenewInterval": 120
     },
@@ -116,7 +114,7 @@ The runner logs a failed migration and still exits with code 0, so a pipeline ha
 The lock is one document in the ledger collection. It expires unless the runner renews it.
 
 - **Only one runner can create the document**, so two runners can't both get the lock.
-- **The runner renews it** every `LockRenewInterval`, for at most `LockMaxLifetime`. After that, the lock expires, but **the migration goes on**. Set `LockMaxLifetime` longer than your longest run, or a second runner can start before the first one finishes.
+- **The runner renews it** every `LockRenewInterval` until its migrations finish, however long they take.
 - **After a crash**, the lock expires within `LockExpireInterval`. To release it sooner, confirm that no runner is active, then delete the document with your `LockName` as its key.
 
 Without a `LockName`, the run fails with `ArgumentException: Value cannot be null or empty. (Parameter 'name')`.
@@ -143,7 +141,7 @@ The Couchbase provider can't undo a group of schema changes, so a migration that
 
 If a migration is always safe to repeat, add `[StructuralOnly]` to its class. The runner then runs it again without asking.
 
-Most scripts are safe to repeat. `CREATE BUCKET` and a named `CREATE INDEX` skip what exists, and seed documents replace an existing document. For `CREATE SCOPE` and `CREATE COLLECTION`, add `IF NOT EXISTS` [after the name](statements.html#create-scope).
+Most scripts are safe to repeat. `CREATE BUCKET`, `CREATE SCOPE`, `CREATE COLLECTION`, and a named `CREATE INDEX` skip what exists, and seed documents replace an existing document.
 
 ## Samples
 

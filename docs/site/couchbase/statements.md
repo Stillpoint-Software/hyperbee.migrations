@@ -27,7 +27,7 @@ See [how to write and run scripts](resource-migrations.html#write-the-scripts) f
 ## CREATE BUCKET
 
 ```
-CREATE BUCKET <bucket> [TYPE COUCHBASE | EPHEMERAL | MEMCACHED] [RAMQUOTA <mb>] [FLUSH ENABLED] [REPLICAS <count>]
+CREATE BUCKET <bucket> [TYPE COUCHBASE | EPHEMERAL | MEMCACHED] [RAMQUOTA <mb>] [FLUSH ENABLED] [REPLICAS <count>] [WITH {<settings>}]
 ```
 
 Creates a bucket, and waits until it is ready. It does nothing if the bucket exists.
@@ -45,6 +45,12 @@ CREATE BUCKET `app` TYPE COUCHBASE RAMQUOTA 512 REPLICAS 1;
 
 Keep the options in this order.
 
+`WITH` takes a JSON object with the settings that have no keyword: `evictionPolicy`, `replicaIndex`, `durabilityMinLevel`, `conflictResolutionType`, `compressionMode`, `storageBackend`, and `maxTTL`. The names and values are those of Couchbase's REST API.
+
+```sql
+CREATE BUCKET `cache` RAMQUOTA 256 WITH { "maxTTL": 3600, "compressionMode": "active" };
+```
+
 ## CREATE SCOPE
 
 ```
@@ -55,7 +61,7 @@ CREATE SCOPE <bucket>.<scope> [IF NOT EXISTS]
 CREATE SCOPE `app`.`sales` IF NOT EXISTS;
 ```
 
-Couchbase returns an error if the scope exists, unless you add `IF NOT EXISTS` after the name. Before you use the new scope, [wait a moment](resource-migrations.html#create-a-scope-and-its-collections).
+It does nothing if the scope exists, with or without `IF NOT EXISTS`. The next statement can use the new scope.
 
 ## DROP SCOPE
 
@@ -78,6 +84,8 @@ CREATE COLLECTION <bucket>.<scope>.<collection> [IF NOT EXISTS]
 ```sql
 CREATE COLLECTION `app`.`sales`.`orders` IF NOT EXISTS;
 ```
+
+It does nothing if the collection exists, with or without `IF NOT EXISTS`. The next statement can use the new collection.
 
 ## DROP COLLECTION
 
@@ -104,7 +112,7 @@ CREATE INDEX idx_users_email ON `app` (email) WHERE type = 'user';
 ```
 
 - It waits until the index is ready, unless the statement has `defer_build`.
-- **It does nothing if the bucket has an index with this name**, also in another collection. Give each index in a bucket its own name.
+- It does nothing if the collection has an index with this name.
 
 ## CREATE PRIMARY INDEX
 

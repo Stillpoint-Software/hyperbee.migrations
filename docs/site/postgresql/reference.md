@@ -29,7 +29,7 @@ Set these in `AddPostgresMigrations( options => ... )`.
 | SchemaName | `string` | `migration` | The schema for the ledger and lock tables. |
 | TableName | `string` | `ledger` | The ledger table. |
 | LockName | `string` | `ledger_lock` | The lock table. |
-| LockMaxLifetime | `TimeSpan` | 1 hour | When another runner may take over the lock. |
+| LockMaxLifetime | `TimeSpan` | 1 hour | How long the lock of a crashed runner blocks the next one. |
 
 These options are the same for every provider:
 
@@ -103,8 +103,8 @@ The runner logs a failed migration and still exits with code 0, so a pipeline ha
 The lock is one row in the `ledger_lock` table, with an expiry time.
 
 - **Taking it is one statement**, so two runners can't both get it.
-- **It is not renewed.** Set `LockMaxLifetime` longer than your longest run, or a second runner can start before the first one finishes.
-- **After a crash**, the next runner takes the lock over when it expires. To release it sooner, confirm that no runner is active, then run `DELETE FROM migration.ledger_lock;`.
+- **The runner renews it** until its migrations finish, however long they take.
+- **After a crash**, the next runner takes the lock over when it expires, at most `LockMaxLifetime` later. To release it sooner, confirm that no runner is active, then run `DELETE FROM migration.ledger_lock;`.
 
 If another runner holds the lock, `RunAsync` logs a warning and returns without running anything. It does not wait. If your application must not start on an old schema, check for that separately.
 

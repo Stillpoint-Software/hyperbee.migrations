@@ -113,7 +113,7 @@ The `ResourceLocation` attribute in the registration example names the folder: t
 
 ## Write a code migration
 
-Inject `IMongoClient`, or any other registered service, for everything that the scripts don't cover, such as updates, validators, and time series:
+Inject `IMongoClient`, or any other registered service, for everything that the scripts don't cover, such as updates and logic around commands:
 
 ```csharp
 using Hyperbee.Migrations;

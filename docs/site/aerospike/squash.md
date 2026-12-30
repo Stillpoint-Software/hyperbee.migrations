@@ -11,8 +11,6 @@ nav_order: 3
 
 A squash replaces a range of old migrations with one migration that creates the same result. [Squashing migrations](../squashing-migrations.html) explains when to squash, the safety checks, and recovery. This page has the Aerospike steps.
 
-> **Test the squash on an empty namespace first.** The current release doesn't do that check for you. The generated script also contains `CREATE SET` statements, which only write a log message.
-
 ## Before you start
 
 Add the squash package to the project that contains your migrations:
@@ -110,15 +108,35 @@ See [Write the fleet manifest](../squashing-migrations.html#2-write-the-fleet-ma
 
 ## What the squash contains
 
-- **Secondary indexes.**
-- **The names of the sets**, as `CREATE SET` statements. Aerospike creates a set with its first record.
-- **Not your data.** If the range added records that a new database needs, add them in a `[DataMigration]` after the squash.
+- **Only what the range adds.** A new cluster runs the migrations before the range first, then the squash. If the range starts at your first migration, the file has the whole structure.
+- **Each secondary index**, in every namespace. It is written as `CREATE INDEX WAIT`, so the squash ends when the indexes are ready.
+- **Not your data, and not the sets.** Aerospike creates a set with its first record. If the range added records that a new database needs, add them in a `[DataMigration]` after the squash.
+
+Before it writes the file, the tool applies the squash to a new cluster and compares the result with the original migrations. If they differ, the command fails and shows the difference.
+
+What the tool can't squash:
+
+- **Changes to something from an earlier migration are refused.** If the range alters or drops it, start the range at or before the migration that created it.
+- **These are refused, because they have no statement:** UDF modules, and indexes on a list or map, on a blob, on an expression, inside a nested value, or on a whole namespace. Create them in a migration outside the range. The tool doesn't look at users and roles.
 
 ## Add the squash migration
 
-The format of the generated file may change in a coming release, so this page doesn't show the class yet.
+Put the file in the folder of a new migration, and list the versions that it replaces. The version must be new, so it can't be one of the replaced versions:
 
-Keep the original migrations in the project after you add the squash. The current release stops with `MigrationLoadException` if a replaced version is missing from the assembly. See [Current limits](../squashing-migrations.html#current-limits).
+```csharp
+using Hyperbee.Migrations.Providers.Aerospike.Resources;
+
+[Migration( 3001, Replaces = new long[] { 1000, 2000, 3000 } )]
+public class Squash_3000( AerospikeResourceRunner<Squash_3000> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "Squash_3000.pql", cancellationToken );
+}
+```
+
+The file belongs in `Resources/3001-Squash_3000/Squash_3000.pql`. A database that already has every version in `Replaces` records the squash without running it.
+
+You can delete the original migrations once every environment has applied the squash. See [Remove the originals](../squashing-migrations.html#5-remove-the-originals).
 
 ## See also
 

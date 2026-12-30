@@ -1,6 +1,5 @@
 ﻿using Couchbase;
 using Hyperbee.Migrations.Providers.Couchbase.Services;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
@@ -14,22 +13,14 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 /// Snapshot capture is parameterized so the runtime library does not need a
 /// hard Testcontainers dependency. The CLI tool and integration test suite
 /// wire concrete capture functions; production wires a Testcontainers
-/// Couchbase Server instance against which the migration range is applied
-/// before the N1QL <c>system:keyspaces</c> + <c>system:indexes</c> probes
-/// and REST <c>/pools/default/buckets/&lt;name&gt;</c> are called.
+/// Couchbase Server instance against which the migration range is applied.
 /// </para>
 /// <para>
-/// The context carries BOTH the N1QL <see cref="ICluster"/> (for
-/// <c>system:keyspaces</c>/<c>system:indexes</c> queries + topology services
-/// matrix) AND the <see cref="ICouchbaseRestApiService"/> (for bucket/scope
-/// settings the N1QL system tables don't expose). This is the "hybrid"
-/// nature of <c>HybridStrategy</c>: two capture sources combined into one
-/// section-headered blob.
+/// The live cluster and REST service are only read for the topology that the squash records.
 /// </para>
 /// </remarks>
-public sealed class CouchbaseSquashGenerationContext : ISquashGenerationContext
+public sealed class CouchbaseSquashGenerationContext
 {
-    public string ProviderId => CouchbaseTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 
@@ -90,9 +81,6 @@ public sealed record SnapshotCaptureRequest(
     CouchbaseTopologySignature RequiredTopology );
 
 /// <summary>
-/// Result of a single snapshot capture. <see cref="SnapshotBlob"/> is the
-/// section-headered blob produced by the capture function; the canonicalizer
-/// normalizes it downstream.
+/// Result of a single snapshot capture: the statements that build the structure, in order.
 /// </summary>
-public sealed record SnapshotCaptureResult(
-    string SnapshotBlob );
+public sealed record SnapshotCaptureResult( IReadOnlyList<string> Statements );

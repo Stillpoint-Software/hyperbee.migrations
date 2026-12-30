@@ -31,7 +31,7 @@ hyperbee-migrations squash \
 # Recover from a mid-range squash state (last-resort escape hatch)
 hyperbee-migrations recover from-mid-range \
     --env my-env-name \
-    --squash-version 2000 \
+    --squash-version 2001 \
     --missing-versions 1500,2000 \
     --connection "Host=...;Database=...;Username=...;Password=..." \
     --assembly ./bin/Release/net10.0/MyApp.Migrations.dll \

@@ -7,8 +7,104 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **MongoDB resource files can run any database command** with `RUN COMMAND ON <db> { ... }`.
+- **`CREATE BUCKET ... WITH { ... }`** sets `evictionPolicy`, `replicaIndex`, `durabilityMinLevel`,
+  `conflictResolutionType`, `compressionMode`, `storageBackend` and `maxTTL` on Couchbase.
+- **`CREATE PIPELINE` and `DROP PIPELINE`** manage ingest pipelines on OpenSearch.
+
+### Breaking
+
+- **A provider now implements one squash interface, `ISquashProvider`** (ADR-0033). These types are
+  removed from `Hyperbee.Migrations.Squash`, because nothing outside a provider used them:
+  `ISquashStrategy`, `ISnapshotCanonicalizer`, `ISquashVerifier`, `IDataOpClassifier`,
+  `ISquashGenerationContext`, `SquashStrategyDescriptor` and `NullSquashStrategy`.
+- **`Add{Provider}Migrations` no longer registers squash classes.** Create them with `new` if you
+  used them directly. They no longer have a `ProviderId`, and their methods take the provider's own
+  context type.
+- **Every package moves to 5.0, and the two Postgres packages to 6.0.** Upgrade them together: a 4.x
+  provider does not work with `Hyperbee.Migrations` 5.0. Squash output, the CLI and the ledger do
+  not change, so a project that only runs migrations or squashes them needs no code change.
+
+### Changed
+
+- **OpenSearch.Aws no longer sets its own `AWSSDK.Core` version.** It takes the one that
+  `AWSSDK.SecurityToken` asks for, so the AWS packages line up (ADR-0034).
+- **`LockMaxLifetime` no longer has an effect on Aerospike, Couchbase and OpenSearch**, and is
+  marked obsolete there. It used to end the lock with the migration still running. The
+  matching `Migrations:Lock:MaxLifetime` setting of the Aerospike and Couchbase runners is
+  ignored. A hung migration now holds the lock until its process is stopped.
+- `MigrationLockExpiredException` (OpenSearch) was never thrown and is marked obsolete.
+
 ### Fixed
 
+- **A generated Postgres squash failed on a new database** with `schema "migration" already exists`,
+  because it contained the migration ledger and every migration before the range. It now holds only
+  what the range adds. Generate again any Postgres squash that you have not deployed yet.
+- **The Postgres squash command now checks its result before it writes a file,** as ADR-0019 requires.
+  It applies the squash to a new database and compares it with the original migrations.
+- **A Postgres squash could change a function.** Lines in a function body that started with `SET`,
+  `RESET` or a backslash were removed.
+- **The Postgres fleet check read the table `migration.migrations`,** and the ledger is
+  `migration.ledger`. The missing table counted as "nothing applied", so an environment in the middle
+  of the range passed. Set `table-name` in the manifest only if you changed the ledger name.
+- **The migration runner could not read a generated MongoDB squash.** The file held JSON sections that
+  are not statements. It is now a `.pql` file of `RUN COMMAND` statements, which holds only what the
+  range adds, in every database. The command checks it on a new server before it writes a file.
+  Generate again any MongoDB squash that you have not deployed yet.
+- **A MongoDB squash could change an index or a validator.** Index fields were sorted by name, and
+  fields named `v`, `ns` or `uuid` were removed everywhere, also inside a validator.
+- **The MongoDB fleet check read a collection that is not the default ledger.** Its default is now
+  `ledger`.
+- **The migration runner could not read a generated Couchbase squash,** for the same reason. It is now
+  a `.pql` file with the statements for every bucket, scope, collection and index that the range adds,
+  and the command checks it on a new cluster before it writes a file. Generate again any Couchbase
+  squash that you have not deployed yet.
+- **The Couchbase squash command could fail with "rebalance in progress"** for as long as it ran. It
+  restarted the index service of its container at a moment when that service does not recover.
+- **The Couchbase fleet check did not send credentials, read a collection that is not the default
+  ledger, and took a query error for an empty ledger.** It now uses `username` and `password`, reads
+  `migrations.ledger`, and fails when it cannot read an existing ledger.
+- **A Couchbase script could not use a scope or collection right after creating it.** The runner now
+  waits until the query service knows it. `CREATE SCOPE` and `CREATE COLLECTION` also skip what
+  already exists, so an interrupted migration can run again.
+- **`CREATE INDEX` on Couchbase was skipped when another collection in the bucket had an index with
+  the same name.**
+- **The migration runner could not read a generated OpenSearch squash,** for the same reason. It is now
+  a `.pql` file with the statements for every pipeline, index, alias, template and ISM policy that the
+  range adds, and the command checks it on a new cluster before it writes a file. Generate again any
+  OpenSearch squash that you have not deployed yet.
+- **An OpenSearch squash could lose a mapping or a setting.** Fields named `version`, `uuid` or
+  `creation_date` were removed everywhere, also inside a mapping.
+- **The OpenSearch fleet check read an index that is not the default ledger.** Its default is now
+  `.migrations`.
+- **OpenSearch script files did not wait for new indices** when `WaitMode` is `PerMigration`.
+- **The migration runner could not read a generated Aerospike squash,** for the same reason. It is now
+  a `.pql` file of `CREATE INDEX` statements for every namespace, which holds only what the range adds,
+  and the command checks it on a new cluster before it writes a file. Generate again any Aerospike
+  squash that you have not deployed yet.
+- **The Aerospike fleet check never found an applied migration,** so every environment looked empty. It
+  now reads the version from the ledger record, and fails when the ledger's namespace does not exist.
+- **The .NET 10 squash command failed with `MissingMethodException`** when the migration project loaded
+  a newer `System.Text.Encodings.Web` than the tool, for example through console logging.
+
+- **An app did not start after the originals of a squash were deleted.** The runner threw
+  `MigrationLoadException` for every replaced version that had no class. `Replaces` now takes the
+  versions as written, and the runner finds the deleted ones in the ledger. A custom
+  `IMigrationRecordStore` must implement `ReadRecordIdsAsync`, and a custom `IMigrationConventions`
+  must implement `GetVersion`, before the originals are deleted. Both throw until then.
+- **`ReplacesRange` failed when the versions in the range had gaps.** A range now stands for the
+  migrations in the assembly between its ends. To delete the originals, list them in `Replaces`.
+- **Aerospike: `YamlDotNet` is now at least 18.1.2**, which fixes a high-severity vulnerability
+  ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)). `Aerospike.Client`
+  brings it in.
+- **Aerospike: a runner that lost its lock could renew and delete the lock of the runner that
+  replaced it.** The lock record now names its owner, and a lost lock is logged as critical.
+- **A second runner could start while a long migration was still running.** Every provider let
+  go of the lock after `LockMaxLifetime` (1 hour by default). All six now renew the lock until
+  the migrations finish, however long that takes. On MongoDB, Postgres and SQLite,
+  `LockMaxLifetime` is now how long the lock of a dead runner blocks the next one.
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
   without end.** With a wrong start method the migration never ran. With a wrong stop method it
   ran again on every pass. `[Migration( 1000, "development" )]` triggered this, because it sets a

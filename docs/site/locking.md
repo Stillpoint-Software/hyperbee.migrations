@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Locking
-description: "How the migration lock stops two runners from migrating the same database, what happens when it is taken, and how to choose its lifetime."
+description: "How the migration lock stops two runners from migrating the same database, what happens when it is taken, and how long it lasts."
 section: Running migrations
 nav_order: 4
 ---
@@ -20,18 +20,23 @@ application start together. It is on by default, and it is kept in the database 
 So an application can continue while another instance is still migrating. If it must not start on an old schema, check for
 that separately.
 
-## Choose a lifetime
+## How long it lasts
 
-Every lock has a maximum lifetime, so that a runner that crashed doesn't block the next one forever. The default is one hour:
+The runner renews the lock until its migrations finish, even if that takes days. No other runner starts in that time.
 
-```csharp
-options.LockMaxLifetime = TimeSpan.FromHours( 4 );
-```
+If a runner crashes, its lock expires, so that it doesn't block the next one forever. These options set how long that takes:
 
-- **PostgreSQL, MongoDB, and SQLite don't renew the lock.** Set `LockMaxLifetime` longer than your longest run. If it
-  expires early, a second runner can start before the first one finishes.
-- **Aerospike, Couchbase, and OpenSearch renew it** while the runner works, until `LockMaxLifetime`. After a crash, the
-  lock expires sooner.
+| Provider | Option | Default |
+|----------|--------|---------|
+| Aerospike | `LockExpireInterval` | 60 seconds |
+| Couchbase | `LockExpireInterval` | 5 minutes |
+| MongoDB, PostgreSQL, SQLite | `LockMaxLifetime` | 1 hour |
+| OpenSearch | `LockStaleAfter` | 60 seconds |
+
+They don't limit how long migrations may take. MongoDB, PostgreSQL, and SQLite renew the lock at a third of `LockMaxLifetime`, and at least once an hour.
+
+- **A migration that hangs keeps the lock** until you stop its process.
+- **`LockMaxLifetime` has no effect on Aerospike, Couchbase, and OpenSearch.** It is marked obsolete there, so remove it from your settings.
 - **Couchbase needs a `LockName`.** It has no default.
 
 To release a lock by hand, see [Troubleshooting](troubleshooting.html#symptom-migrationlockunavailableexception).
@@ -49,15 +54,10 @@ options.LockingEnabled = false;
 | Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQLite |
 |---------------------|-----------|-----------|---------|------------|------------|--------|
 | LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
+| LockMaxLifetime     | No        | No        | Yes     | No         | Yes        | Yes    |
 | LockExpireInterval  | Yes       | Yes       | No      | No         | No         | No     |
 | LockRenewInterval   | Yes       | Yes       | No      | Yes        | No         | No     |
 | LockStaleAfter      | No        | No        | No      | Yes        | No         | No     |
-
-Aerospike, Couchbase, and OpenSearch have additional lock options because their
-lock implementations use renewal loops to extend the lock during long-running
-migrations. OpenSearch additionally exposes `LockStaleAfter` for forensic
-recovery from crashed runners (it uses a split lock index).
 
 For the defaults, see the reference page for [Aerospike](aerospike/reference.html), [Couchbase](couchbase/reference.html),
 [MongoDB](mongodb/reference.html), [OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), or

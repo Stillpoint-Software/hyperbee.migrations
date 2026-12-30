@@ -1,7 +1,10 @@
 ﻿using System.Text.Json.Nodes;
 using Couchbase;
+using Couchbase.KeyValue;
+using Couchbase.Management.Buckets;
 using FluentAssertions;
 using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.Couchbase.Parsers;
 using Hyperbee.Migrations.Providers.Couchbase.Services;
 using Hyperbee.Migrations.Providers.Couchbase.Squash;
 using Hyperbee.Migrations.Squash;
@@ -10,148 +13,112 @@ using NSubstitute;
 
 namespace Hyperbee.Migrations.Squash.Tests;
 
-// Phase 4 Task 4.5: HybridStrategy + context + capture-helper unit coverage.
-// Live cluster GenerateAsync happy path lives in the Phase 4 integration
-// suite (Testcontainers Couchbase); these tests exercise the strategy's
-// guard rails, the context's argument validation, and the capture helper's
-// pure-logic ComposeBlob path. Mirrors MongoDB Phase 3 Task 3.5 shape.
+// The strategy's guard rails and the statements that a snapshot is made of. The integration tests
+// generate a squash and run it on a real cluster.
 
 [TestClass]
 public class CouchbaseSquashEndToEndTests
 {
-    // ---- ComposeBlob (capture helper, pure-logic) --------------------------
+    // ---- snapshot statements -------------------------------------------------
+
+    private static JsonObject Index( string name, string definition, string status, string bucket = "app", string scope = "_default", string collection = "_default" ) => new()
+    {
+        ["bucket"] = bucket,
+        ["scope"] = scope,
+        ["collection"] = collection,
+        ["indexName"] = name,
+        ["definition"] = definition,
+        ["status"] = status
+    };
+
+    private static IReadOnlyList<string> IndexStatements( params JsonNode[] indexes ) =>
+        CouchbaseSnapshotCapture.IndexStatements( new JsonObject { ["indexes"] = new JsonArray( indexes ) }, ["container"] );
 
     [TestMethod]
-    public void ComposeBlob_ProducesSectionHeaderedFormat()
+    public void IndexStatements_BuildsADeferredIndex_OnlyWhenItWasBuilt()
     {
-        var bucketDetails = JsonNode.Parse( """{"bucketType":"membase","ramQuotaMB":256}""" );
-        var keyspaces = new List<JsonNode>
-        {
-            JsonNode.Parse( """{"id":"myapp/_default/_default","name":"_default","keyspace_id":"myapp"}""" )
-        };
-        var indexes = new List<JsonNode>
-        {
-            JsonNode.Parse( """{"name":"idx_email","keyspace_id":"myapp","scope_id":"_default"}""" )
-        };
+        var statements = IndexStatements(
+            Index( "b", "CREATE INDEX `b` ON `app`(`x`) WITH {  \"defer_build\":true }", "Created" ),
+            Index( "a", "CREATE INDEX `a` ON `app`(`x`) WITH {  \"defer_build\":true }", "Ready" ),
+            Index( "c", "CREATE INDEX `c` ON `app`.`s`.`c`(`x`)", "Ready", scope: "s", collection: "c" ),
+            Index( "c", "CREATE INDEX `c` ON `app`.`s`.`c`(`x`)", "Ready", scope: "s", collection: "c" ), // a replica
+            Index( "#primary", "CREATE PRIMARY INDEX `#primary` ON `app`.`_system`.`_query`", "Ready", scope: "_system", collection: "_query" ),
+            Index( "d", "CREATE INDEX `d` ON `container`(`x`)", "Ready", bucket: "container" ) );
 
-        var blob = CouchbaseSnapshotCapture.ComposeBlob( "myapp", bucketDetails, keyspaces, indexes );
-
-        blob.Should().Contain( "# couchbase-snapshot v1" );
-        blob.Should().Contain( "# bucket: myapp" );
-        blob.Should().Contain( "[buckets]" );
-        blob.Should().Contain( "[keyspaces]" );
-        blob.Should().Contain( "[indexes]" );
-        blob.Should().Contain( "myapp" );
-        blob.Should().Contain( "idx_email" );
+        statements.Should().Equal(
+            "CREATE INDEX `a` ON `app`(`x`) WITH {  \"defer_build\":true }",
+            "CREATE INDEX `b` ON `app`(`x`) WITH {  \"defer_build\":true }",
+            "CREATE INDEX `c` ON `app`.`s`.`c`(`x`)",
+            "BUILD INDEX ON `app`(`a`)" );
     }
 
     [TestMethod]
-    public void ComposeBlob_EmitsSectionsInOrder_BucketsKeyspacesIndexes()
-    {
-        var bucketDetails = JsonNode.Parse( "{}" );
-        var keyspaces = new List<JsonNode> { JsonNode.Parse( """{"id":"k1"}""" ) };
-        var indexes = new List<JsonNode> { JsonNode.Parse( """{"name":"i1","keyspace_id":"myapp"}""" ) };
+    public void IndexStatements_WhileAnIndexIsBuilding_IsNotReady() =>
+        IndexStatements( Index( "a", "CREATE INDEX `a` ON `app`(`x`)", "Building" ) ).Should().BeNull();
 
-        var blob = CouchbaseSnapshotCapture.ComposeBlob( "myapp", bucketDetails, keyspaces, indexes );
-
-        var bktIdx = blob.IndexOf( "[buckets]", StringComparison.Ordinal );
-        var ksIdx = blob.IndexOf( "[keyspaces]", StringComparison.Ordinal );
-        var idxIdx = blob.IndexOf( "[indexes]", StringComparison.Ordinal );
-
-        bktIdx.Should().BeGreaterThan( -1 );
-        bktIdx.Should().BeLessThan( ksIdx );
-        ksIdx.Should().BeLessThan( idxIdx );
-    }
-
+    // The names have the form that the capture asks the query service for.
     [TestMethod]
-    public void ComposeBlob_AllEmpty_EmitsHeaderOnly()
+    public void IndexNames_NameTheIndexesOfTheMigrations()
     {
-        var blob = CouchbaseSnapshotCapture.ComposeBlob(
-            "myapp",
-            bucketDetails: null,
-            keyspaceRows: Array.Empty<JsonNode>(),
-            indexRows: Array.Empty<JsonNode>() );
-
-        blob.Should().Contain( "# couchbase-snapshot v1" );
-        blob.Should().Contain( "# bucket: myapp" );
-        blob.Should().NotContain( "[buckets]" );
-        blob.Should().NotContain( "[keyspaces]" );
-        blob.Should().NotContain( "[indexes]" );
-    }
-
-    [TestMethod]
-    public void ComposeBlob_RoundTripsThroughCanonicalizer()
-    {
-        // The composed blob must canonicalize cleanly. Index id + bucket
-        // docCount ephemerals strip; state=online drops; deferred preserves.
-        var bucketDetails = JsonNode.Parse( """{"bucketType":"membase","ramQuotaMB":256,"docCount":12345}""" );
-        var keyspaces = new List<JsonNode>
+        var status = new JsonObject
         {
-            JsonNode.Parse( """{"id":"myapp/_default/_default","name":"_default","keyspace_id":"myapp"}""" )
-        };
-        var indexes = new List<JsonNode>
-        {
-            JsonNode.Parse( """{"id":"abc","name":"idx_email","keyspace_id":"myapp","state":"online"}""" ),
-            JsonNode.Parse( """{"id":"def","name":"idx_phone","keyspace_id":"myapp","state":"deferred"}""" )
+            ["indexes"] = new JsonArray(
+                Index( "a", "CREATE INDEX `a` ON `app`(`x`)", "Ready" ),
+                Index( "a", "CREATE INDEX `a` ON `app`.`s`.`c`(`x`)", "Building", scope: "s", collection: "c" ),
+                Index( "#primary", "CREATE PRIMARY INDEX `#primary` ON `app`.`_system`.`_query`", "Ready", scope: "_system", collection: "_query" ),
+                Index( "d", "CREATE INDEX `d` ON `container`(`x`)", "Ready", bucket: "container" ) )
         };
 
-        var blob = CouchbaseSnapshotCapture.ComposeBlob( "myapp", bucketDetails, keyspaces, indexes );
-        var canon = new CouchbaseSnapshotCanonicalizer().Canonicalize( blob );
+        CouchbaseSnapshotCapture.IndexNames( status, ["container"] ).Should().BeEquivalentTo( "app/_default/_default/a", "app/s/c/a" );
+        CouchbaseSnapshotCapture.IndexNames( new JsonObject { ["indexes"] = new JsonArray() }, [] ).Should().BeEmpty();
+    }
 
-        canon.Should().Contain( "idx_email" );
-        canon.Should().Contain( "idx_phone" );
-        // ephemerals stripped
-        canon.Should().NotContain( "docCount" );
-        canon.Should().NotContain( "\"id\":" );
-        canon.Should().NotContain( "\"abc\"" );
-        canon.Should().NotContain( "\"def\"" );
-        // state handling: online dropped, deferred preserved
-        canon.Should().NotContain( "online" );
-        canon.Should().Contain( "deferred" );
+    // Every setting has to survive the way back through the parser of the migration runner.
+    [TestMethod]
+    public void CreateBucket_KeepsEverySetting()
+    {
+        var settings = new BucketSettings
+        {
+            Name = "my-app",
+            BucketType = BucketType.Couchbase,
+            RamQuotaMB = 1024,
+            FlushEnabled = true,
+            NumReplicas = 2,
+            EvictionPolicy = EvictionPolicyType.FullEviction,
+            DurabilityMinimumLevel = DurabilityLevel.PersistToMajority,
+            ConflictResolutionType = ConflictResolutionType.Timestamp,
+            CompressionMode = CompressionMode.Active,
+            StorageBackend = StorageBackend.Magma,
+            MaxTtl = 60,
+            ReplicaIndexes = true
+        };
+
+        var statement = CouchbaseBucketSettings.ToStatement( settings );
+        var item = new StatementParser().ParseScript( SquashSnapshot.ToScript( [statement] ) ).Should().ContainSingle().Subject;
+
+        item.BucketSettings.Should().BeEquivalentTo( settings );
     }
 
     [TestMethod]
-    public void ComposeBlob_EmptyBucketName_Throws()
-    {
-        Action act = () => CouchbaseSnapshotCapture.ComposeBlob(
-            "",
-            bucketDetails: null,
-            keyspaceRows: Array.Empty<JsonNode>(),
-            indexRows: Array.Empty<JsonNode>() );
-        act.Should().Throw<ArgumentException>().WithParameterName( "bucketName" );
-    }
+    public void CreateBucket_LeavesOutTheDefaults() =>
+        CouchbaseBucketSettings.ToStatement( new BucketSettings { Name = "app", BucketType = BucketType.Couchbase, RamQuotaMB = 100 } )
+            .Should().Be( "CREATE BUCKET `app` TYPE COUCHBASE RAMQUOTA 100" );
 
     // ---- CaptureAsync guard rails ------------------------------------------
 
     [TestMethod]
-    public async Task CaptureAsync_NullCluster_Throws()
+    public async Task CaptureAsync_NullArguments_Throw()
     {
-        var restApi = Substitute.For<ICouchbaseRestApiService>();
-        Func<Task> act = () => CouchbaseSnapshotCapture.CaptureAsync( null, restApi, "myapp" );
-        await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName( "cluster" );
-    }
+        Func<Task> noCluster = () => CouchbaseSnapshotCapture.CaptureAsync( null, Substitute.For<ICouchbaseRestApiService>(), [] );
+        await noCluster.Should().ThrowAsync<ArgumentNullException>().WithParameterName( "cluster" );
 
-    [TestMethod]
-    public async Task CaptureAsync_NullRestApi_Throws()
-    {
-        var cluster = Substitute.For<ICluster>();
-        Func<Task> act = () => CouchbaseSnapshotCapture.CaptureAsync( cluster, null, "myapp" );
-        await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName( "restApi" );
-    }
-
-    [TestMethod]
-    public async Task CaptureAsync_EmptyBucketName_Throws()
-    {
-        var cluster = Substitute.For<ICluster>();
-        var restApi = Substitute.For<ICouchbaseRestApiService>();
-        Func<Task> act = () => CouchbaseSnapshotCapture.CaptureAsync( cluster, restApi, "" );
-        await act.Should().ThrowAsync<ArgumentException>().WithParameterName( "bucketName" );
+        Func<Task> noRestApi = () => CouchbaseSnapshotCapture.CaptureAsync( Substitute.For<ICluster>(), null, [] );
+        await noRestApi.Should().ThrowAsync<ArgumentNullException>().WithParameterName( "restApi" );
     }
 
     // ---- Strategy guard rails ----------------------------------------------
 
     private static CouchbaseSquashGenerationContext MakeContext(
-        string snapshotBlob = "[buckets]\n{}",
         Action<SnapshotCaptureRequest> captureCallback = null )
     {
         var cluster = Substitute.For<ICluster>();
@@ -166,7 +133,7 @@ public class CouchbaseSquashEndToEndTests
             captureSnapshotAsync: ( req, _ ) =>
             {
                 captureCallback?.Invoke( req );
-                return Task.FromResult( new SnapshotCaptureResult( snapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( [] ) );
             } );
     }
 
@@ -181,9 +148,7 @@ public class CouchbaseSquashEndToEndTests
     [TestMethod]
     public async Task GenerateAsync_NullContext_ReturnsFailed()
     {
-        var strategy = new HybridStrategy(
-            new CouchbaseSnapshotCanonicalizer(),
-            new CouchbaseDataOpClassifier() );
+        var strategy = new HybridStrategy();
 
         var result = await strategy.GenerateAsync(
             context: null,
@@ -197,9 +162,7 @@ public class CouchbaseSquashEndToEndTests
     [TestMethod]
     public async Task GenerateAsync_EmptyDescriptors_ReturnsFailed()
     {
-        var strategy = new HybridStrategy(
-            new CouchbaseSnapshotCanonicalizer(),
-            new CouchbaseDataOpClassifier() );
+        var strategy = new HybridStrategy();
 
         var result = await strategy.GenerateAsync(
             context: MakeContext(),
@@ -210,56 +173,6 @@ public class CouchbaseSquashEndToEndTests
             .Which.Detail.Should().Contain( "No migrations supplied" );
     }
 
-    [TestMethod]
-    public async Task GenerateAsync_WrongContextType_ReturnsFailed()
-    {
-        var strategy = new HybridStrategy(
-            new CouchbaseSnapshotCanonicalizer(),
-            new CouchbaseDataOpClassifier() );
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "mongodb" );
-
-        var result = await strategy.GenerateAsync(
-            context: wrongContext,
-            descriptors: MakeDescriptors( 1000 ),
-            options: new SquashGenerationOptions() );
-
-        result.Should().BeOfType<SquashGenerationResult.Failed>()
-            .Which.Detail.Should().Contain( "CouchbaseSquashGenerationContext" );
-    }
-
-    [TestMethod]
-    public void Strategy_ProviderId_IsCouchbase()
-    {
-        var strategy = new HybridStrategy(
-            new CouchbaseSnapshotCanonicalizer(),
-            new CouchbaseDataOpClassifier() );
-
-        strategy.ProviderId.Should().Be( "couchbase" );
-    }
-
-    [TestMethod]
-    public void Strategy_NullDependencies_Throw()
-    {
-        Action nullCanon = () => new HybridStrategy( null, new CouchbaseDataOpClassifier() );
-        nullCanon.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-
-        Action nullClassifier = () => new HybridStrategy( new CouchbaseSnapshotCanonicalizer(), null );
-        nullClassifier.Should().Throw<ArgumentNullException>().WithParameterName( "dataOpClassifier" );
-    }
-
-    [TestMethod]
-    public void Strategy_NullLogger_AcceptsAndUsesNullLogger()
-    {
-        var strategy = new HybridStrategy(
-            new CouchbaseSnapshotCanonicalizer(),
-            new CouchbaseDataOpClassifier(),
-            logger: null );
-
-        strategy.ProviderId.Should().Be( "couchbase" );
-    }
-
     // ---- Context validation ------------------------------------------------
 
     [TestMethod]
@@ -268,7 +181,7 @@ public class CouchbaseSquashEndToEndTests
         var cluster = Substitute.For<ICluster>();
         var restApi = Substitute.For<ICouchbaseRestApiService>();
         Func<SnapshotCaptureRequest, CancellationToken, Task<SnapshotCaptureResult>> capture =
-            ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( "[buckets]\n{}" ) );
+            ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( [] ) );
 
         Action emptyName = () => new CouchbaseSquashGenerationContext( "", 1, cluster, restApi, "myapp", capture );
         emptyName.Should().Throw<ArgumentException>().WithParameterName( "squashName" );
@@ -290,10 +203,9 @@ public class CouchbaseSquashEndToEndTests
     }
 
     [TestMethod]
-    public void Context_ProviderId_IsCouchbase()
+    public void Context_ExposesConstructorArguments()
     {
         var ctx = MakeContext();
-        ctx.ProviderId.Should().Be( "couchbase" );
         ctx.SquashName.Should().Be( "Squash_2000" );
         ctx.SquashVersion.Should().Be( 2000 );
         ctx.BucketName.Should().Be( "myapp" );
@@ -321,9 +233,7 @@ public class CouchbaseSquashEndToEndTests
                 }
                 """ );
 
-            var strategy = new HybridStrategy(
-                new CouchbaseSnapshotCanonicalizer(),
-                new CouchbaseDataOpClassifier() )
+            var strategy = new HybridStrategy()
             {
                 MigrationSourceRoot = tempRoot
             };
@@ -366,9 +276,7 @@ public class CouchbaseSquashEndToEndTests
                 }
                 """ );
 
-            var strategy = new HybridStrategy(
-                new CouchbaseSnapshotCanonicalizer(),
-                new CouchbaseDataOpClassifier() )
+            var strategy = new HybridStrategy()
             {
                 MigrationSourceRoot = tempRoot
             };

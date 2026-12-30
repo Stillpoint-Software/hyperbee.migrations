@@ -17,6 +17,7 @@ An OpenSearch script contains these statements. For anything else, use a [code m
 | Aliases | [`ALIAS ADD`](#alias-add), [`ALIAS REMOVE`](#alias-remove), [`ALIAS SWAP`](#alias-swap) |
 | Data in an index | [`REINDEX`](#reindex), [`MIGRATE INDEX`](#migrate-index) |
 | Templates | [`CREATE COMPONENT`](#create-component), [`DROP COMPONENT`](#drop-component), [`CREATE TEMPLATE`](#create-template), [`DROP TEMPLATE`](#drop-template) |
+| Ingest pipelines | [`CREATE PIPELINE`](#create-pipeline), [`DROP PIPELINE`](#drop-pipeline) |
 | ISM policies | [`CREATE POLICY`](#create-policy), [`APPLY POLICY`](#apply-policy), [`DETACH POLICY`](#detach-policy), [`DROP POLICY`](#drop-policy) |
 | Order and conditions | [`WAIT FOR`](#wait-for), [`WAIT UNTIL TASK`](#wait-until-task), [`WHEN VERSION`](#when-version), [`NO WAIT`](#no-wait) |
 
@@ -242,6 +243,32 @@ DROP TEMPLATE <name> [IF EXISTS]
 
 ```sql
 DROP TEMPLATE logs IF EXISTS;
+```
+
+## Ingest pipelines
+
+### CREATE PIPELINE
+
+```
+CREATE PIPELINE <id> WITH BODY <body>
+```
+
+Creates or replaces an ingest pipeline. Create it before an index that names it in `default_pipeline` receives documents.
+
+```sql
+CREATE PIPELINE stamp WITH BODY {
+  "processors": [ { "set": { "field": "indexed_at", "value": "{{_ingest.timestamp}}" } } ]
+};
+```
+
+### DROP PIPELINE
+
+```
+DROP PIPELINE <id> [IF EXISTS]
+```
+
+```sql
+DROP PIPELINE stamp IF EXISTS;
 ```
 
 ## ISM policies

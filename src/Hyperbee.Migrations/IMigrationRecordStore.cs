@@ -83,6 +83,19 @@ public interface IMigrationRecordStore
     }
 
     /// <summary>
+    /// Returns the id of every row in the ledger, of any kind.
+    /// </summary>
+    /// <remarks>
+    /// The runner calls this only when a squash replaces migrations that are no longer in the
+    /// assembly, because their ids cannot be computed any more. The default throws: an empty
+    /// answer would run a squash on a database that already has its migrations.
+    /// </remarks>
+    Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default ) =>
+        throw new NotSupportedException(
+            $"A squash replaces migrations that are no longer in the assembly, and `{GetType().FullName}` cannot " +
+            $"list its ledger. Override {nameof( IMigrationRecordStore )}.{nameof( ReadRecordIdsAsync )}." );
+
+    /// <summary>
     /// Returns the subset of <paramref name="versions"/> that the ledger can
     /// satisfy via a transitive squash row -- a <c>Kind=Squash</c> row whose
     /// <c>Replaces</c> array contains the version (per ADR-0019 A6 transitivity

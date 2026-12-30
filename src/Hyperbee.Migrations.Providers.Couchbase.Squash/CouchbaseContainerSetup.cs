@@ -1,5 +1,8 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json.Nodes;
 using Testcontainers.Couchbase;
 
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
@@ -30,6 +33,8 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 /// </summary>
 public static class CouchbaseContainerSetup
 {
+    private static readonly TimeSpan IndexServiceTimeout = TimeSpan.FromMinutes( 3 );
+
     /// <summary>
     /// Apply the post-start tweaks the library default callback skips
     /// (memory quota bump + indexer storage mode). Run AFTER
@@ -43,7 +48,85 @@ public static class CouchbaseContainerSetup
         CancellationToken cancellationToken = default )
     {
         await ConfigureClusterMemoryAsync( container, mgmtPort, memoryQuotaMb, cancellationToken ).ConfigureAwait( false );
+        await WaitForFirstRebalanceAsync( container, cancellationToken ).ConfigureAwait( false );
         await ConfigureIndexerStorageModeAsync( container, mgmtPort, cancellationToken ).ConfigureAwait( false );
+        await WaitForIndexServiceAsync( container, mgmtPort, cancellationToken ).ConfigureAwait( false );
+    }
+
+    // About 15 seconds after it starts, the index service of a new node runs a rebalance that takes
+    // a moment. Setting the storage mode restarts the service. When that happens during the
+    // rebalance, the service comes back with the rebalance marked as running, never clears it, and
+    // refuses every CREATE INDEX. Only the log of the service shows that the rebalance is over.
+    private static async Task WaitForFirstRebalanceAsync(
+        DotNet.Testcontainers.Containers.IContainer container, CancellationToken cancellationToken )
+    {
+        const string Finished = "grep -q 'cleanupRebalanceRunning Cleanup' /opt/couchbase/var/lib/couchbase/logs/indexer.log";
+
+        var elapsed = Stopwatch.StartNew();
+        while ( elapsed.Elapsed < TimeSpan.FromMinutes( 1 ) )
+        {
+            var result = await container.ExecAsync( ["sh", "-c", Finished], cancellationToken ).ConfigureAwait( false );
+            if ( result.ExitCode == 0 )
+                return;
+
+            await Task.Delay( TimeSpan.FromSeconds( 1 ), cancellationToken ).ConfigureAwait( false );
+        }
+
+        // Another image may log it differently. WaitForIndexServiceAsync still finds a service that
+        // is not usable.
+    }
+
+    // An index on the bucket that the container brings proves that the index service is usable.
+    private static async Task WaitForIndexServiceAsync(
+        DotNet.Testcontainers.Containers.IContainer container, int mgmtPort, CancellationToken cancellationToken )
+    {
+        using var http = BuildClient( container, mgmtPort );
+        var query = new Uri( $"http://{container.Hostname}:{container.GetMappedPublicPort( CouchbaseBuilder.QueryPort )}/query/service" );
+
+        var buckets = await http.GetFromJsonAsync<JsonArray>( "/pools/default/buckets", cancellationToken ).ConfigureAwait( false );
+        var bucket = (string) buckets?.FirstOrDefault()?["name"];
+        if ( bucket == null )
+            return;
+
+        const string Index = "hyperbee_ready";
+        string last;
+        var elapsed = Stopwatch.StartNew();
+        do
+        {
+            last = await QueryAsync( $"CREATE PRIMARY INDEX `{Index}` ON `{bucket}`" ).ConfigureAwait( false );
+            if ( last == null || last.Contains( "already exists", StringComparison.OrdinalIgnoreCase ) )
+            {
+                while ( await QueryAsync( $"DROP INDEX `{Index}` ON `{bucket}`" ).ConfigureAwait( false ) is { } error
+                    && !error.Contains( "not found", StringComparison.OrdinalIgnoreCase )
+                    && elapsed.Elapsed < IndexServiceTimeout )
+                {
+                    await Task.Delay( TimeSpan.FromSeconds( 1 ), cancellationToken ).ConfigureAwait( false );
+                }
+                return;
+            }
+
+            await Task.Delay( TimeSpan.FromSeconds( 2 ), cancellationToken ).ConfigureAwait( false );
+        } while ( elapsed.Elapsed < IndexServiceTimeout );
+
+        throw new InvalidOperationException( $"The Couchbase index service was not ready after {IndexServiceTimeout}. Last answer: {last}" );
+
+        // null when it worked, otherwise the answer
+        async Task<string> QueryAsync( string statement )
+        {
+            try
+            {
+                using var response = await http
+                    .PostAsync( query, new FormUrlEncodedContent( [new( "statement", statement )] ), cancellationToken )
+                    .ConfigureAwait( false );
+                return response.IsSuccessStatusCode
+                    ? null
+                    : await response.Content.ReadAsStringAsync( cancellationToken ).ConfigureAwait( false );
+            }
+            catch ( HttpRequestException ex )
+            {
+                return ex.Message;
+            }
+        }
     }
 
     private static async Task ConfigureClusterMemoryAsync(

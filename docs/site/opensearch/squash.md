@@ -11,8 +11,6 @@ nav_order: 3
 
 A squash replaces a range of old migrations with one migration that creates the same result. [Squashing migrations](../squashing-migrations.html) explains when to squash, the safety checks, and recovery. This page has the OpenSearch steps.
 
-> **Existing databases only, for now.** The file that the current release generates is a JSON description of the cluster. The runner can't read it as a script, so the squash can't build a new cluster. A database that already has every replaced migration is not affected, because it records the squash without running it. Don't rely on an OpenSearch squash for new databases until this is fixed.
-
 ## Before you start
 
 Add the squash package to the project that contains your migrations:
@@ -95,22 +93,43 @@ fleet:
       ledger-index: .migrations
 ```
 
-**Always set `ledger-index`**, also when you use the default name. Without it, the current release looks in an index named `migrations`, finds no records, and lets the environment pass.
+Set `ledger-index` if the environment's ledger isn't `.migrations`.
 
 See [Write the fleet manifest](../squashing-migrations.html#2-write-the-fleet-manifest) for the other settings.
 
 ## What the squash contains
 
-- **Indices**, with their settings and mappings, and aliases.
-- **Index templates and component templates.**
-- **ISM policies and ingest pipelines.**
+- **Only what the range adds.** A new cluster runs the migrations before the range first, then the squash. If the range starts at your first migration, the file has the whole structure.
+- **Ingest pipelines, indices, aliases, component templates, index templates, and ISM policies**, each as a statement with its JSON body. Scripts inside a body stay as you wrote them.
+- **Each index as it is at the end of the range**, including the settings, mappings, and aliases that it got from a template.
 - **Not your data.** If the range added documents that a new cluster needs, add them in a `[DataMigration]` after the squash.
+- **Not the ledger.** The runner creates that.
+
+Before it writes the file, the tool applies the squash to a new cluster and compares the result with the original migrations. If they differ, the command fails and shows the difference. The tool starts several containers one after another, so allow several minutes.
+
+What the tool can't squash:
+
+- **Changes to something from an earlier migration are refused.** If the range alters or drops it, start the range at or before the migration that created it.
+- **These are refused, because they have no statement:** legacy index templates, data streams, search pipelines, stored scripts, persistent cluster settings, and closed indices. Create them in a migration outside the range.
 
 ## Add the squash migration
 
-The format of the generated file is changing with the fix for the limit above, so this page doesn't show the class yet.
+Put the file in the folder of a new migration, and list the versions that it replaces. The version must be new, so it can't be one of the replaced versions:
 
-Keep the original migrations in the project after you add the squash. The current release stops with `MigrationLoadException` if a replaced version is missing from the assembly. See [Current limits](../squashing-migrations.html#current-limits).
+```csharp
+using Hyperbee.Migrations.Providers.OpenSearch.Resources;
+
+[Migration( 3001, Replaces = new long[] { 1000, 2000, 3000 } )]
+public class Squash_3000( OpenSearchResourceRunner<Squash_3000> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "Squash_3000.pql", cancellationToken );
+}
+```
+
+The file belongs in `Resources/3001-Squash_3000/Squash_3000.pql`. A database that already has every version in `Replaces` records the squash without running it.
+
+You can delete the original migrations once every environment has applied the squash. See [Remove the originals](../squashing-migrations.html#5-remove-the-originals).
 
 ## See also
 

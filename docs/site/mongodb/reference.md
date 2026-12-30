@@ -25,7 +25,7 @@ Set these in `AddMongoDBMigrations( options => ... )`.
 | DatabaseName | `string` | `migration` | The database for the ledger and the lock. |
 | CollectionName | `string` | `ledger` | The collection for the ledger and the lock. |
 | LockName | `string` | `ledger` | The name of the lock in messages. |
-| LockMaxLifetime | `TimeSpan` | 1 hour | When another runner may take over the lock. |
+| LockMaxLifetime | `TimeSpan` | 1 hour | How long the lock of a crashed runner blocks the next one. |
 
 These options are the same for every provider:
 
@@ -100,8 +100,8 @@ The lock is one document in the ledger collection, with an expiry time.
 
 - **Taking it is one operation**, so two runners can't both get it.
 - **It has an owner**, so a runner that lost its lock can't delete the next runner's lock.
-- **It is not renewed.** Set `LockMaxLifetime` longer than your longest run, or a second runner can start before the first one finishes.
-- **After a crash**, the next runner takes the lock over when it expires. To release it sooner, confirm that no runner is active, then run `db.ledger.deleteOne({ _id: 1 })` in the ledger database.
+- **The runner renews it** until its migrations finish, however long they take.
+- **After a crash**, the next runner takes the lock over when it expires, at most `LockMaxLifetime` later. To release it sooner, confirm that no runner is active, then run `db.ledger.deleteOne({ _id: 1 })` in the ledger database.
 
 If another runner holds the lock, `RunAsync` logs a warning and returns without running anything. It does not wait. If your application must not start on an old schema, check for that separately.
 

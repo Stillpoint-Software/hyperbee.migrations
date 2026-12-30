@@ -11,8 +11,6 @@ nav_order: 3
 
 A squash replaces a range of old migrations with one migration that creates the same result. [Squashing migrations](../squashing-migrations.html) explains when to squash, the safety checks, and recovery. This page has the Couchbase steps.
 
-> **Existing databases only, for now.** The file that the current release generates is a JSON description of the database. The runner can't run it, so the squash fails on a new database. A database that already has every replaced migration is not affected, because it records the squash without running it. Don't rely on a Couchbase squash for new databases until this is fixed.
-
 ## Before you start
 
 Add the squash package to the project that contains your migrations:
@@ -116,21 +114,43 @@ fleet:
       collection-name: ledger
 ```
 
-**Always set all three names**, also when you use the default scope and collection. `bucket-name` is required. Without the other two, the current release looks in the bucket's default collection, finds no records, and lets the environment pass.
+`bucket-name` is required. Set `scope-name` and `collection-name` if the environment's ledger isn't `migrations.ledger`. You can also set `username`, `password`, and `mgmt-port`.
 
 See [Write the fleet manifest](../squashing-migrations.html#2-write-the-fleet-manifest) for the other settings.
 
 ## What the squash contains
 
-- **Bucket settings, scopes, and collections.**
-- **Indexes**, including whether an index still waits for `BUILD INDEX`.
+- **Only what the range adds.** A new cluster runs the migrations before the range first, then the squash. If the range starts at your first migration, the file has the whole structure.
+- **Each bucket, scope, collection, and index**, in every bucket that the range uses. An index that was created deferred and built later gets both statements.
 - **Not your data.** If the range added documents that a new database needs, add them in a `[DataMigration]` after the squash.
+- **Not the ledger.** The runner creates that.
+
+Before it writes the file, the tool applies the squash to a new cluster and compares the result with the original migrations. If they differ, the command fails and shows the difference. The tool starts several containers one after another, so allow several minutes.
+
+What the tool can't squash:
+
+- **Changes to something from an earlier migration are refused.** If the range alters or drops it, start the range at or before the migration that created it.
+- **Search indexes and query functions are refused.** Create them in a migration outside the range. The tool doesn't look at Eventing functions and users.
+- **The temporary cluster runs Couchbase Community Edition.** A migration that needs an Enterprise feature, such as `num_replica`, partitioned indexes, or Magma storage, fails there, and so does the command.
 
 ## Add the squash migration
 
-The format of the generated file is changing with the fix for the limit above, so this page doesn't show the class yet.
+Put the file in the folder of a new migration, and list the versions that it replaces. The version must be new, so it can't be one of the replaced versions:
 
-Keep the original migrations in the project after you add the squash. The current release stops with `MigrationLoadException` if a replaced version is missing from the assembly. See [Current limits](../squashing-migrations.html#current-limits).
+```csharp
+using Hyperbee.Migrations.Providers.Couchbase.Resources;
+
+[Migration( 3001, Replaces = new long[] { 1000, 2000, 3000 } )]
+public class Squash_3000( CouchbaseResourceRunner<Squash_3000> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "Squash_3000.pql", cancellationToken );
+}
+```
+
+The file belongs in `Resources/3001-Squash_3000/Squash_3000.pql`. A database that already has every version in `Replaces` records the squash without running it.
+
+You can delete the original migrations once every environment has applied the squash. See [Remove the originals](../squashing-migrations.html#5-remove-the-originals).
 
 ## See also
 

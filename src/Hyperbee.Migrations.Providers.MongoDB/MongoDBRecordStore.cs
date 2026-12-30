@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace Hyperbee.Migrations.Providers.MongoDB;
@@ -88,7 +89,18 @@ internal class MongoDBRecordStore : IMigrationRecordStore
             _logger.LogInformation( "{action} Lock expired on {releaseOn}", nameof( CreateLockAsync ), previous.ReleaseOn );
         }
 
-        return new Disposable( () =>
+        return new RenewingLock( _options.LockMaxLifetime, RenewAsync, Release, _logger );
+
+        async Task<bool> RenewAsync( CancellationToken cancellationToken )
+        {
+            var result = await collection.UpdateOneAsync(
+                x => x.Id == 1 && x.LockedOn == lockedOn,
+                Builders<MigrationLock>.Update.Set( x => x.ReleaseOn, DateTimeOffset.UtcNow + _options.LockMaxLifetime ),
+                cancellationToken: cancellationToken ).ConfigureAwait( false );
+            return result.MatchedCount == 1;
+        }
+
+        void Release()
         {
             _logger.LogInformation( "{action} disposing lock", nameof( CreateLockAsync ) );
 
@@ -102,8 +114,7 @@ internal class MongoDBRecordStore : IMigrationRecordStore
                 _logger.LogCritical( ex, "{action} unable to remove database lock", nameof( CreateLockAsync ) );
                 throw;
             }
-        } );
-
+        }
     }
 
     public async Task<bool> ExistsAsync( string recordId )
@@ -231,6 +242,30 @@ internal class MongoDBRecordStore : IMigrationRecordStore
         return found;
     }
 
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        var ids = new HashSet<string>( StringComparer.Ordinal );
+        var collection = _client.GetDatabase( _options.DatabaseName )
+            .GetCollection<BsonDocument>( _options.CollectionName )
+            .WithReadConcern( ReadConcern.Majority )
+            .WithReadPreference( ReadPreference.Primary );
+
+        using var cursor = await collection
+            .Find( Builders<BsonDocument>.Filter.Empty )
+            .Project( Builders<BsonDocument>.Projection.Include( "_id" ) )
+            .ToCursorAsync( cancellationToken )
+            .ConfigureAwait( false );
+
+        while ( await cursor.MoveNextAsync( cancellationToken ).ConfigureAwait( false ) )
+        {
+            // the lock can be in the same collection, with a number for its id
+            foreach ( var row in cursor.Current.Where( row => row["_id"].IsString ) )
+                ids.Add( row["_id"].AsString );
+        }
+
+        return ids;
+    }
+
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
@@ -324,16 +359,4 @@ internal class MongoDBRecordStore : IMigrationRecordStore
     };
 
     private record MigrationLock( int Id, DateTimeOffset LockedOn, DateTimeOffset ReleaseOn );
-
-    private sealed class Disposable( Action dispose ) : IDisposable
-    {
-        private int _disposed;
-        private Action Disposer { get; } = dispose;
-
-        public void Dispose()
-        {
-            if ( Interlocked.CompareExchange( ref _disposed, 1, 0 ) == 0 )
-                Disposer.Invoke();
-        }
-    }
 }

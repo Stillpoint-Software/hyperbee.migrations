@@ -85,31 +85,12 @@ Older projects use a file named `statements.json`, or one that ends in `.stateme
 
 ### Create a scope and its collections
 
-Couchbase needs a moment before it can use a new scope or collection. If the next statement comes too soon, it fails with `Scope not found in CB datastore`. Put each step in its own file, and wait in between:
+One script can create a scope, its collections, and their indexes. The provider waits until Couchbase can use a new scope or collection:
 
 ```sql
--- 1-scope.pql
 CREATE SCOPE `app`.`sales` IF NOT EXISTS;
-```
-
-```sql
--- 2-collections.pql
 CREATE COLLECTION `app`.`sales`.`orders` IF NOT EXISTS;
-```
-
-```sql
--- 3-indexes.pql
 CREATE INDEX idx_orders_customer ON `app`.`sales`.`orders` (customerId);
-```
-
-```csharp
-await runner.StatementsFromAsync( "1-scope.pql", cancellationToken );
-await Task.Delay( TimeSpan.FromSeconds( 2 ), cancellationToken );
-
-await runner.StatementsFromAsync( "2-collections.pql", cancellationToken );
-await Task.Delay( TimeSpan.FromSeconds( 2 ), cancellationToken );
-
-await runner.StatementsFromAsync( "3-indexes.pql", cancellationToken );
 ```
 
 ## Seed documents

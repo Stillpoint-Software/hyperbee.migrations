@@ -9,7 +9,7 @@ nav_order: 2
 
 # MongoDB statements
 
-A MongoDB script contains these statements. For anything else, use a [code migration](../mongodb.html#write-a-code-migration).
+A MongoDB script contains these statements. `RUN COMMAND` covers what the others don't. For logic around the statements, use a [code migration](../mongodb.html#write-a-code-migration).
 
 | Statement | What it does |
 |-----------|--------------|
@@ -17,6 +17,7 @@ A MongoDB script contains these statements. For anything else, use a [code migra
 | [`DROP COLLECTION`](#drop-collection) | Deletes a collection and its documents. |
 | [`CREATE INDEX`](#create-index) | Creates an index, which can be unique. |
 | [`DROP INDEX`](#drop-index) | Deletes an index. |
+| [`RUN COMMAND`](#run-command) | Runs any database command. |
 | [`INSERT INTO`](#insert-into) | Writes a log message only. |
 
 See [how to write and run scripts](resource-migrations.html#write-the-scripts) for comments, quoting, and the file format.
@@ -33,7 +34,7 @@ Creates a collection with the default settings. It does nothing if the collectio
 CREATE COLLECTION app.orders;
 ```
 
-For a validator, a capped collection, or a time series, use a code migration.
+For a validator, a view, a capped collection, or a time series, use [`RUN COMMAND`](#run-command).
 
 ## DROP COLLECTION
 
@@ -62,7 +63,7 @@ CREATE UNIQUE INDEX idx_users_email ON app.users (email);
 
 - It does nothing if the same index exists. If an index with that name has other fields or options, MongoDB returns an error.
 - Put a nested field in backticks: `` (`address.city`) ``.
-- For descending, text, partial, or TTL indexes, use a code migration.
+- For descending, text, partial, or TTL indexes, use [`RUN COMMAND`](#run-command).
 
 ## DROP INDEX
 
@@ -75,6 +76,23 @@ Deletes an index. MongoDB returns an error if the index doesn't exist.
 ```sql
 DROP INDEX idx_orders_customer ON app.orders;
 ```
+
+## RUN COMMAND
+
+```
+RUN COMMAND ON <database> { <command> }
+```
+
+Sends a [database command](https://www.mongodb.com/docs/manual/reference/command/) as you write it, in MongoDB Extended JSON.
+
+```sql
+RUN COMMAND ON app { "create": "log", "capped": true, "size": 1048576 };
+RUN COMMAND ON app { "createIndexes": "sessions", "indexes": [
+  { "key": { "createdDate": 1 }, "name": "idx_sessions_ttl", "expireAfterSeconds": 3600 }
+] };
+```
+
+A `create` command does nothing if the collection exists, and logs a warning. It doesn't compare the options.
 
 ## INSERT INTO
 

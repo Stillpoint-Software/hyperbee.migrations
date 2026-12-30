@@ -16,8 +16,7 @@ fast-applying migration.
 the migration ledger has accumulated many entries, a squash compresses a
 contiguous range into one synthetic migration whose body recreates the
 equivalent end state. Mature environments auto-mark the squash without
-running its body; fresh installs run it once. Read the
-[current limits](#current-limits) before you rely on a squash for new databases. **Every provider (Aerospike,
+running its body; fresh installs run it once. **Every provider (Aerospike,
 Couchbase, MongoDB, OpenSearch, Postgres, SQLite) ships squash codegen** --
 being able to squash every provider is the proof that the strategy
 abstraction is correct.
@@ -97,9 +96,8 @@ squash-overrides:
       expires: 2026-06-01
 ```
 
-- `topology` names the ledger of that environment. Set it even when you use the
-  default names, because the check does not know every provider's defaults. The
-  keys are on your provider's squash page.
+- `topology` names the ledger of that environment. Set it if the ledger does not
+  have the default name. The keys are on your provider's squash page.
 - `connection` supports `${ENV_VAR}` substitution from the process
   environment.
 - `accept-stranding` lists environments that intentionally aren't expected
@@ -131,14 +129,15 @@ The CLI, using Postgres as the example:
    mid-range members).
 2. Captures the operator's live topology signature (server major +
    extensions + locale + encoding).
-3. Spins an ephemeral `postgres:<major>-alpine` container matching the
-   topology, applies the migrations through the upper bound via the
-   `IMigrationHost` discovered in the migration assembly's reference
-   closure, and runs `pg_dump --schema-only`.
-4. Canonicalizes the dump (strips preamble, normalizes line endings,
-   refuses `CREATE INDEX CONCURRENTLY`).
-5. Captures `pg_sequences` last-values for a deterministic `setval(...)`
-   post-block.
+3. Builds two databases in ephemeral `postgres:<major>-alpine` containers,
+   through the `IMigrationHost` in your migration assembly: one with the
+   migrations before the range, and one that also has the range. Dumps both
+   with `pg_dump --schema-only`.
+4. Writes the statements that the range added, and a `setval(...)` for each
+   sequence that it moved. A range that alters or drops something from an
+   earlier migration is refused, and so is `CREATE INDEX CONCURRENTLY`.
+5. Applies the result to a new database and compares it with the original
+   migrations. If they differ, the command fails and writes nothing.
 6. Emits three artifacts in `--output`:
    - `<name>.sql` -- the canonical squash content.
    - `<name>.metadata.json` -- sidecar metadata with topology, fleet versions, overrides, generation timestamp.
@@ -165,25 +164,38 @@ public class Squash_1500( PostgresResourceRunner<Squash_1500> runner ) : Migrati
 }
 ```
 
-- The version must be new. It can't be one of the replaced versions.
-- List the exact versions in `Replaces`. `ReplacesRange = "1000-1500"` works only if
-  the assembly has a migration for every number in the range.
+- **Version:** use a new one, above every version it replaces and below the
+  next migration that you keep. A squash cannot replace its own version.
+- **`Replaces`:** list every version from the "Replaces" line of
+  `<name>.summary.md`. The runner needs the exact list, because after step 5
+  the original classes are gone.
+- **`ReplacesRange = "1000-1500"`:** a shorter form for a squash whose
+  originals stay in the assembly. It stands for the migrations between its
+  ends, and gaps in the numbering are fine. If it finds none, the runner stops
+  with `MigrationLoadException` before it runs anything.
 
-### 5. Test the squash, and keep the originals
+### 5. Remove the originals
 
-Run your migrations on an empty database before you merge the squash. Then keep the
-original migrations in the project. The current release stops with
-`MigrationLoadException` if a replaced version is missing from the assembly, so don't
-use `--remove-originals --confirm-delete` yet.
+After the squash runs on an empty database and every environment has applied
+it, delete the source files of the migrations in the range. The squash CLI's
+`--remove-originals` flag does this. It is **dry-run by default**: it lists
+what it would delete and changes nothing unless you also pass
+`--confirm-delete`. It requires `--migrations-root <path>`, the root of the
+migration source files. `--regenerate` rewrites the files instead of deleting
+them. If you need the originals back, they are in your version control.
 
-## Current limits
+Until you delete them, a new database runs the originals and only records the
+squash. After you delete them, the runner decides from the ledger:
 
-- **Keep the original migrations.** A squash can't load without them, as described in
-  step 5.
-- **Only a SQLite squash is known to work on a new database.** The files that the
-  current release generates for Postgres, MongoDB, and Couchbase fail there. The
-  OpenSearch and Aerospike files have not been shown to work. Databases that already
-  have every replaced migration are not affected, because they don't run the file.
+| The ledger has | What the runner does |
+|---|---|
+| none of the replaced versions | runs the squash |
+| all of them | records the squash and does not run it |
+| only some of them | stops with [`MidRangeSquashException`](squash-safety.html#recovering-from-midrangesquashexception) |
+
+The runner finds a deleted migration by the version in its ledger id. With
+your own `IMigrationConventions`, implement
+[`GetVersion`](advanced.html#custom-conventions) so that it can.
 
 ## See also
 

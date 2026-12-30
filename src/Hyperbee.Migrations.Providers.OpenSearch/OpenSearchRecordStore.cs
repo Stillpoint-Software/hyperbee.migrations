@@ -58,7 +58,7 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
 
     private static void ValidateLockTuning( OpenSearchMigrationOptions options )
     {
-        // Per R-05: enforce LockRenewInterval < LockStaleAfter < LockMaxLifetime
+        // Per R-05: enforce LockRenewInterval < LockStaleAfter
         // AND LockStaleAfter >= 2 * LockRenewInterval. Violations are operator
         // errors that produce hard-to-diagnose lock thrashing under load
         // (MD-5 from assessment 0002).
@@ -70,11 +70,6 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
             throw new OpenSearchProviderException(
                 $"LockStaleAfter ({options.LockStaleAfter}) must be greater than " +
                 $"LockRenewInterval ({options.LockRenewInterval})." );
-
-        if ( options.LockMaxLifetime <= options.LockStaleAfter )
-            throw new OpenSearchProviderException(
-                $"LockMaxLifetime ({options.LockMaxLifetime}) must be greater than " +
-                $"LockStaleAfter ({options.LockStaleAfter})." );
 
         if ( options.LockStaleAfter < options.LockRenewInterval + options.LockRenewInterval )
             throw new OpenSearchProviderException(
@@ -224,8 +219,7 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
     /// Renews the lock heartbeat with the captured seq/term. Returns the
     /// new seq/term on success. On CAS conflict (409), throws
     /// MigrationLockUnavailableException to signal that the holder lost
-    /// the lock and the caller (LockHandle's renewal loop) should signal
-    /// LockExpired.
+    /// the lock and the caller (LockHandle's renewal loop) should stop.
     /// </summary>
     internal async Task<(long SeqNo, long PrimaryTerm)> RenewLockAsync(
         string lockId, long seqNo, long primaryTerm, CancellationToken cancellationToken )
@@ -517,6 +511,37 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
                 found.Add( hit.Id );
         }
         return found;
+    }
+
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        // Every ledger write waits for a refresh, so a search sees all of them.
+        const int limit = 10_000;
+        var response = await _client.SearchAsync<OpenSearchMigrationRecord>( s => s
+            .Index( _options.LedgerIndex )
+            .Size( limit )
+            .Source( false )
+            .TrackTotalHits( true )
+            .Query( q => q.MatchAll() ),
+            cancellationToken
+        ).ConfigureAwait( false );
+
+        if ( !response.IsValid )
+        {
+            var detail = response.OriginalException?.Message
+                ?? response.ServerError?.Error?.ToString()
+                ?? "Unknown _search failure.";
+            throw new OpenSearchProviderException(
+                $"Reading the ledger ids failed: {detail}",
+                response.OriginalException ?? new InvalidOperationException( detail ) );
+        }
+
+        // a partial list would make applied migrations look missing
+        if ( response.Total > limit )
+            throw new OpenSearchProviderException(
+                $"The ledger has {response.Total} rows, and only {limit} can be read at once." );
+
+        return new HashSet<string>( response.Hits.Select( hit => hit.Id ), StringComparer.Ordinal );
     }
 
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(

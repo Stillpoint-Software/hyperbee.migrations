@@ -5,70 +5,35 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
 /// <summary>
-/// Couchbase squash verifier per ADR-0019 + amendment A4 (snapshot caching +
-/// parallel A/B capture) and A18 (container lifecycle on failure).
+/// Proves that the generated squash leaves a new cluster with the same structure as the migrations
+/// it replaces (per ADR-0019).
 /// </summary>
 /// <remarks>
-/// <para>
-/// V1 verification round shape (structurally identical to Aerospike Task 1.6,
-/// OpenSearch Task 2.6, and MongoDB Task 3.6):
-/// <list type="number">
-///   <item>Capture snapshot A by re-applying the historical migration range
-///         through the upper bound against a fresh ephemeral cluster.</item>
-///   <item>Capture snapshot B by applying the GENERATED squash content to a
-///         second fresh ephemeral cluster.</item>
-///   <item>Canonicalize both via <see cref="CouchbaseSnapshotCanonicalizer"/>.</item>
-///   <item>Byte-compare. Mismatch surfaces a <see cref="VerificationResult.Failed"/>
-///         with a line-by-line diff summary (truncated 20 lines per side);
-///         per A18 the failed container is retained only when caller policy
-///         opts in (policy enforced by the capture-delegate implementation,
-///         not by the verifier).</item>
-/// </list>
-/// </para>
-/// <para>
-/// The actual container lifecycle (spin / tear down / retain on failure) is
-/// driven by the injected
-/// <see cref="CouchbaseSquashGenerationContext.CaptureSnapshotAsync"/> +
-/// <see cref="CaptureFromGeneratedAsync"/> delegates; the verifier is
-/// policy-only.
-/// </para>
+/// Both clusters are built by <see cref="CouchbaseSquashGenerationContext.CaptureSnapshotAsync"/>
+/// and <see cref="CaptureFromGeneratedAsync"/>; the verifier only compares.
 /// </remarks>
-public sealed class CouchbaseSquashVerifier : ISquashVerifier
+public sealed class CouchbaseSquashVerifier
 {
-    public string ProviderId => CouchbaseTopologySignature.ProviderIdValue;
-
-    private readonly CouchbaseSnapshotCanonicalizer _canonicalizer;
-
     /// <summary>
-    /// Captures a snapshot from a fresh cluster after applying the GENERATED
-    /// squash content (not the historical migration range). Tests inject a
-    /// fake; production wires Testcontainers Couchbase + apply-canonical-blob-
-    /// then-recapture (the canonical form's JSON sections walk into
-    /// CREATE BUCKET/SCOPE/COLLECTION/INDEX + REST PUTs via the Couchbase
-    /// SDK + REST API service).
+    /// Applies the migrations before the range and then the squash to a new cluster, and reads it.
     /// </summary>
-    public Func<string, CouchbaseTopologySignature, CancellationToken, Task<SnapshotCaptureResult>> CaptureFromGeneratedAsync { get; init; }
-
-    public CouchbaseSquashVerifier( CouchbaseSnapshotCanonicalizer canonicalizer )
-    {
-        _canonicalizer = canonicalizer ?? throw new ArgumentNullException( nameof( canonicalizer ) );
-    }
+    public Func<SquashGenerationResult.Generated, CancellationToken, Task<SnapshotCaptureResult>> CaptureFromGeneratedAsync { get; init; }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        CouchbaseSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not CouchbaseSquashGenerationContext cbContext )
+        if ( context == null )
             return new VerificationResult.Failed(
-                Detail: $"CouchbaseSquashVerifier requires CouchbaseSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`).",
+                "CouchbaseSquashVerifier requires a CouchbaseSquashGenerationContext.",
                 DiffSummary: "" );
 
         if ( CaptureFromGeneratedAsync == null )
             return new VerificationResult.Failed(
                 Detail:
                     "CouchbaseSquashVerifier requires CaptureFromGeneratedAsync to be wired by the caller. " +
-                    "Production: Testcontainers + apply-canonical-blob-then-recapture. Tests: synthetic capture.",
+                    "CouchbaseSquashProvider wires a Testcontainers server.",
                 DiffSummary: "" );
 
         if ( generated == null )
@@ -90,7 +55,7 @@ public sealed class CouchbaseSquashVerifier : ISquashVerifier
 
             // Capture A: re-apply the historical migration range up to the
             // squash's upper bound against a fresh ephemeral cluster.
-            var snapshotA = await cbContext.CaptureSnapshotAsync(
+            var snapshotA = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "verifier-snapshot-A",
                     UpToVersion: upperBound,
@@ -99,13 +64,10 @@ public sealed class CouchbaseSquashVerifier : ISquashVerifier
 
             // Capture B: apply the GENERATED squash to a fresh container,
             // then capture its post-apply snapshot.
-            var snapshotB = await CaptureFromGeneratedAsync(
-                generated.Content, topology, cancellationToken ).ConfigureAwait( false );
+            var snapshotB = await CaptureFromGeneratedAsync( generated, cancellationToken ).ConfigureAwait( false );
 
-            // Canonicalize both before compare so transient JSON-ordering /
-            // ephemeral-field differences don't false-positive.
-            var canonA = _canonicalizer.Canonicalize( snapshotA.SnapshotBlob );
-            var canonB = _canonicalizer.Canonicalize( snapshotB.SnapshotBlob );
+            var canonA = SquashSnapshot.ToScript( snapshotA.Statements );
+            var canonB = SquashSnapshot.ToScript( snapshotB.Statements );
 
             stopwatch.Stop();
 
@@ -117,9 +79,7 @@ public sealed class CouchbaseSquashVerifier : ISquashVerifier
                 Detail:
                     "Squash verification failed: snapshot from re-applying historical migrations does NOT byte-equal " +
                     "snapshot from applying the generated squash. The generated squash and the historical sequence are not equivalent. " +
-                    "Inspect the diff summary; possible causes: canonicalizer's ephemeral-strip catalog is incomplete " +
-                    "for a server feature, an apply path in the test harness diverges from the historical apply, or " +
-                    "the squash codegen lost a structural object (bucket/scope/collection/index/FTS-index/eventing-function).",
+                    "Inspect the diff summary.",
                 DiffSummary: diff );
         }
         catch ( OperationCanceledException )

@@ -101,7 +101,7 @@ See [Write the fleet manifest](../squashing-migrations.html#2-write-the-fleet-ma
 
 ## What the squash contains
 
-- **Only what the range changed.** If the range starts at your first migration, that is the whole schema.
+- **Only what the range adds.** A new database runs the migrations before the range first, then the squash. If the range starts at your first migration, the file has the whole schema.
 - **Tables, indexes, views, triggers, and virtual tables**, as SQLite recorded them.
 - **`AUTOINCREMENT` counters, `user_version`, and `application_id`**, if the range changed them.
 - **Not your data.** If the range added rows, the summary lists the tables and row counts. Add rows that a new database needs in a `[DataMigration]` after the squash.
@@ -128,7 +128,7 @@ public class Squash_3000( SqliteResourceRunner<Squash_3000> runner ) : Migration
 
 The file belongs in `Resources/3001-Squash_3000/Squash_3000.sql`. A database that already has every version in `Replaces` records the squash without running it.
 
-Keep the original migrations in the project after you add the squash. The current release stops with `MigrationLoadException` if a replaced version is missing from the assembly. See [Current limits](../squashing-migrations.html#current-limits).
+You can delete the original migrations once every environment has applied the squash. See [Remove the originals](../squashing-migrations.html#5-remove-the-originals).
 
 ## See also
 

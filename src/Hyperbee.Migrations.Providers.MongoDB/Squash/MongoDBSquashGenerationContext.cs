@@ -1,5 +1,4 @@
-﻿using Hyperbee.Migrations.Squash;
-using MongoDB.Driver;
+﻿using MongoDB.Driver;
 
 namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 
@@ -16,16 +15,15 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// the admin commands that populate the snapshot blob.
 /// </para>
 /// </remarks>
-public sealed class MongoDBSquashGenerationContext : ISquashGenerationContext
+public sealed class MongoDBSquashGenerationContext
 {
-    public string ProviderId => MongoDBTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 
     /// <summary>Live MongoDB client for the operator's cluster.</summary>
     public IMongoClient Client { get; }
 
-    /// <summary>Database scope for the squash (drives topology + snapshot scope).</summary>
+    /// <summary>The database that the topology is read from. The snapshot covers every database.</summary>
     public string DatabaseName { get; }
 
     /// <summary>
@@ -67,8 +65,6 @@ public sealed record SnapshotCaptureRequest(
     MongoDBTopologySignature RequiredTopology );
 
 /// <summary>
-/// Result of a single snapshot capture. <see cref="SnapshotBlob"/> is the
-/// section-headered blob produced by the capture function.
+/// Result of a single snapshot capture: the statements that build the server's structure.
 /// </summary>
-public sealed record SnapshotCaptureResult(
-    string SnapshotBlob );
+public sealed record SnapshotCaptureResult( IReadOnlyList<string> Statements );

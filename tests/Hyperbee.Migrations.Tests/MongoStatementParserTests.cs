@@ -10,6 +10,26 @@ public class MongoStatementParserTests
     // CREATE COLLECTION
 
     [TestMethod]
+    [DataRow( """RUN COMMAND ON sample { "create": "a" }""", "sample" )]
+    [DataRow( "run command on `my db`\n{ \"create\": \"a\" }", "my db" )]
+    [DataRow( """RUN COMMAND ON my-db { "create": "a" }""", "my-db" )]
+    public void Should_parse_run_command( string statement, string database )
+    {
+        var item = new MongoStatementParser().ParseStatement( statement );
+
+        Assert.AreEqual( MongoStatementType.RunCommand, item.StatementType );
+        Assert.AreEqual( database, item.DatabaseName );
+        Assert.AreEqual( """{ "create": "a" }""", item.Expression );
+    }
+
+    [TestMethod]
+    [DataRow( "RUN COMMAND ON sample" )]
+    [DataRow( """RUN COMMAND { "create": "a" }""" )]
+    [DataRow( """RUN COMMAND ON sample { "create": "a" } extra""" )]
+    public void Should_refuse_an_incomplete_run_command( string statement ) =>
+        Assert.ThrowsExactly<NotSupportedException>( () => new MongoStatementParser().ParseStatement( statement ) );
+
+    [TestMethod]
     public void Should_parse_create_collection()
     {
         var result = _parser.ParseStatement( "CREATE COLLECTION mydb.users" );

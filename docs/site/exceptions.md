@@ -12,7 +12,7 @@ nav_order: 3
 |-----------|-------------|
 | `MigrationException` | Base exception for all migration errors |
 | `DuplicateMigrationException` | Two migrations share the same version number |
-| `MigrationLoadException` | A migration names a method or a replaced version that the runner can't find |
+| `MigrationLoadException` | A migration names a method that the runner can't find, or a `ReplacesRange` with no migrations in it |
 | `MigrationLockUnavailableException` | Another runner holds the lock. The runner catches it and logs a warning |
 | `MigrationTimeoutException` | A resource operation exceeded its timeout |
 | `MigrationInterruptedException` | An earlier run stopped partway through a migration |

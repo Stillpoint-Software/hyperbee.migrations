@@ -53,6 +53,10 @@ public interface IMigrationRecordStore
     Task<IReadOnlySet<long>> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default);
+
+    // Read only when a squash replaces migrations that were deleted.
+    Task<IReadOnlySet<string>> ReadRecordIdsAsync(
+        CancellationToken cancellationToken = default);
 }
 ```
 
@@ -100,8 +104,11 @@ public interface IMigrationRecordStore
   versions, returns the subset transitively covered by some applied
   squash row's `Replaces` array. The default throws `NotSupportedException`,
   so a custom store must override it before it can run a squash.
+- **ReadRecordIdsAsync** -- returns the id of every row in the ledger. The runner
+  calls it only when a squash replaces migrations that are no longer in the
+  assembly. The default throws `NotSupportedException`.
 
-In the `netstandard2.1` build, the two bulk reads return `IReadOnlyCollection<T>`
+In the `netstandard2.1` build, the bulk reads return `IReadOnlyCollection<T>`
 instead of `IReadOnlySet<T>`.
 
 ### Two rules for the ledger's wire contract
@@ -158,6 +165,9 @@ way in milliseconds, with no container.
 - Default format: `record.{version}.{normalized-class-name}`, in lower case
 - Override by implementing `IMigrationConventions` and assigning it to
   `options.Conventions` during registration.
+- If you squash migrations and delete the originals, also implement `GetVersion`,
+  which reads the version back from a record ID. The runner throws
+  `NotSupportedException` when it needs the method and it is missing.
 
 ## Custom Migration Activator
 

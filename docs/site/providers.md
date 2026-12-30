@@ -26,17 +26,17 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 
 ## What differs
 
-| Provider | Scripts | Documents from JSON files | If a migration fails | Lock during a long run |
-|----------|---------|---------------------------|----------------------|------------------------|
-| Aerospike | [Its own statements](aerospike/statements.html) | Yes | Changes stay | Renewed |
-| Couchbase | [SQL++ and its own statements](couchbase/statements.html) | Yes | Changes stay | Renewed |
-| MongoDB | [Its own statements](mongodb/statements.html) | Yes | Changes stay | Not renewed |
-| OpenSearch | [Its own statements](opensearch/statements.html) | No | Changes stay | Renewed |
-| PostgreSQL | SQL | No | A resource migration is rolled back | Not renewed |
-| SQLite | SQL | No | A resource migration is rolled back | Not renewed |
+| Provider | Scripts | Documents from JSON files | If a migration fails |
+|----------|---------|---------------------------|----------------------|
+| Aerospike | [Its own statements](aerospike/statements.html) | Yes | Changes stay |
+| Couchbase | [SQL++ and its own statements](couchbase/statements.html) | Yes | Changes stay |
+| MongoDB | [Its own statements](mongodb/statements.html) | Yes | Changes stay |
+| OpenSearch | [Its own statements](opensearch/statements.html) | No | Changes stay |
+| PostgreSQL | SQL | No | A resource migration is rolled back |
+| SQLite | SQL | No | A resource migration is rolled back |
 
 - **Changes stay** means that the next run stops with `MigrationInterruptedException`, so that nothing is applied twice by accident. See [Troubleshooting](troubleshooting.html#symptom-migrationinterruptedexception).
-- **Not renewed** means that the lock expires after `LockMaxLifetime`, which is 1 hour by default. Set it longer than your longest run.
+- **The lock works the same everywhere.** The runner renews it until its migrations finish, however long they take. See [Locking](locking.html).
 
 ## Pages for each provider
 

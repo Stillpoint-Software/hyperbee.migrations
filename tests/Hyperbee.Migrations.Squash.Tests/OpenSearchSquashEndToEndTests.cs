@@ -1,5 +1,8 @@
-﻿using FluentAssertions;
+﻿using System.Text.Json.Nodes;
+using FluentAssertions;
 using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.OpenSearch.Internal.Grammar;
+using Hyperbee.Migrations.Providers.OpenSearch.Resources;
 using Hyperbee.Migrations.Providers.OpenSearch.Squash;
 using Hyperbee.Migrations.Squash;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -8,113 +11,142 @@ using OpenSearch.Client;
 
 namespace Hyperbee.Migrations.Squash.Tests;
 
-// Phase 2 Task 2.5: RestStateDiffStrategy + context + capture-helper unit
-// coverage. Live cluster GenerateAsync happy path lives in the Phase 2
-// integration suite (Testcontainers OpenSearch); these tests exercise the
-// strategy's guard rails, the context's argument validation, and the capture
-// helper's pure-logic ComposeBlob path.
+// The strategy's guard rails and the statements that a snapshot is made of. The integration tests
+// generate a squash and run it on a real cluster.
 
 [TestClass]
 public class OpenSearchSquashEndToEndTests
 {
-    // ---- ComposeBlob (capture helper, pure-logic) --------------------------
+    // ---- snapshot statements -------------------------------------------------
+
+    // Everything here has to survive the way back through the parser of the migration runner.
+    [TestMethod]
+    public void IndexStatements_KeepTheSettingsAndTheMapping()
+    {
+        var statements = Indices( """
+            { "logs": {
+                "aliases": {},
+                "mappings": { "properties": {
+                    "version": { "type": "keyword" }, "uuid": { "type": "keyword" },
+                    "note": { "type": "keyword", "null_value": "a; b -- c // d /* e } \" 'f" } } },
+                "settings": { "index": {
+                    "creation_date": "1", "uuid": "u", "provided_name": "logs", "version": { "created": "1" },
+                    "number_of_shards": "3", "analysis": { "analyzer": { "a": { "type": "custom", "filter": ["z", "b"] } } } } } } }
+            """ );
+
+        Run( statements ).Should().ContainSingle().Which.Should().Be( ("CREATE INDEX", Json( """
+            { "mappings": { "dynamic": "true", "properties": {
+                "note": { "null_value": "a; b -- c // d /* e } \" 'f", "type": "keyword" },
+                "uuid": { "type": "keyword" }, "version": { "type": "keyword" } } },
+              "settings": { "index": {
+                "analysis": { "analyzer": { "a": { "filter": ["z", "b"], "type": "custom" } } }, "number_of_shards": "3" } } }
+            """ )) );
+    }
 
     [TestMethod]
-    public void ComposeBlob_ProducesSectionHeaderedFormat()
+    public void IndexStatements_AnAliasWithOptionsStaysInTheIndex()
     {
-        var bodies = new Dictionary<string, string>( StringComparer.Ordinal )
+        var statements = Indices( """
+            { "logs": { "mappings": { "dynamic": "strict" }, "settings": { "index": {} },
+                "aliases": { "plain": {}, "write": { "is_write_index": true } } } }
+            """ );
+
+        statements.Should().HaveCount( 2 );
+        statements[0].Should().Contain( "is_write_index" ).And.Contain( "strict" ).And.NotContain( "plain" );
+        statements[1].Should().Be( "ALIAS ADD `plain` ON `logs`" );
+    }
+
+    [TestMethod]
+    public void IndexStatements_LeaveOutTheIndicesOfTheServer_AndReportAClosedOne()
+    {
+        var statements = Indices( """
+            { ".opendistro-ism-config": { "settings": { "index": {} } }, ".ds-events-000001": { "settings": { "index": {} } },
+              ".mine": { "settings": { "index": {} } }, "old": { "settings": { "index": { "verified_before_close": "true" } } } }
+            """ );
+
+        statements.Should().HaveCount( 2 );
+        statements[0].Should().StartWith( "CREATE INDEX `.mine`" );
+        statements[1].Should().Be( OpenSearchSnapshotCapture.Unsupported + "closed index old" );
+    }
+
+    [TestMethod]
+    public void NamedStatements_KeepTheVersionOfATemplate()
+    {
+        var statements = OpenSearchSnapshotCapture.Named(
+            (JsonObject) JsonNode.Parse( """{ "index_templates": [ { "name": "t", "index_template": { "version": 7, "index_patterns": ["a-*"] } } ] }""" ),
+            "index_templates", "index_template", "CREATE TEMPLATE" );
+
+        Run( statements ).Should().ContainSingle().Which.Should().Be(
+            ("CREATE TEMPLATE", Json( """{ "index_patterns": ["a-*"], "version": 7 }""" )) );
+    }
+
+    [TestMethod]
+    public void PolicyStatement_LeavesOutWhatTheServerAdds()
+    {
+        var statement = OpenSearchSnapshotCapture.PolicyStatement( Policy( """[ { "index_patterns": ["logs-*"], "priority": 5, "last_updated_time": 10 } ]""" ) );
+
+        Run( [statement] ).Should().ContainSingle().Which.Should().Be( ("CREATE POLICY", Json( """
+            { "policy": { "default_state": "hot", "description": "d",
+                "ism_template": [ { "index_patterns": ["logs-*"], "priority": 5 } ], "states": [] } }
+            """ )) );
+    }
+
+    [TestMethod]
+    [DataRow( "logs-1", 11, true )]
+    [DataRow( "logs-1", 9, false )] // older than the policy
+    [DataRow( "other", 11, false )]
+    [DataRow( ".logs-1", 11, false )]
+    public void DueAttachments_AreTheNewerIndicesThatMatch( string name, long created, bool due )
+    {
+        var indices = new JsonObject
         {
-            ["index_template"] = "{\"t1\": {}}",
-            ["alias"] = "{\"a1\": {}}"
+            [name] = JsonNode.Parse( $$"""{ "settings": { "index": { "creation_date": "{{created}}" } } }""" )
         };
 
-        var blob = OpenSearchSnapshotCapture.ComposeBlob( bodies );
-
-        blob.Should().Contain( "# opensearch-snapshot v1" );
-        blob.Should().Contain( "[alias]" );
-        blob.Should().Contain( "[index_template]" );
-        blob.Should().Contain( "{\"t1\": {}}" );
-        blob.Should().Contain( "{\"a1\": {}}" );
+        OpenSearchSnapshotCapture.DueAttachments( indices, [Policy( """[ { "index_patterns": ["logs-*"], "last_updated_time": 10 } ]""" )] )
+            .Should().HaveCount( due ? 1 : 0 );
     }
 
     [TestMethod]
-    public void ComposeBlob_EmitsSectionsInAlphabeticalOrder()
+    public void UnsupportedEntries_NameWhatTheSquashCannotHold()
     {
-        // Source dict order is implementation-defined, but the composed blob
-        // must emit alphabetically so two captures of the same logical state
-        // produce identical pre-canonical bytes.
-        var bodies = new Dictionary<string, string>
-        {
-            ["zebra"] = "{}",
-            ["alpha"] = "{}",
-            ["mango"] = "{}"
-        };
+        static JsonObject Parse( string json ) => (JsonObject) JsonNode.Parse( json );
 
-        var blob = OpenSearchSnapshotCapture.ComposeBlob( bodies );
+        var entries = OpenSearchSnapshotCapture.UnsupportedEntries(
+            legacyTemplates: Parse( """{ "old": {} }""" ),
+            dataStreams: Parse( """{ "data_streams": [ { "name": "events" } ] }""" ),
+            searchPipelines: Parse( """{ "sp": {} }""" ),
+            scripts: Parse( """{ "metadata": { "stored_scripts": { "s1": {} } } }""" ),
+            settings: Parse( """{ "persistent": { "plugins.ism": "1", "action.auto_create_index": "false" } }""" ) );
 
-        var alphaIdx = blob.IndexOf( "[alpha]", StringComparison.Ordinal );
-        var mangoIdx = blob.IndexOf( "[mango]", StringComparison.Ordinal );
-        var zebraIdx = blob.IndexOf( "[zebra]", StringComparison.Ordinal );
-
-        alphaIdx.Should().BeLessThan( mangoIdx );
-        mangoIdx.Should().BeLessThan( zebraIdx );
+        entries.Select( x => x[OpenSearchSnapshotCapture.Unsupported.Length..] ).Should().Equal(
+            "cluster setting action.auto_create_index \"false\"", "data stream events", "legacy template old {}",
+            "search pipeline sp {}", "stored script s1 {}" );
     }
 
-    [TestMethod]
-    public void ComposeBlob_EmptyDictionary_EmitsHeaderOnly()
-    {
-        var blob = OpenSearchSnapshotCapture.ComposeBlob( new Dictionary<string, string>() );
+    private static string[] Indices( string json ) =>
+        OpenSearchSnapshotCapture.IndexStatements( (JsonObject) JsonNode.Parse( json ) ).ToArray();
 
-        blob.Should().StartWith( "# opensearch-snapshot v1" );
-        blob.Should().NotContain( "[" );
-    }
+    private static JsonObject Policy( string ismTemplate ) => (JsonObject) JsonNode.Parse( $$"""
+        { "_id": "p", "_seq_no": 1, "policy": {
+            "policy_id": "p", "description": "d", "last_updated_time": 10, "schema_version": 21, "error_notification": null,
+            "default_state": "hot", "states": [], "ism_template": {{ismTemplate}} } }
+        """ );
 
-    [TestMethod]
-    public void ComposeBlob_NullBodyEntry_TreatedAsEmpty()
-    {
-        var bodies = new Dictionary<string, string>
-        {
-            ["alias"] = null!
-        };
+    private static string Json( string json ) => JsonNode.Parse( json )!.ToJsonString();
 
-        var blob = OpenSearchSnapshotCapture.ComposeBlob( bodies );
-
-        // Section header still emits even if body is null; the canonicalizer
-        // will catch a truly invalid body downstream.
-        blob.Should().Contain( "[alias]" );
-    }
-
-    [TestMethod]
-    public void ComposeBlob_NullDictionary_Throws()
-    {
-        Action act = () => OpenSearchSnapshotCapture.ComposeBlob( null! );
-        act.Should().Throw<ArgumentNullException>();
-    }
-
-    [TestMethod]
-    public void ComposeBlob_RoundTripsThroughCanonicalizer()
-    {
-        // The composed blob must canonicalize cleanly. Verify the end-to-end
-        // pipeline produces expected sorted/normalized output.
-        var bodies = new Dictionary<string, string>
-        {
-            ["index_template"] = "{\"users-template\": {\"creation_date\": \"111\", \"index_patterns\": [\"users-*\"]}}"
-        };
-
-        var blob = OpenSearchSnapshotCapture.ComposeBlob( bodies );
-        var canon = new OpenSearchSnapshotCanonicalizer().Canonicalize( blob );
-
-        canon.Should().Contain( "users-template" );
-        canon.Should().Contain( "index_patterns" );
-        canon.Should().NotContain( "creation_date" );
-    }
+    // what the migration runner reads from the script
+    private static (string Verb, string Body)[] Run( IEnumerable<string> statements ) =>
+        OpenSearchStatementExecutor.ReadScript( new OpenSearchStatementParser(), SquashSnapshot.ToScript( statements ), ( _, _ ) => null )
+            .Select( x => (x.Ast.Verb, x.Body?.ToJsonString()) )
+            .ToArray();
 
     // ---- CaptureAsync guard rails ------------------------------------------
 
     [TestMethod]
     public async Task CaptureAsync_NullClient_Throws()
     {
-        Func<Task> act = () => OpenSearchSnapshotCapture.CaptureAsync( null!, "_plugins/_ism" );
+        Func<Task> act = () => OpenSearchSnapshotCapture.CaptureAsync( null, "_plugins/_ism" );
         await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName( "client" );
     }
 
@@ -132,7 +164,6 @@ public class OpenSearchSquashEndToEndTests
     // ---- Strategy guard rails ----------------------------------------------
 
     private static OpenSearchSquashGenerationContext MakeContext(
-        string snapshotBlob = "[alias]\n{}",
         Action<SnapshotCaptureRequest> captureCallback = null )
     {
         var client = Substitute.For<IOpenSearchClient>();
@@ -144,7 +175,7 @@ public class OpenSearchSquashEndToEndTests
             captureSnapshotAsync: ( req, _ ) =>
             {
                 captureCallback?.Invoke( req );
-                return Task.FromResult( new SnapshotCaptureResult( snapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( [] ) );
             } );
     }
 
@@ -159,12 +190,10 @@ public class OpenSearchSquashEndToEndTests
     [TestMethod]
     public async Task GenerateAsync_NullContext_ReturnsFailed()
     {
-        var strategy = new RestStateDiffStrategy(
-            new OpenSearchSnapshotCanonicalizer(),
-            new OpenSearchDataOpClassifier() );
+        var strategy = new RestStateDiffStrategy();
 
         var result = await strategy.GenerateAsync(
-            context: null!,
+            context: null,
             descriptors: MakeDescriptors( 1000 ),
             options: new SquashGenerationOptions() );
 
@@ -175,9 +204,7 @@ public class OpenSearchSquashEndToEndTests
     [TestMethod]
     public async Task GenerateAsync_EmptyDescriptors_ReturnsFailed()
     {
-        var strategy = new RestStateDiffStrategy(
-            new OpenSearchSnapshotCanonicalizer(),
-            new OpenSearchDataOpClassifier() );
+        var strategy = new RestStateDiffStrategy();
 
         var result = await strategy.GenerateAsync(
             context: MakeContext(),
@@ -188,59 +215,6 @@ public class OpenSearchSquashEndToEndTests
             .Which.Detail.Should().Contain( "No migrations supplied" );
     }
 
-    [TestMethod]
-    public async Task GenerateAsync_WrongContextType_ReturnsFailed()
-    {
-        var strategy = new RestStateDiffStrategy(
-            new OpenSearchSnapshotCanonicalizer(),
-            new OpenSearchDataOpClassifier() );
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "aerospike" );
-
-        var result = await strategy.GenerateAsync(
-            context: wrongContext,
-            descriptors: MakeDescriptors( 1000 ),
-            options: new SquashGenerationOptions() );
-
-        result.Should().BeOfType<SquashGenerationResult.Failed>()
-            .Which.Detail.Should().Contain( "OpenSearchSquashGenerationContext" );
-    }
-
-    [TestMethod]
-    public void Strategy_ProviderId_IsOpenSearch()
-    {
-        var strategy = new RestStateDiffStrategy(
-            new OpenSearchSnapshotCanonicalizer(),
-            new OpenSearchDataOpClassifier() );
-
-        strategy.ProviderId.Should().Be( "opensearch" );
-    }
-
-    [TestMethod]
-    public void Strategy_NullDependencies_Throw()
-    {
-        Action nullCanon = () => new RestStateDiffStrategy( null!, new OpenSearchDataOpClassifier() );
-        nullCanon.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-
-        Action nullClassifier = () => new RestStateDiffStrategy( new OpenSearchSnapshotCanonicalizer(), null! );
-        nullClassifier.Should().Throw<ArgumentNullException>().WithParameterName( "dataOpClassifier" );
-    }
-
-    [TestMethod]
-    public void Strategy_NullLogger_AcceptsAndUsesNullLogger()
-    {
-        // Per Aerospike Sev 2 G pattern: ILogger is optional; nulls collapse
-        // to NullLogger so consumers without logging configured still get a
-        // working strategy.
-        var strategy = new RestStateDiffStrategy(
-            new OpenSearchSnapshotCanonicalizer(),
-            new OpenSearchDataOpClassifier(),
-            logger: null );
-
-        strategy.ProviderId.Should().Be( "opensearch" );
-    }
-
     // ---- Context validation ------------------------------------------------
 
     [TestMethod]
@@ -248,7 +222,7 @@ public class OpenSearchSquashEndToEndTests
     {
         var client = Substitute.For<IOpenSearchClient>();
         Func<SnapshotCaptureRequest, CancellationToken, Task<SnapshotCaptureResult>> capture =
-            ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( "[alias]\n{}" ) );
+            ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( [] ) );
 
         Action emptyName = () => new OpenSearchSquashGenerationContext( "", 1, client, capture );
         emptyName.Should().Throw<ArgumentException>().WithParameterName( "squashName" );
@@ -256,18 +230,17 @@ public class OpenSearchSquashEndToEndTests
         Action zeroVersion = () => new OpenSearchSquashGenerationContext( "n", 0, client, capture );
         zeroVersion.Should().Throw<ArgumentException>().WithParameterName( "squashVersion" );
 
-        Action nullClient = () => new OpenSearchSquashGenerationContext( "n", 1, null!, capture );
+        Action nullClient = () => new OpenSearchSquashGenerationContext( "n", 1, null, capture );
         nullClient.Should().Throw<ArgumentNullException>().WithParameterName( "client" );
 
-        Action nullCapture = () => new OpenSearchSquashGenerationContext( "n", 1, client, null! );
+        Action nullCapture = () => new OpenSearchSquashGenerationContext( "n", 1, client, null );
         nullCapture.Should().Throw<ArgumentNullException>().WithParameterName( "captureSnapshotAsync" );
     }
 
     [TestMethod]
-    public void Context_ProviderId_IsOpenSearch()
+    public void Context_ExposesConstructorArguments()
     {
         var ctx = MakeContext();
-        ctx.ProviderId.Should().Be( "opensearch" );
         ctx.SquashName.Should().Be( "Squash_2000" );
         ctx.SquashVersion.Should().Be( 2000 );
     }
@@ -294,9 +267,7 @@ public class OpenSearchSquashEndToEndTests
                 }
                 """ );
 
-            var strategy = new RestStateDiffStrategy(
-                new OpenSearchSnapshotCanonicalizer(),
-                new OpenSearchDataOpClassifier() )
+            var strategy = new RestStateDiffStrategy
             {
                 MigrationSourceRoot = tempRoot
             };
@@ -339,9 +310,7 @@ public class OpenSearchSquashEndToEndTests
                 }
                 """ );
 
-            var strategy = new RestStateDiffStrategy(
-                new OpenSearchSnapshotCanonicalizer(),
-                new OpenSearchDataOpClassifier() )
+            var strategy = new RestStateDiffStrategy
             {
                 MigrationSourceRoot = tempRoot
             };

@@ -174,6 +174,16 @@ public class OpenSearchStatementClassifierTests
     }
 
     [TestMethod]
+    [DataRow( "CREATE PIPELINE `my-pipe` WITH BODY $b", OpenSearchStatementKind.CreatePipeline )]
+    [DataRow( "DROP PIPELINE my-pipe IF EXISTS", OpenSearchStatementKind.DropPipeline )]
+    public void Classify_Pipeline_ExtractsName( string statement, OpenSearchStatementKind kind )
+    {
+        var c = OpenSearchStatementClassifier.Classify( statement );
+        c.Kind.Should().Be( kind );
+        c.ObjectName.Should().Be( "my-pipe" );
+    }
+
+    [TestMethod]
     public void Classify_DropComponent_ExtractsName()
     {
         var c = OpenSearchStatementClassifier.Classify( "DROP COMPONENT my-component" );

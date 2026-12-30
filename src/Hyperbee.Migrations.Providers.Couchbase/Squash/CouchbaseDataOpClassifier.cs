@@ -4,7 +4,7 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
 /// <summary>
-/// Couchbase-flavored <see cref="IDataOpClassifier"/>. Classifies a single
+/// Couchbase data-op classifier. Classifies a single
 /// statement or call-site string as a data op, structural op, or
 /// unclassified (default-deny per ADR-0019 A8).
 /// </summary>
@@ -68,7 +68,7 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 /// per run -- same catalog as Aerospike + OpenSearch + MongoDB.
 /// </para>
 /// </remarks>
-public sealed class CouchbaseDataOpClassifier : IDataOpClassifier
+public sealed class CouchbaseDataOpClassifier
 {
     private const RegexOptions Opts = RegexOptions.IgnoreCase | RegexOptions.Compiled;
 

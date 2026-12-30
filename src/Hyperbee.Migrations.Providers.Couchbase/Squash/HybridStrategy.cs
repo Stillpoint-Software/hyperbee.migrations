@@ -5,66 +5,26 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
 /// <summary>
-/// Couchbase squash strategy that combines two capture sources (per ADR-0019):
-/// N1QL <c>system:keyspaces</c> + <c>system:indexes</c> system tables for
-/// keyspace + index state, REST Management API for bucket/scope settings
-/// (the "hybrid" in the name).
+/// Generates a Couchbase squash from the bucket, collection and index management APIs (per ADR-0019).
 /// </summary>
 /// <remarks>
 /// <para>
-/// V1 happy path (mirrors Aerospike + OpenSearch + MongoDB shapes):
-/// <list type="number">
-///   <item>Validate context type + descriptors.</item>
-///   <item>Source-scan refusal gate (ADR-0019 A5) when
-///         <see cref="MigrationSourceRoot"/> is set.</item>
-///   <item>Capture topology (version + edition + services + bucket settings)
-///         from the operator's live cluster via the REST API.</item>
-///   <item>Compute bounds + sorted Replaces from descriptors.</item>
-///   <item>Capture snapshot B via the injected
-///         <see cref="CouchbaseSquashGenerationContext.CaptureSnapshotAsync"/>
-///         delegate (production wires
-///         <see cref="CouchbaseSnapshotCapture.CaptureAsync"/>).</item>
-///   <item>Canonicalize via <see cref="CouchbaseSnapshotCanonicalizer"/>.</item>
-///   <item>Return <see cref="SquashGenerationResult.Generated"/> with content,
-///         Replaces, captured topology.</item>
-/// </list>
+/// An environment that already has the replaced migrations skips the squash body. A new database
+/// runs it after the migrations that come before the range. So the body is the difference between
+/// two snapshots: the ledger and the earlier migrations, and the same with the range applied.
 /// </para>
 /// <para>
-/// V3.0 emits the section-headered canonical form as
-/// <see cref="ContentKind.CanonicalJson"/> content (NOT statement form --
-/// Couchbase structural state includes bucket settings, FTS index
-/// definitions, Eventing function source, GSI index WITH clauses that are
-/// too rich for the narrow partial-grammar StatementParser). Operators
-/// commit the canonical form to source control; the CLI's apply path
-/// (Phase 5) walks the JSON sections and reconstructs cluster state via
-/// the Couchbase SDK. Per Task 2.0 painless spike precedent
-/// (opaque-content + structural-canonical) and MongoDB Phase 3 reinforcement.
-/// </para>
-/// <para>
-/// <b>MigrationSourceRoot gate</b>: per Aerospike Phase 1 Sev 1 D / OpenSearch
-/// Task 2.7 / MongoDB Task 3.7, the strategy exposes a
-/// <see cref="MigrationSourceRoot"/> init-property that (when set) drives a
-/// Roslyn-based migration source scan refusing squash generation if any
-/// <c>[Migration]</c>-attributed class contains data ops without an explicit
-/// annotation. The Couchbase scanner ships as part of Task 4.7. Until then,
-/// when the property is null, the gate is skipped.
+/// The squash carries structure, not documents, and it can only add. A range that changes or drops
+/// something from an earlier migration is refused, and so is one that adds a search index or a
+/// query function, which the statement grammar has no form for.
 /// </para>
 /// </remarks>
-public sealed class HybridStrategy : ISquashStrategy
+public sealed class HybridStrategy
 {
-    public string ProviderId => CouchbaseTopologySignature.ProviderIdValue;
-
-    private readonly CouchbaseSnapshotCanonicalizer _canonicalizer;
-    private readonly CouchbaseDataOpClassifier _dataOpClassifier;
     private readonly ILogger<HybridStrategy> _logger;
 
-    public HybridStrategy(
-        CouchbaseSnapshotCanonicalizer canonicalizer,
-        CouchbaseDataOpClassifier dataOpClassifier,
-        ILogger<HybridStrategy> logger = null )
+    public HybridStrategy( ILogger<HybridStrategy> logger = null )
     {
-        _canonicalizer = canonicalizer ?? throw new ArgumentNullException( nameof( canonicalizer ) );
-        _dataOpClassifier = dataOpClassifier ?? throw new ArgumentNullException( nameof( dataOpClassifier ) );
         _logger = logger ?? NullLogger<HybridStrategy>.Instance;
     }
 
@@ -80,14 +40,14 @@ public sealed class HybridStrategy : ISquashStrategy
     public string MigrationSourceRoot { get; init; }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        CouchbaseSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not CouchbaseSquashGenerationContext cbContext )
+        if ( context == null )
             return new SquashGenerationResult.Failed(
-                $"HybridStrategy requires CouchbaseSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`)." );
+                "HybridStrategy requires a CouchbaseSquashGenerationContext." );
 
         if ( descriptors == null || descriptors.Count == 0 )
             return new SquashGenerationResult.Failed( "No migrations supplied for squash." );
@@ -120,7 +80,7 @@ public sealed class HybridStrategy : ISquashStrategy
             // the operator's actual version + edition + services + bucket
             // settings.
             var topology = await CouchbaseTopologySignature
-                .CaptureAsync( cbContext.RestApi, cbContext.BucketName, cancellationToken )
+                .CaptureAsync( context.RestApi, context.BucketName, cancellationToken )
                 .ConfigureAwait( false );
 
             // Bounds (per options or descriptor range).
@@ -137,44 +97,45 @@ public sealed class HybridStrategy : ISquashStrategy
                 return new SquashGenerationResult.Failed(
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
-            // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await cbContext.CaptureSnapshotAsync(
-                new SnapshotCaptureRequest(
-                    Label: "snapshot-B",
-                    UpToVersion: upperBound,
-                    RequiredTopology: topology ),
+            var before = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-A", replaces[0] - 1, topology ),
                 cancellationToken ).ConfigureAwait( false );
 
-            if ( captureResult == null || string.IsNullOrEmpty( captureResult.SnapshotBlob ) )
-                return new SquashGenerationResult.Failed(
-                    "Snapshot capture returned empty blob. Verify the capture delegate produced section content." );
+            var after = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-B", replaces[^1], topology ),
+                cancellationToken ).ConfigureAwait( false );
 
-            // Canonicalize.
-            string canonicalized;
+            string content;
             try
             {
-                canonicalized = _canonicalizer.Canonicalize( captureResult.SnapshotBlob );
+                var added = SquashSnapshot.Added( before.Statements, after.Statements );
+                var unsupported = added.Where( x => x.StartsWith( CouchbaseSnapshotCapture.Unsupported, StringComparison.Ordinal ) ).ToArray();
+                if ( unsupported.Length > 0 )
+                    return new SquashGenerationResult.Failed(
+                        "The squash cannot hold search indexes or query functions. Create them in a migration outside the range: " +
+                        string.Join( " | ", unsupported.Select( x => x[CouchbaseSnapshotCapture.Unsupported.Length..] ) ) );
+
+                content = SquashSnapshot.ToScript( added );
             }
             catch ( MigrationException ex )
             {
                 return new SquashGenerationResult.Failed( ex.Message, ex );
             }
 
-            // Diagnostic pass for Couchbase is minimal in v3.0: the canonical
-            // form is JSON-section (not statement form), so per-statement
-            // classification at strategy time is N/A. Source-scanner gate
-            // above is the operator-facing diagnostic.
             var diagnostics = new List<string>();
-
-            var emitted = _canonicalizer.EmitScript( canonicalized );
+            if ( content.Length == 0 )
+            {
+                diagnostics.Add( "[Empty] the range leaves the structure as it found it, so the squash body has no statements." );
+                content = "-- The squashed migrations made no structural changes.\n";
+            }
 
             _logger.LogInformation(
                 "Couchbase squash generated: range [{Lower}..{Upper}], {ReplaceCount} migration(s) replaced, {Length} bytes",
-                lowerBound, upperBound, replaces.Length, emitted.Length );
+                lowerBound, upperBound, replaces.Length, content.Length );
 
             return new SquashGenerationResult.Generated(
-                Content: emitted,
-                Kind: ContentKind.CanonicalJson,
+                Content: content,
+                Kind: ContentKind.SqlText,
                 Encoding: ContentEncoding.Utf8,
                 Replaces: replaces,
                 Diagnostics: diagnostics,

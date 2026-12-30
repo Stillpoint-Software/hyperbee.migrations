@@ -27,7 +27,6 @@ Set these in `AddOpenSearchMigrations( options => ... )`.
 | LockName | `string` | `migration_lock` | The id of the lock document. |
 | LockRenewInterval | `TimeSpan` | 30 seconds | How often the runner renews the lock. |
 | LockStaleAfter | `TimeSpan` | 60 seconds | When another runner may take over a lock that isn't renewed. It must be at least twice `LockRenewInterval`. |
-| LockMaxLifetime | `TimeSpan` | 1 hour | The longest run. After that, the runner cancels the migration. |
 | ClusterHealthThreshold | `ClusterHealthThreshold` | `Yellow` | The health that the cluster must reach. |
 | WaitMode | `WaitMode` | `PerStatement` | When to [wait for the cluster](#wait-mode) after a change. |
 | ImplicitWaitTimeout | `TimeSpan` | 30 seconds | The time limit for one such wait. |
@@ -215,8 +214,7 @@ The runner logs a failed migration and still exits with code 0, so a pipeline ha
 The lock is one document in the `.migrations-lock` index.
 
 - **Only one runner can create the document**, so two runners can't both get the lock.
-- **The runner renews it** every `LockRenewInterval`. If another runner has taken the lock over, the current migration is canceled.
-- **A run can't take longer than `LockMaxLifetime`.** After that, the runner cancels the migration, and the run fails with `MigrationLockExpiredException`. For a long reindex, set it higher.
+- **The runner renews it** every `LockRenewInterval` until its migrations finish, however long they take. If another runner has taken the lock over, the current migration is canceled.
 - **After a crash**, another runner may take the lock over after `LockStaleAfter`. To release it sooner, confirm that no runner is active, then run `DELETE /.migrations-lock/_doc/migration_lock`.
 
 If another runner holds the lock, `RunAsync` logs a warning and returns without running anything. It does not wait. If your application must not start on an old schema, check for that separately.
