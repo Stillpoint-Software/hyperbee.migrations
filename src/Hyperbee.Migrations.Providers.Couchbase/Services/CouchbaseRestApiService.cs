@@ -52,6 +52,15 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Services
         // is in progress; new buckets briefly trigger a post-creation
         // rebalance even on a single-node cluster.
         Task<bool> ClusterIdleAsync( CancellationToken cancellationToken = default );
+
+        // The index service's list of indexes, with the CREATE INDEX statement of each. Only the
+        // squash command reads it.
+        Task<JsonNode> GetIndexStatusAsync( CancellationToken cancellationToken = default ) =>
+            throw new NotSupportedException( $"{GetType().Name} does not implement {nameof( GetIndexStatusAsync )}." );
+
+        // The scopes and collections of a bucket. Only the squash command reads it.
+        Task<JsonNode> GetScopesAsync( string bucketName, CancellationToken cancellationToken = default ) =>
+            throw new NotSupportedException( $"{GetType().Name} does not implement {nameof( GetScopesAsync )}." );
     }
 
     public class CouchbaseRestApiService : ICouchbaseRestApiService
@@ -65,6 +74,8 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Services
             public static string GetClusterInfo() => "pools";
             public static string GetClusterDetails() => "pools/default";
             public static string GetBucketDetails( string bucketName ) => $"pools/default/buckets/{bucketName}";
+            public static string GetScopes( string bucketName ) => $"pools/default/buckets/{bucketName}/scopes";
+            public static string GetIndexStatus() => "indexStatus";
             public static string GetBucketTerseConfig( string bucketName ) => $"pools/default/b/{bucketName}";
 
             // uris of interest
@@ -138,6 +149,27 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Services
         {
             // retrieve cluster details
             var uri = GetUri( RestApi.GetClusterDetails() );
+
+            var response = await Client.GetAsync( uri, cancellationToken )
+                .ConfigureAwait( false );
+
+            response.EnsureSuccessStatusCode();
+
+            var responseBody = await response.Content.ReadAsStreamAsync( cancellationToken )
+                .ConfigureAwait( false );
+
+            return JsonNode.Parse( responseBody );
+        }
+
+        public Task<JsonNode> GetIndexStatusAsync( CancellationToken cancellationToken = default ) =>
+            GetJsonAsync( RestApi.GetIndexStatus(), cancellationToken );
+
+        public Task<JsonNode> GetScopesAsync( string bucketName, CancellationToken cancellationToken = default ) =>
+            GetJsonAsync( RestApi.GetScopes( bucketName ), cancellationToken );
+
+        private async Task<JsonNode> GetJsonAsync( string path, CancellationToken cancellationToken )
+        {
+            var uri = GetUri( path );
 
             var response = await Client.GetAsync( uri, cancellationToken )
                 .ConfigureAwait( false );
