@@ -22,6 +22,8 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Internal.Grammar;
 //   CREATE COMPONENT <name> [WITH BODY $body]
 //   DROP TEMPLATE <name> [IF EXISTS]
 //   DROP COMPONENT <name> [IF EXISTS]
+//   CREATE PIPELINE <id> [WITH BODY $body]
+//   DROP PIPELINE <id> [IF EXISTS]
 //   CREATE POLICY <id> [WITH BODY $body]
 //   APPLY POLICY <id> TO <pattern>
 //   DROP POLICY <id> [IF EXISTS]
@@ -91,6 +93,7 @@ public sealed class OpenSearchStatementParser
         var remove = Terms.Text( "REMOVE", caseInsensitive: true );
         var template = Terms.Text( "TEMPLATE", caseInsensitive: true );
         var component = Terms.Text( "COMPONENT", caseInsensitive: true );
+        var pipeline = Terms.Text( "PIPELINE", caseInsensitive: true );
         var policy = Terms.Text( "POLICY", caseInsensitive: true );
         var apply = Terms.Text( "APPLY", caseInsensitive: true );
         var detach = Terms.Text( "DETACH", caseInsensitive: true );
@@ -447,6 +450,28 @@ public sealed class OpenSearchStatementParser
                 IfExists: x.Item2
             ) );
 
+        // CREATE PIPELINE <id> [WITH BODY $body]
+
+        var createPipeline = create
+            .SkipAnd( pipeline )
+            .SkipAnd( identifier )
+            .And( ZeroOrOneOrDefault( bodyRef ) )
+            .Then( static x => (StatementAst) new CreatePipelineAst(
+                PipelineId: x.Item1,
+                Body: x.Item2
+            ) );
+
+        // DROP PIPELINE <id> [IF EXISTS]
+
+        var dropPipeline = drop
+            .SkipAnd( pipeline )
+            .SkipAnd( identifier )
+            .And( ZeroOrOneOrDefault( ifExists ) )
+            .Then( static x => (StatementAst) new DropPipelineAst(
+                PipelineId: x.Item1,
+                IfExists: x.Item2
+            ) );
+
         // CREATE POLICY <id> [WITH BODY $body]
 
         var createPolicy = create
@@ -614,10 +639,12 @@ public sealed class OpenSearchStatementParser
         var bareStatement = OneOf(
             createTemplate,
             createComponent,
+            createPipeline,
             createPolicy,
             createIndex,
             dropTemplate,
             dropComponent,
+            dropPipeline,
             dropPolicy,
             dropIndex,
             updateMapping,

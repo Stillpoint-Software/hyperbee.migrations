@@ -87,6 +87,8 @@ public static class OpenSearchStatementClassifier
             DropTemplateAst c => new ClassifiedStatement( OpenSearchStatementKind.DropTemplate, c.TemplateName, body ),
             CreateComponentAst c => new ClassifiedStatement( OpenSearchStatementKind.CreateComponent, c.ComponentName, body ),
             DropComponentAst c => new ClassifiedStatement( OpenSearchStatementKind.DropComponent, c.ComponentName, body ),
+            CreatePipelineAst c => new ClassifiedStatement( OpenSearchStatementKind.CreatePipeline, c.PipelineId, body ),
+            DropPipelineAst c => new ClassifiedStatement( OpenSearchStatementKind.DropPipeline, c.PipelineId, body ),
             CreatePolicyAst c => new ClassifiedStatement( OpenSearchStatementKind.CreatePolicy, c.PolicyId, body ),
             ApplyPolicyAst c => new ClassifiedStatement( OpenSearchStatementKind.ApplyPolicy, c.PolicyId, body ),
             DropPolicyAst c => new ClassifiedStatement( OpenSearchStatementKind.DropPolicy, c.PolicyId, body ),

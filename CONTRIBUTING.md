@@ -96,11 +96,11 @@ caught this way after the fact; they should have been caught this way first.
 Every integration class carries **exactly one** category, and everything runs
 automatically somewhere:
 
-- **`[TestCategory("Gating")]`** — 173 tests, on every PR, ~2 minutes. Qualifies only
+- **`[TestCategory("Gating")]`** — 184 tests, on every PR, ~2 minutes. Qualifies only
   if it uses just the shared `InitializeTestContainers` container, builds no Docker
   image, is not multi-node, finishes its provider's cell in about a minute, and has
   been observed green.
-- **`[TestCategory("LocalOnly")]`** — 30 tests, on demand via the **Heavy Integration
+- **`[TestCategory("LocalOnly")]`** — 32 tests, on demand via the **Heavy Integration
   Tests** workflow. These build Docker images, or need a
   3-node cluster, or take 5+ minutes. Multi-node OpenSearch additionally carries
   `[TestCategory("MultiNode")]` and has its own manual workflow.
