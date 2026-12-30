@@ -66,7 +66,7 @@ public static class OpenSearchSnapshotCapture
         statements.AddRange( IndexStatements( indices ) );
         statements.AddRange( Named( await Get( "_component_template" ).ConfigureAwait( false ), "component_templates", "component_template", "CREATE COMPONENT" ) );
         statements.AddRange( Named( await Get( "_index_template" ).ConfigureAwait( false ), "index_templates", "index_template", "CREATE TEMPLATE" ) );
-        statements.AddRange( policies.Select( PolicyStatement ).Order( StringComparer.Ordinal ) );
+        statements.AddRange( policies.Select( PolicyStatement ).OrderBy( x => x, StringComparer.Ordinal ) );
 
         if ( policies.Count > 0 )
             statements.AddRange( AttachmentStatements( await ReadAttachmentsAsync( ll, ismPathPrefix, indices, policies, cancellationToken ).ConfigureAwait( false ) ) );
@@ -126,7 +126,7 @@ public static class OpenSearchSnapshotCapture
             // ALIAS ADD has no form for a filter, routing or a write index.
             if ( index["aliases"] is JsonObject aliases )
             {
-                foreach ( var alias in aliases.Where( x => x.Value is JsonObject { Count: 0 } ).Select( x => x.Key ).Order( StringComparer.Ordinal ).ToArray() )
+                foreach ( var alias in aliases.Where( x => x.Value is JsonObject { Count: 0 } ).Select( x => x.Key ).OrderBy( x => x, StringComparer.Ordinal ).ToArray() )
                 {
                     aliasStatements.Add( $"ALIAS ADD `{alias}` ON `{name}`" );
                     aliases.Remove( alias );
@@ -178,7 +178,7 @@ public static class OpenSearchSnapshotCapture
                 .Where( x => !x.Key.StartsWith( "plugins.", StringComparison.Ordinal ) )
                 .Select( x => $"cluster setting {x.Key} {Compact( x.Value )}" ) );
 
-        return entries.Order( StringComparer.Ordinal ).Select( x => Unsupported + x );
+        return entries.OrderBy( x => x, StringComparer.Ordinal ).Select( x => Unsupported + x );
     }
 
     private static string Statement( string verb, string name, JsonNode? body ) =>
