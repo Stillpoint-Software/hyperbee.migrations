@@ -181,8 +181,9 @@ Aerospike secondary index readiness.
 
 Each provider implements locking at the database layer using native primitives:
 
-- Locks have a maximum lifetime to prevent orphaned locks from blocking
-  future runs.
+- The runner renews the lock until its migrations finish, even if that takes
+  days. No other runner starts in that time.
+- If a runner dies, its lock expires, so that it does not block future runs.
 - The lock is acquired in a `using` block and released automatically when
   disposed.
 - If lock acquisition fails, the record store throws
@@ -194,15 +195,15 @@ Each provider implements locking at the database layer using native primitives:
 | Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQLite |
 |---------------------|-----------|-----------|---------|------------|------------|--------|
 | LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
+| LockMaxLifetime     | No        | No        | Yes     | No         | Yes        | Yes    |
 | LockExpireInterval  | Yes       | Yes       | No      | No         | No         | No     |
 | LockRenewInterval   | Yes       | Yes       | No      | Yes        | No         | No     |
 | LockStaleAfter      | No        | No        | No      | Yes        | No         | No     |
 
-Aerospike, Couchbase, and OpenSearch have additional lock options because their
-lock implementations use renewal loops to extend the lock during long-running
-migrations. OpenSearch additionally exposes `LockStaleAfter` for forensic
-recovery from crashed runners (it uses a split lock index).
+`LockMaxLifetime`, `LockExpireInterval` and `LockStaleAfter` set how long the lock
+of a dead runner blocks the next one. They do not limit how long migrations may take.
+MongoDB, PostgreSQL and SQLite renew the lock at a third of `LockMaxLifetime`, and at
+least once an hour.
 
 ## Error Handling
 

@@ -237,7 +237,9 @@ internal class CouchbaseRecordStore : IMigrationRecordStore
             var mutex = await collection.RequestMutexAsync( _options.LockName, _options.LockExpireInterval )
                 .ConfigureAwait( false );
 
-            mutex.AutoRenew( _options.LockRenewInterval, _options.LockMaxLifetime );
+            // The library requires a limit. The lock is held until the migrations are done,
+            // so this one is never reached.
+            mutex.AutoRenew( _options.LockRenewInterval, TimeSpan.FromDays( 36500 ) );
             return mutex;
         }
         catch ( CouchbaseLockUnavailableException ex )

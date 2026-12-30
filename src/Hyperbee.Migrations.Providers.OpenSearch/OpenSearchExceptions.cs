@@ -42,10 +42,9 @@ public sealed class OpenSearchLedgerSchemaMismatchException : OpenSearchProvider
 }
 
 /// <summary>
-/// Migration lock exceeded <see cref="OpenSearchMigrationOptions.LockMaxLifetime"/>.
-/// The in-flight migration's <see cref="System.Threading.CancellationToken"/> has
-/// been signaled; the runner is winding down.
+/// Never thrown. The lock is held until the migrations finish.
 /// </summary>
+[Obsolete( "Never thrown. The lock is held until the migrations finish." )]
 public sealed class MigrationLockExpiredException : OpenSearchProviderException
 {
     /// <summary>Initializes a new instance with a descriptive message.</summary>

@@ -63,6 +63,9 @@ Override at the project level only when a specific consumer constraint
 requires it; mismatches between the runner and the provider library are
 not supported.
 
+There is no entry for `AWSSDK.Core`: the AWS service packages bring in the
+version they need.
+
 | Package                                       | Version   |
 |-----------------------------------------------|-----------|
 | Aerospike.Client                              | 8.6.0     |
@@ -74,7 +77,6 @@ not supported.
 | OpenSearch.Client                             | 2.4.0     |
 | OpenSearch.Net                                | 2.4.0     |
 | OpenSearch.Net.Auth.AwsSigV4                  | 2.4.0     |
-| AWSSDK.Core (OpenSearch.Aws only)             | 4.1.100.2 |
 | AWSSDK.SecurityToken (OpenSearch.Aws only)    | 4.1.100.1 |
 | Npgsql (`net10.0`, `net11.0`)                 | 11.0.0    |
 | Npgsql (`net8.0`)                             | 10.0.4    |

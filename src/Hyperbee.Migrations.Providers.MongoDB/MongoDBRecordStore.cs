@@ -89,7 +89,18 @@ internal class MongoDBRecordStore : IMigrationRecordStore
             _logger.LogInformation( "{action} Lock expired on {releaseOn}", nameof( CreateLockAsync ), previous.ReleaseOn );
         }
 
-        return new Disposable( () =>
+        return new RenewingLock( _options.LockMaxLifetime, RenewAsync, Release, _logger );
+
+        async Task<bool> RenewAsync( CancellationToken cancellationToken )
+        {
+            var result = await collection.UpdateOneAsync(
+                x => x.Id == 1 && x.LockedOn == lockedOn,
+                Builders<MigrationLock>.Update.Set( x => x.ReleaseOn, DateTimeOffset.UtcNow + _options.LockMaxLifetime ),
+                cancellationToken: cancellationToken ).ConfigureAwait( false );
+            return result.MatchedCount == 1;
+        }
+
+        void Release()
         {
             _logger.LogInformation( "{action} disposing lock", nameof( CreateLockAsync ) );
 
@@ -103,8 +114,7 @@ internal class MongoDBRecordStore : IMigrationRecordStore
                 _logger.LogCritical( ex, "{action} unable to remove database lock", nameof( CreateLockAsync ) );
                 throw;
             }
-        } );
-
+        }
     }
 
     public async Task<bool> ExistsAsync( string recordId )
@@ -349,16 +359,4 @@ internal class MongoDBRecordStore : IMigrationRecordStore
     };
 
     private record MigrationLock( int Id, DateTimeOffset LockedOn, DateTimeOffset ReleaseOn );
-
-    private sealed class Disposable( Action dispose ) : IDisposable
-    {
-        private int _disposed;
-        private Action Disposer { get; } = dispose;
-
-        public void Dispose()
-        {
-            if ( Interlocked.CompareExchange( ref _disposed, 1, 0 ) == 0 )
-                Disposer.Invoke();
-        }
-    }
 }

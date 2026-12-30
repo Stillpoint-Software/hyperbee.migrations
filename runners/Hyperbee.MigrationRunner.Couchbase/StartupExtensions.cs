@@ -59,7 +59,6 @@ internal static partial class StartupExtensions
 
         var lockingEnabled = config.GetValue<bool>( "Migrations:Lock:Enabled" );
         var lockName = config["Migrations:Lock:Name"];
-        var lockMaxLifetime = TimeSpan.FromSeconds( config.GetValue( "Migrations:Lock:MaxLifetime", 3600 ) );
         var lockExpireInterval = TimeSpan.FromSeconds( config.GetValue( "Migrations:Lock:ExpireInterval", 30 ) );
         var lockRenewInterval = TimeSpan.FromSeconds( config.GetValue( "Migrations:Lock:RenewInterval", 15 ) );
 
@@ -80,7 +79,6 @@ internal static partial class StartupExtensions
 
             c.LockingEnabled = true;
             c.LockName = lockName;
-            c.LockMaxLifetime = lockMaxLifetime;
             c.LockExpireInterval = lockExpireInterval;
             c.LockRenewInterval = lockRenewInterval;
         } );

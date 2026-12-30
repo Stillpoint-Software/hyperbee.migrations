@@ -40,7 +40,7 @@ services.AddPostgresMigrations( options =>
 | TableName | string | "ledger" | Table holding `MigrationRecord` rows (`record_id`, `run_on`, `checksum`, `kind`, `replaces`). |
 | LockingEnabled | bool | true | Take the distributed lock before running. Turn it off only for tests that own their database. |
 | LockName | string | "ledger_lock" | Table name (under `SchemaName`) holding the single-row lock record. |
-| LockMaxLifetime | TimeSpan | 1 hour | Hard cap on lock hold time; doubles as the lock row's expiry stamp written at acquisition. |
+| LockMaxLifetime | TimeSpan | 1 hour | How long the lock of a dead runner blocks the next one. A running migration renews it. |
 
 For multi-provider hosts (e.g. PostgreSQL + MongoDB in the same app), resolve the typed runner `PostgresMigrationRunner` rather than the base `MigrationRunner`. See [Multi-Provider Hosts](multi-provider-hosts.html) for the registration and invocation pattern.
 
@@ -160,7 +160,7 @@ public class AddSecondaryIndexes( PostgresResourceRunner<AddSecondaryIndexes> ru
 
 ## Locking semantics
 
-The provider uses a single-row lock table under `SchemaName` as a distributed lock (provider-native locking). Acquisition is a single `INSERT ... ON CONFLICT DO UPDATE ... WHERE release_on < NOW()` statement: it inserts the row when none exists, takes the row over when `release_on` is in the past (logging `Lock expired on ...` as a warning), and raises `MigrationLockUnavailableException` when the lock is live. Because the check and the write are one statement, only one of several runners that find an expired lock can take it over. Release deletes only the row that the same acquisition wrote, so a runner that outlives `LockMaxLifetime` cannot remove its successor's lock. `LockMaxLifetime` caps total wall-clock hold and is stamped on the lock row at acquisition time, so a crashed runner does not lock the schema forever -- the next runner sees the expired stamp and reclaims. Set it longer than your longest migration run, because a run that is still going when the lock expires can overlap with the next one.
+The provider uses a single-row lock table under `SchemaName` as a distributed lock (provider-native locking). Acquisition is a single `INSERT ... ON CONFLICT DO UPDATE ... WHERE release_on < NOW()` statement: it inserts the row when none exists, takes the row over when `release_on` is in the past (logging `Lock expired on ...` as a warning), and raises `MigrationLockUnavailableException` when the lock is live. Because the check and the write are one statement, only one of several runners that find an expired lock can take it over. Release deletes only the row that the same acquisition wrote, so a runner that could not renew its lock cannot remove its successor's. The runner renews `release_on` until its migrations finish, however long they take. If the runner dies, the lock expires after `LockMaxLifetime` and the next runner takes it over.
 
 The lock table and the ledger table both live under `SchemaName` and are created during `InitializeAsync` if they do not exist. The lock implementation is intentionally application-level (a single-row table with TTL semantics) rather than `pg_advisory_lock` so its semantics match the other providers and the lock state is visible through `SELECT * FROM <schema>.<lock_table>` for ops debugging.
 
