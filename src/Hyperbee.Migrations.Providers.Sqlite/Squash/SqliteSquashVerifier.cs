@@ -13,10 +13,8 @@ namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
 /// <see cref="SqliteSquashGenerationContext.CaptureSnapshotAsync"/> and
 /// <see cref="CaptureFromGeneratedAsync"/>; the verifier only compares.
 /// </remarks>
-public sealed class SqliteSquashVerifier : ISquashVerifier
+public sealed class SqliteSquashVerifier
 {
-    public string ProviderId => SqliteTopologySignature.ProviderIdValue;
-
     private readonly SqliteSnapshotCanonicalizer _canonicalizer;
 
     /// <summary>
@@ -31,13 +29,13 @@ public sealed class SqliteSquashVerifier : ISquashVerifier
     }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        SqliteSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not SqliteSquashGenerationContext sqliteContext )
+        if ( context == null )
             return new VerificationResult.Failed(
-                $"SqliteSquashVerifier requires SqliteSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`).",
+                "SqliteSquashVerifier requires a SqliteSquashGenerationContext.",
                 DiffSummary: "" );
 
         if ( CaptureFromGeneratedAsync == null )
@@ -50,7 +48,7 @@ public sealed class SqliteSquashVerifier : ISquashVerifier
 
         try
         {
-            var original = await sqliteContext.CaptureSnapshotAsync(
+            var original = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest( "verifier-original", generated.Replaces[^1] ), cancellationToken ).ConfigureAwait( false );
 
             var squashed = await CaptureFromGeneratedAsync( generated, cancellationToken ).ConfigureAwait( false );

@@ -88,6 +88,9 @@ public class ReconciliationTests
             return Task.FromResult<ReadOnlyIdSet>( found );
         }
 
+        public Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default ) =>
+            Task.FromResult<ReadOnlyIdSet>( new HashSet<string>( Rows.Keys, StringComparer.Ordinal ) );
+
         public Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
             IEnumerable<long> versions,
             CancellationToken cancellationToken = default )
@@ -158,14 +161,7 @@ public class ReconciliationTests
     }
 
     // ---------------------------------------------------------------------
-    // Fresh env: when the originals are out of scope (post-cleanup state) and
-    // the ledger is empty, ClassifySquashAsync returns (Fresh, autoMark=false).
-    //
-    // Note: we cannot exercise this through the full RunAsync in v1 because
-    // Phase 2 discovery rejects squashes whose Replaces names a version that
-    // isn't a discovered [Migration]. ADR-0019 envisions relaxing this once
-    // post-mature originals can be safely deleted; until then, the Fresh
-    // branch's *code* is exercised via the internal classification helper.
+    // Fresh env: the originals are deleted and the ledger is empty.
     // ---------------------------------------------------------------------
 
     [TestMethod]
@@ -190,6 +186,93 @@ public class ReconciliationTests
         autoMark.Should().BeFalse( "Fresh classification means run UpAsync as a baseline; do not auto-mark" );
         recoveryRowToDelete.Should().BeNull();
     }
+
+    // ---- the originals are deleted from the assembly (whole runner) ----------
+
+    [TestMethod]
+    [DoNotParallelize] // they share a call count
+    public async Task DeletedOriginals_EmptyLedger_RunsTheSquash()
+    {
+        var store = new FakeStore();
+        RecSquashOfDeleted.UpAsyncCallCount = 0;
+
+        await BuildRunner( store, OptionsForProfile( "deleted-originals" ) ).RunAsync();
+
+        RecSquashOfDeleted.UpAsyncCallCount.Should().Be( 1 );
+        store.Rows[IdFor<RecSquashOfDeleted>()].Replaces.Should().Equal( 7000L, 7500L );
+    }
+
+    [TestMethod]
+    [DoNotParallelize] // they share a call count
+    public async Task DeletedOriginals_AllApplied_MarksTheSquash()
+    {
+        var store = new FakeStore();
+        await store.WriteAsync( "record.7000.create-users" );
+        await store.WriteAsync( "record.7500.create-orders" );
+        RecSquashOfDeleted.UpAsyncCallCount = 0;
+
+        await BuildRunner( store, OptionsForProfile( "deleted-originals" ) ).RunAsync();
+
+        RecSquashOfDeleted.UpAsyncCallCount.Should().Be( 0 );
+        store.Rows[IdFor<RecSquashOfDeleted>()].Kind.Should().Be( MigrationRecordKind.Squash );
+    }
+
+    // An in-flight row means that 7500 started and did not finish.
+    [TestMethod]
+    [DoNotParallelize] // they share a call count
+    public async Task DeletedOriginals_OnlySomeApplied_IsRefused()
+    {
+        var store = new FakeStore();
+        await store.WriteAsync( "record.7000.create-users" );
+        await store.WriteAsync( InProgressRecord.IdFor( "record.7500.create-orders" ) );
+        RecSquashOfDeleted.UpAsyncCallCount = 0;
+
+        var act = () => BuildRunner( store, OptionsForProfile( "deleted-originals" ) ).RunAsync();
+
+        (await act.Should().ThrowAsync<MidRangeSquashException>()).Which.MissingVersions.Should().Equal( 7500L );
+        RecSquashOfDeleted.UpAsyncCallCount.Should().Be( 0 );
+    }
+
+    [TestMethod]
+    [DoNotParallelize] // they share a call count
+    public async Task DeletedOriginals_CustomConventionsWithoutGetVersion_IsRefused()
+    {
+        var options = OptionsForProfile( "deleted-originals" );
+        options.Conventions = new CustomIds();
+        var store = new FakeStore();
+        await store.WriteAsync( "7000/create-users" );
+        RecSquashOfDeleted.UpAsyncCallCount = 0;
+
+        var act = () => BuildRunner( store, options ).RunAsync();
+
+        (await act.Should().ThrowAsync<NotSupportedException>()).WithMessage( "*GetVersion*" );
+        RecSquashOfDeleted.UpAsyncCallCount.Should().Be( 0 );
+    }
+
+    private sealed class CustomIds : IMigrationConventions
+    {
+        public string GetRecordId( Migration migration ) => "custom/" + migration.GetType().Name;
+    }
+
+    [TestMethod]
+    public async Task Range_WithGapsBetweenVersions_TakesTheMigrationsInIt()
+    {
+        var store = new FakeStore();
+
+        await BuildRunner( store, OptionsForProfile( "range-with-gaps" ) ).RunAsync();
+
+        store.Rows[IdFor<RecSquashOfGaps>()].Replaces.Should().Equal( 8000L, 8500L );
+    }
+
+    [TestMethod]
+    [DataRow( "record.1000.create-users", 1000L )]
+    [DataRow( "record.1000.a.b", 1000L )]
+    [DataRow( "inflight.record.1000.create-users", null )]
+    [DataRow( "recovery.1000.prod", null )]
+    [DataRow( "record.x.create-users", null )]
+    [DataRow( "migration_lock", null )]
+    public void DefaultConventions_GetVersion( string id, long? expected ) =>
+        new DefaultMigrationConventions().GetVersion( id ).Should().Be( expected );
 
     [TestMethod]
     public async Task PartialCoverage_ClassifySquash_RaisesMidRangeException()
@@ -552,6 +635,36 @@ public class RecMidRange6003 : Migration
 
 [Migration( 6099L, null, null, true, "phase3-midrange", Replaces = new[] { 6001L, 6002L, 6003L } )]
 public class RecMidRangeSquash6099 : Migration
+{
+    public override Task UpAsync( CancellationToken ct = default ) => Task.CompletedTask;
+}
+
+[Migration( 7600L, null, null, true, "deleted-originals", Replaces = new[] { 7000L, 7500L } )]
+public class RecSquashOfDeleted : Migration
+{
+    public static int UpAsyncCallCount;
+
+    public override Task UpAsync( CancellationToken ct = default )
+    {
+        UpAsyncCallCount++;
+        return Task.CompletedTask;
+    }
+}
+
+[Migration( 8000L, null, null, true, "range-with-gaps" )]
+public class RecMigration8000 : Migration
+{
+    public override Task UpAsync( CancellationToken ct = default ) => Task.CompletedTask;
+}
+
+[Migration( 8500L, null, null, true, "range-with-gaps" )]
+public class RecMigration8500 : Migration
+{
+    public override Task UpAsync( CancellationToken ct = default ) => Task.CompletedTask;
+}
+
+[Migration( 8600L, null, null, true, "range-with-gaps", ReplacesRange = "8000-8599" )]
+public class RecSquashOfGaps : Migration
 {
     public override Task UpAsync( CancellationToken ct = default ) => Task.CompletedTask;
 }

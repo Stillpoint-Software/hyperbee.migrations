@@ -19,7 +19,7 @@
 /// <see cref="ConfigureAsync(MigrationHostContext, CancellationToken)"/>
 /// once per CLI invocation, resolves the typed runner from the returned
 /// <see cref="IServiceProvider"/>, and drives the existing
-/// <c>ISquashStrategy</c> + <c>MigrationRunner</c> machinery from there.
+/// <c>ISquashProvider</c> + <c>MigrationRunner</c> machinery from there.
 /// </para>
 /// <para>
 /// Same interface for every first-party provider (Postgres, Aerospike,

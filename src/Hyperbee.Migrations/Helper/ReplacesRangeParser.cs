@@ -2,23 +2,22 @@
 
 /// <summary>
 /// Parses the <see cref="MigrationAttribute.ReplacesRange"/> shorthand syntax
-/// into a sorted, deduplicated set of version numbers (per ADR-0019).
+/// into its terms (per ADR-0019).
 /// </summary>
 /// <remarks>
 /// Grammar: comma-separated terms; each term is either a single integer
 /// (<c>1700</c>) or an inclusive <c>start-end</c> range (<c>1000-1500</c>).
 /// Whitespace is ignored.
 /// <para>
-/// Resolution against the assembly's actual <see cref="MigrationAttribute"/>
-/// version set happens at the call site (Phase 2 Task 2.3); this helper only
-/// expands the textual form.
+/// A range is not expanded here. Version numbers have gaps, so only the migrations in the
+/// assembly can say which versions a range holds.
 /// </para>
 /// </remarks>
 internal static class ReplacesRangeParser
 {
-    public static SortedSet<long> Parse( string input )
+    public static IReadOnlyList<(long Start, long End)> Parse( string input )
     {
-        var result = new SortedSet<long>();
+        var result = new List<(long Start, long End)>();
         if ( string.IsNullOrWhiteSpace( input ) )
             return result;
 
@@ -34,7 +33,7 @@ internal static class ReplacesRangeParser
                     throw new FormatException(
                         $"Invalid term '{term}' in ReplacesRange '{input}'. " +
                         "Expected a single integer or 'start-end' range." );
-                result.Add( single );
+                result.Add( (single, single) );
                 continue;
             }
 
@@ -50,8 +49,7 @@ internal static class ReplacesRangeParser
                 throw new FormatException(
                     $"Invalid range '{term}' in ReplacesRange '{input}': end ({end}) is less than start ({start})." );
 
-            for ( var v = start; v <= end; v++ )
-                result.Add( v );
+            result.Add( (start, end) );
         }
 
         return result;

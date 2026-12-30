@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 
 namespace Hyperbee.Migrations;
@@ -22,5 +23,16 @@ public class DefaultMigrationConventions : IMigrationConventions
         var version = attribute.Version.ToString();
 
         return string.Join( '.', DefaultRecordIdPrefix, version, name ).ToLowerInvariant();
+    }
+
+    public long? GetVersion( string recordId )
+    {
+        var parts = recordId.Split( '.' );
+
+        return parts.Length >= 3
+            && parts[0].Equals( DefaultRecordIdPrefix, StringComparison.OrdinalIgnoreCase )
+            && long.TryParse( parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var version )
+                ? version
+                : null;
     }
 }

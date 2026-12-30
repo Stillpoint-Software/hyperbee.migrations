@@ -513,6 +513,37 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
         return found;
     }
 
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        // Every ledger write waits for a refresh, so a search sees all of them.
+        const int limit = 10_000;
+        var response = await _client.SearchAsync<OpenSearchMigrationRecord>( s => s
+            .Index( _options.LedgerIndex )
+            .Size( limit )
+            .Source( false )
+            .TrackTotalHits( true )
+            .Query( q => q.MatchAll() ),
+            cancellationToken
+        ).ConfigureAwait( false );
+
+        if ( !response.IsValid )
+        {
+            var detail = response.OriginalException?.Message
+                ?? response.ServerError?.Error?.ToString()
+                ?? "Unknown _search failure.";
+            throw new OpenSearchProviderException(
+                $"Reading the ledger ids failed: {detail}",
+                response.OriginalException ?? new InvalidOperationException( detail ) );
+        }
+
+        // a partial list would make applied migrations look missing
+        if ( response.Total > limit )
+            throw new OpenSearchProviderException(
+                $"The ledger has {response.Total} rows, and only {limit} can be read at once." );
+
+        return new HashSet<string>( response.Hits.Select( hit => hit.Id ), StringComparer.Ordinal );
+    }
+
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )

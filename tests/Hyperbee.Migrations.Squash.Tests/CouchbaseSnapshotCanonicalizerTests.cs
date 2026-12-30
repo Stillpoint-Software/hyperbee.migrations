@@ -18,12 +18,6 @@ public class CouchbaseSnapshotCanonicalizerTests
 {
     private static readonly CouchbaseSnapshotCanonicalizer Canonicalizer = new();
 
-    [TestMethod]
-    public void ProviderId_IsCouchbase()
-    {
-        Canonicalizer.ProviderId.Should().Be( "couchbase" );
-    }
-
     // ---- section parsing + emission ---------------------------------------
 
     [TestMethod]

@@ -30,10 +30,8 @@ namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 /// <see cref="CaptureFromGeneratedAsync"/> delegates; the verifier is policy-only.
 /// </para>
 /// </remarks>
-public sealed class AerospikeSquashVerifier : ISquashVerifier
+public sealed class AerospikeSquashVerifier
 {
-    public string ProviderId => AerospikeTopologySignature.ProviderIdValue;
-
     private readonly AerospikeSnapshotCanonicalizer _canonicalizer;
 
     /// <summary>
@@ -51,13 +49,13 @@ public sealed class AerospikeSquashVerifier : ISquashVerifier
     }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        AerospikeSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not AerospikeSquashGenerationContext asContext )
+        if ( context == null )
             return new VerificationResult.Failed(
-                Detail: $"AerospikeSquashVerifier requires AerospikeSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`).",
+                "AerospikeSquashVerifier requires a AerospikeSquashGenerationContext.",
                 DiffSummary: "" );
 
         if ( CaptureFromGeneratedAsync == null )
@@ -86,7 +84,7 @@ public sealed class AerospikeSquashVerifier : ISquashVerifier
 
             // Capture A: re-apply the historical migration range up to the
             // squash's upper bound against a fresh ephemeral cluster.
-            var snapshotA = await asContext.CaptureSnapshotAsync(
+            var snapshotA = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "verifier-snapshot-A",
                     UpToVersion: upperBound,

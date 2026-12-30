@@ -15,12 +15,6 @@ public class MongoDBSnapshotCanonicalizerTests
 {
     private static readonly MongoDBSnapshotCanonicalizer Canonicalizer = new();
 
-    [TestMethod]
-    public void ProviderId_IsMongoDB()
-    {
-        Canonicalizer.ProviderId.Should().Be( "mongodb" );
-    }
-
     // ---- section parsing ---------------------------------------------------
 
     [TestMethod]

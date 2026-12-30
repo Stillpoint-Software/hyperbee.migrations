@@ -260,6 +260,9 @@ internal class CassandraRecordStore : IMigrationRecordStore
         return found;
     }
 
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default ) =>
+        new HashSet<string>( (await ReadLedgerAsync().ConfigureAwait( false )).Select( row => row.GetValue<string>( "record_id" ) ), StringComparer.Ordinal );
+
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )

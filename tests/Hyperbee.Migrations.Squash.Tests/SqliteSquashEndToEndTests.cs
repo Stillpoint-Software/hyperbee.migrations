@@ -181,13 +181,19 @@ public class SqliteSquashEndToEndTests
 
         // fresh: the originals are gone, so only the squash can have built the schema
         var fresh = Database( "fresh" );
-        await RunAsync( new Host( [typeof( SquashAlone )] ), fresh );
+        await RunAsync( new Host( [typeof( SquashOfOneAndTwo )] ), fresh );
 
-        // mature: the originals already ran, so the squash is recorded and not run
+        // mature: the originals already ran, so the squash is recorded and not run, whether
+        // the assembly still has them or not
+        SquashOfOneAndTwo.Runs = 0;
+        var kept = Database( "kept" );
+        await RunAsync( new Host( originals ), kept );
+        await RunAsync( new Host( [.. originals, typeof( SquashOfOneAndTwo )] ), kept );
+        Query( kept, "SELECT count(*) FROM migration_ledger" ).Should().Equal( "3" );
+
         var mature = Database( "mature" );
         await RunAsync( new Host( originals ), mature );
-        SquashOfOneAndTwo.Runs = 0;
-        await RunAsync( new Host( [.. originals, typeof( SquashOfOneAndTwo )] ), mature );
+        await RunAsync( new Host( [typeof( SquashOfOneAndTwo )] ), mature );
 
         SquashOfOneAndTwo.Runs.Should().Be( 0 );
         Query( mature, "SELECT count(*) FROM migration_ledger" ).Should().Equal( "3" );
@@ -196,6 +202,16 @@ public class SqliteSquashEndToEndTests
         Normalize( Query( fresh, schema ) ).Should().Equal( Normalize( Query( mature, schema ) ) );
 
         static IEnumerable<string> Normalize( IEnumerable<string> sql ) => sql.Select( s => s.Replace( "\r\n", "\n" ) );
+    }
+
+    [TestMethod]
+    public async Task Squash_WithTheOriginalsDeleted_IsRefusedWhenOnlySomeWereApplied()
+    {
+        await RunAsync( new Host( [typeof( Schema )] ), _live );
+
+        var act = () => RunAsync( new Host( [typeof( SquashOfOneAndTwo )] ), _live );
+
+        (await act.Should().ThrowAsync<MidRangeSquashException>()).Which.MissingVersions.Should().Equal( 2L );
     }
 
     // ---- safety -------------------------------------------------------------
@@ -471,8 +487,4 @@ public class SqliteSquashEndToEndTests
             return base.UpAsync( cancellationToken );
         }
     }
-
-    // The same body in an assembly whose original migrations have been deleted.
-    [Migration( 3, null, null, true, Profile )]
-    public class SquashAlone( SqliteConnectionFactory c ) : Script( c, SquashOfOneAndTwo.Script );
 }

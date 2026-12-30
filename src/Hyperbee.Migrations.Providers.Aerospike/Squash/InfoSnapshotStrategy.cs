@@ -44,10 +44,8 @@ namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 /// as separate non-squashed migrations."
 /// </para>
 /// </remarks>
-public sealed class InfoSnapshotStrategy : ISquashStrategy
+public sealed class InfoSnapshotStrategy
 {
-    public string ProviderId => AerospikeTopologySignature.ProviderIdValue;
-
     private readonly AerospikeSnapshotCanonicalizer _canonicalizer;
     private readonly AerospikeDataOpClassifier _dataOpClassifier;
     private readonly ILogger<InfoSnapshotStrategy> _logger;
@@ -88,14 +86,14 @@ public sealed class InfoSnapshotStrategy : ISquashStrategy
     public string MigrationSourceRoot { get; init; }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        AerospikeSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not AerospikeSquashGenerationContext asContext )
+        if ( context == null )
             return new SquashGenerationResult.Failed(
-                $"InfoSnapshotStrategy requires AerospikeSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`)." );
+                "InfoSnapshotStrategy requires a AerospikeSquashGenerationContext." );
 
         if ( descriptors == null || descriptors.Count == 0 )
             return new SquashGenerationResult.Failed( "No migrations supplied for squash." );
@@ -111,7 +109,7 @@ public sealed class InfoSnapshotStrategy : ISquashStrategy
             // so the operator can either remove UDF migrations from the
             // squash range or carry them forward as separate non-squashed
             // migrations.
-            var udfs = UdfProbe( asContext.Client, cancellationToken );
+            var udfs = UdfProbe( context.Client, cancellationToken );
             if ( udfs.Count > 0 )
             {
                 _logger.LogWarning(
@@ -149,7 +147,7 @@ public sealed class InfoSnapshotStrategy : ISquashStrategy
             // Topology: capture from the live cluster so the squash carries
             // the operator's actual server-major / namespace settings.
             var topology = await AerospikeTopologySignature
-                .CaptureAsync( asContext.Client, asContext.Namespace, cancellationToken )
+                .CaptureAsync( context.Client, context.Namespace, cancellationToken )
                 .ConfigureAwait( false );
 
             // Bounds (per options or descriptor range).
@@ -168,7 +166,7 @@ public sealed class InfoSnapshotStrategy : ISquashStrategy
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
             // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await asContext.CaptureSnapshotAsync(
+            var captureResult = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "snapshot-B",
                     UpToVersion: upperBound,

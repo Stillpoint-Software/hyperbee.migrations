@@ -62,31 +62,45 @@ public class CassandraSquashIntegrationTests
         Assert.IsFalse( result.Content.Contains( "scratch.inner" ), "it goes with its keyspace" );
     }
 
-    // As a new environment does it. The run stops at the squash, because the runner still wants the
-    // originals in the assembly and would go on to them.
+    // On a new environment, once the originals are deleted from the project.
     [TestMethod]
-    [DataRow( 1000, 500, DisplayName = "from the start" )]
-    [DataRow( 2000, 1500, DisplayName = "a later range" )]
-    public async Task The_runner_applies_a_squash_instead_of_the_originals( int from, int version )
+    [DataRow( 1000, DisplayName = "from the start" )]
+    [DataRow( 2000, DisplayName = "a later range" )]
+    public async Task The_runner_applies_a_squash_in_place_of_the_originals( int from )
     {
         Type[] originals = [typeof( CreateStore ), typeof( ChangeStore )];
         var squash = SquashProject.Compile(
-            await GenerateAsync( from, 2000, originals ), version, CassandraFixture.Profile,
+            await GenerateAsync( from, 2000, originals ), 2001, CassandraFixture.Profile,
             "squash.cql", typeof( CassandraResourceRunner<> ), "AllCqlFromAsync( cancellationToken )" );
 
-        Assert.AreEqual( await SchemaAfterAsync( 0, originals ), await SchemaAfterAsync( version, [squash, .. originals] ) );
+        Assert.AreEqual( await SchemaAfterAsync( originals ), await SchemaAfterAsync( [.. originals.Take( from / 1000 - 1 ), squash] ) );
     }
 
-    private static async Task<string> SchemaAfterAsync( long toVersion, params Type[] migrations )
+    private static async Task<string> SchemaAfterAsync( params Type[] migrations )
     {
         await using var server = await Cassandra.ProvisionAsync( null, default );
         await using var services = Services( server.ConnectionString, null, migrations, "migration", "ledger" );
-        var options = services.GetRequiredService<CassandraMigrationOptions>();
-        options.ToVersion = toVersion;
 
         await services.GetRequiredService<CassandraMigrationRunner>().RunAsync();
 
-        return ( await CassandraSnapshot.ReadAsync( services.GetRequiredService<ISession>(), options ) ).Render();
+        return ( await CassandraSnapshot.ReadAsync( services.GetRequiredService<ISession>(), services.GetRequiredService<CassandraMigrationOptions>() ) ).Render();
+    }
+
+    [TestMethod]
+    public async Task The_ledger_decides_when_the_originals_are_deleted()
+    {
+        await using var server = await Cassandra.ProvisionAsync( null, default );
+
+        await DeletedOriginals.VerifyAsync<CassandraMigrationRunner>( ( services, name, configure ) =>
+        {
+            services.AddSingleton<ICluster>( _ => CassandraClusterFactory.Create( server.ConnectionString ) );
+            services.AddSingleton( provider => provider.GetRequiredService<ICluster>().Connect() );
+            services.AddCassandraMigrations( options =>
+            {
+                options.Keyspace = name;
+                configure( options );
+            } );
+        } );
     }
 
     [TestMethod]
@@ -97,8 +111,8 @@ public class CassandraSquashIntegrationTests
         var result = (SquashGenerationResult.Generated) await new CassandraSquashProvider( Cassandra ).GenerateAsync( Request( new CassandraMigrationsHost(), 1000, 3000, sample ), default );
         Assert.AreEqual( 2, result.Diagnostics.Count( line => line.StartsWith( "[Data]" ) ) );
 
-        var squash = SquashProject.Compile( result, 500, CassandraFixture.Profile, "squash.cql", typeof( CassandraResourceRunner<> ), "AllCqlFromAsync( cancellationToken )" );
-        var schema = await SchemaAfterAsync( 500, [squash, .. sample] );
+        var squash = SquashProject.Compile( result, 3001, CassandraFixture.Profile, "squash.cql", typeof( CassandraResourceRunner<> ), "AllCqlFromAsync( cancellationToken )" );
+        var schema = await SchemaAfterAsync( squash );
 
         StringAssert.Contains( schema, "CREATE TABLE sample.products" );
         StringAssert.Contains( schema, "users_by_email" );

@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
@@ -98,10 +97,8 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 /// canonicalizer never parses N1QL, JS, or FTS semantically.
 /// </para>
 /// </remarks>
-public sealed class CouchbaseSnapshotCanonicalizer : ISnapshotCanonicalizer
+public sealed class CouchbaseSnapshotCanonicalizer
 {
-    public string ProviderId => CouchbaseTopologySignature.ProviderIdValue;
-
     // Ephemerals stripped at every nesting level inside any JSON body.
     // Per the docstring; matched by simple-name regardless of JSON path.
     internal static readonly IReadOnlySet<string> Ephemerals = new HashSet<string>( StringComparer.Ordinal )
