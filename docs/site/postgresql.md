@@ -1,7 +1,7 @@
 ---
 layout: default
 title: PostgreSQL Provider
-description: "Set up the PostgreSQL provider: data source registration, options, embedded SQL files, transactions, locking, rollback, and squash support."
+description: "Set up the provider for PostgreSQL, CockroachDB, and YugabyteDB: data source registration, options, embedded SQL files, transactions, locking, rollback, and squash support."
 nav_order: 13
 ---
 
@@ -181,7 +181,9 @@ Two more limits:
 
 ## Rollback
 
-Work done through `PostgresResourceRunner` shares one connection and one transaction with the migration's ledger row. If a script fails or the run is canceled, the whole migration rolls back and no ledger row is written. This covers journaled `UpAsync` runs. `DownAsync`, cron migrations, squash bodies, and migrations declared with `journal: false` run without the shared transaction.
+> This section is about PostgreSQL. CockroachDB and YugabyteDB do not roll a failed migration back. See [CockroachDB and YugabyteDB](#cockroachdb-and-yugabytedb).
+
+On PostgreSQL, work done through `PostgresResourceRunner` shares one connection and one transaction with the migration's ledger row. If a script fails or the run is canceled, the whole migration rolls back and no ledger row is written. This covers journaled `UpAsync` runs. `DownAsync`, cron migrations, squash bodies, and migrations declared with `journal: false` run without the shared transaction.
 
 To undo a migration that was already applied:
 

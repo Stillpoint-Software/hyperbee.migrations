@@ -1,12 +1,12 @@
 ---
 layout: default
 title: Database migrations for .NET
-description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, or SQLite."
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, or SQLite."
 nav_order: 1
 tableOfContents: false
 hero:
   title: Database migrations for .NET
-  tagline: Versioned, journaled migrations for PostgreSQL, SQLite, MongoDB, Couchbase, Aerospike, and OpenSearch.
+  tagline: Versioned, journaled migrations for PostgreSQL, CockroachDB, YugabyteDB, SQLite, MongoDB, Couchbase, Aerospike, and OpenSearch.
   image:
     alt: Hyperbee logo
     light: ../starlight/src/assets/hyperbee-light.svg
@@ -77,7 +77,7 @@ or embedded resource files, which are discovered, ordered, and run automatically
 
 ## Key Features
 
-- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
+- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL** (also **CockroachDB** and **YugabyteDB**), and **SQLite**
 - Code migrations with full dependency injection
 - Resource migrations with embedded SQL, N1QL, AQL, MongoDB commands, and OpenSearch DDL
 - Document seeding from JSON files
