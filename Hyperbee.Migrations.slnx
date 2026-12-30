@@ -58,6 +58,7 @@
   <Project Path="src/Hyperbee.Migrations.Providers.Postgres.Squash/Hyperbee.Migrations.Providers.Postgres.Squash.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Sqlite/Hyperbee.Migrations.Providers.Sqlite.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Sqlite.Squash/Hyperbee.Migrations.Providers.Sqlite.Squash.csproj" />
+  <Project Path="src/Hyperbee.Migrations.Providers.SqlServer.Squash/Hyperbee.Migrations.Providers.SqlServer.Squash.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.SqlServer/Hyperbee.Migrations.Providers.SqlServer.csproj" />
   <Project Path="src/Hyperbee.Migrations/Hyperbee.Migrations.csproj" />
 </Solution>

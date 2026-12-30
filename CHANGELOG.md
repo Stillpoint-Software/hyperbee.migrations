@@ -16,8 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`AddSqlServerConnection( connectionString )`**, which registers the `SqlServerConnectionFactory`
   that the runner opens connections from.
 - A standalone runner and a sample project for SQL Server.
-- This provider has no squash package yet, so `hyperbee-migrations squash` does not support it.
-  It is the first provider released without one (ADR-0019, ADR-0025).
+- **`Hyperbee.Migrations.Providers.SqlServer.Squash`**, which adds SQL Server and Azure SQL to
+  `hyperbee-migrations squash`. The script is the schema difference that DacFx computes, and it is
+  verified on an empty database before the CLI writes it.
 
 ### Changed
 

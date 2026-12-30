@@ -9,8 +9,6 @@ nav_order: 14
 
 The `Hyperbee.Migrations.Providers.SqlServer` package provides SQL Server and Azure SQL support for Hyperbee Migrations, built on `Microsoft.Data.SqlClient`. Like the Postgres and SQLite providers it defines no statement DSL: migrations are plain `.sql` files, or code migrations that use a connection factory, executed in versioned order. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
 
-> **There is no squash package for this provider yet.** `hyperbee-migrations squash` cannot generate a squash for SQL Server. A squash you write by hand works. See [Squash support](#squash-support).
-
 ## Installation
 
 ```shell
@@ -243,18 +241,26 @@ The first run needs `CREATE SCHEMA` and `CREATE TABLE` permission in the databas
 
 ## Squash support
 
-The provider has no `.Squash` package, so the `squash` command of the CLI does not support it. You can still write a squash yourself:
+Reference `Hyperbee.Migrations.Providers.SqlServer.Squash` from the migration project, then run the CLI. See [Squashing Migrations](squashing-migrations.html).
 
-```csharp
-[Migration( 3001, ReplacesRange = "1000-3000" )]
-public class Squash_3000( SqlServerResourceRunner<Squash_3000> runner ) : Migration
-{
-    public override Task UpAsync( CancellationToken cancellationToken = default )
-        => runner.SqlFromAsync( "Squash_3000.sql", cancellationToken );
-}
+```shell
+hyperbee-migrations squash --provider sqlserver \
+    --connection "Server=...;Database=...;..." \
+    --range 1000-3000 --name Squash_3000 \
+    --assembly ./bin/Release/net10.0/MyApp.Migrations.dll \
+    --scan-source ./Migrations --fleet-manifest ./fleet.yml \
+    --output ./Resources/Squash_3000
 ```
 
-A database that already has every replaced version records the squash without running it. Nothing checks that your script matches the original migrations, so compare the two schemas before you release it. See [Squashing Migrations](squashing-migrations.html).
+The CLI builds the schema in SQL Server containers, so it needs Docker. It writes a `.sql` script with the difference between the schema before the range and after it. It then runs that script on another empty database, and refuses the squash if the two schemas differ.
+
+- **The containers run the newest image of the live server's major version**, and SQL Server 2025 for Azure SQL. Choose another with `--provider-option image=mcr.microsoft.com/mssql/server:<tag>`. SQL Server 2016 has no image, so 2017 stands in for it.
+- **Connect to the connection string that your `IMigrationHost` receives**, with `AddSqlServerConnection( context.ConnectionString )`. If the project connects to another database, the squash stops before a migration runs. It cannot see a connection that a migration opens itself.
+- **Rows are not carried.** The summary names each table that the range added rows to. If a new environment needs them, write them in a `[DataMigration]` after the squash.
+- **Logins and settings of the database are refused**, such as `CREATE LOGIN` and filegroups. Create them outside the migrations, or leave that migration out of the range.
+- **Constraints that you did not name are found by their columns or definition**, because SQL Server gives them another name in every database.
+
+A ledger with another name needs `schema-name` and `table-name` in the `topology:` of the fleet manifest.
 
 ## Production deployment
 

@@ -49,7 +49,7 @@ The runner executes every `.sql` file in the folder `Resources/1000-CreateUsers/
 - **`GO` separates batches**, as it does in `sqlcmd`. `CREATE SCHEMA`, `CREATE VIEW` and `CREATE PROCEDURE` need a batch of their own.
 - **Scripts run in one transaction with the ledger row.** A failed migration rolls back completely.
 - **A connection you open yourself commits separately.** Make that work safe to repeat, and do not mix it with scripts in one migration.
-- **There is no squash package yet.** The `hyperbee-migrations squash` command does not support SQL Server.
+- **To collapse old migrations into one**, also reference `Hyperbee.Migrations.Providers.SqlServer.Squash` and run `hyperbee-migrations squash --provider sqlserver`.
 
 ## Documentation
 

@@ -26,6 +26,9 @@ public sealed class SqlServerTestDatabase
         ConnectionString = new SqlConnectionStringBuilder( SqlServerTestContainer.ConnectionString ) { InitialCatalog = _name }.ConnectionString;
     }
 
+    // A database that something else created.
+    public static SqlServerTestDatabase At( string connectionString ) => new() { ConnectionString = connectionString };
+
     public static async Task<SqlServerTestDatabase> CreateAsync()
     {
         var database = new SqlServerTestDatabase();
@@ -137,6 +140,13 @@ public class NestedTransaction( SqlServerResourceRunner<NestedTransaction> runne
 {
     public override Task UpAsync( CancellationToken cancellationToken = default ) =>
         runner.AllSqlFromAsync( cancellationToken );
+}
+
+[Migration( 3600, null, null, true, SqlServerTestDatabase.Profile )]
+public class SlowScript( SqlServerResourceRunner<SlowScript> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default ) =>
+        runner.AllSqlFromAsync( TimeSpan.Zero, cancellationToken );
 }
 
 [Migration( 3500, null, null, true, SqlServerTestDatabase.Profile )]

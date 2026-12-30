@@ -1,0 +1,3 @@
+CREATE TABLE dbo.slow (id int);
+GO
+WAITFOR DELAY '00:00:30';

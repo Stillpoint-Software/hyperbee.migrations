@@ -7,6 +7,7 @@ namespace Hyperbee.Migrations.SqlServer.Samples.Migrations;
 // A code migration opens its own connection, so its work commits separately from the
 // ledger row. Each insert checks for its row first, which makes a second run harmless.
 [Migration( 3000 )]
+[DataMigration]
 public class SeedData( SqlServerConnectionFactory connections, ILogger<SeedData> logger ) : Migration
 {
     public override async Task UpAsync( CancellationToken cancellationToken = default )

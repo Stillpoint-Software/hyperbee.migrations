@@ -98,6 +98,23 @@ public class SqlServerRunnerIntegrationTests
     }
 
     [TestMethod]
+    public async Task A_run_that_is_canceled_during_a_script_rolls_back_and_returns()
+    {
+        var database = await SqlServerTestDatabase.CreateAsync();
+        var log = new SqlServerTestLog();
+        await using var provider = database.Host( log: log, migrations: typeof( SlowScript ) );
+
+        using var shutdown = new CancellationTokenSource( TimeSpan.FromSeconds( 3 ) );
+        await provider.GetRequiredService<SqlServerMigrationRunner>().RunAsync( shutdown.Token );
+
+        Assert.IsTrue( shutdown.IsCancellationRequested );
+        Assert.IsFalse( await database.TableExistsAsync( "dbo.slow" ) );
+        Assert.AreEqual( 0, await database.LedgerCountAsync() );
+        Assert.AreEqual( 0, await database.ScalarAsync<int>( "SELECT COUNT(*) FROM migration.ledger_lock" ) );
+        Assert.IsFalse( log.Any( message => message.Contains( "Error executing the batch" ) ) );
+    }
+
+    [TestMethod]
     public async Task A_script_may_use_a_balanced_transaction_of_its_own()
     {
         var database = await SqlServerTestDatabase.CreateAsync();

@@ -312,8 +312,7 @@ applied-version set against the squash's `Replaces` graph. Three
 
 A separate squash CLI (`hyperbee-migrations squash`, built from the repository) generates the
 destructive codegen from an ephemeral database (snapshot A + apply
-[N..M] + snapshot B + diff). Every provider except SQL Server
-ships squash codegen.
+[N..M] + snapshot B + diff). Every provider ships squash codegen.
 
 See [Squashing migrations](squashing-migrations.html) for the full operator
 workflow + per-provider snapshot strategy details.

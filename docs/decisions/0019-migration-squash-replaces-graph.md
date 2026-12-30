@@ -183,9 +183,17 @@ choices are specific to it:
   SQLite's default would create an empty file, which the fleet gate would read
   as an environment with nothing applied.
 
-SQL Server is an exception to the rule. Its first release has no codegen, so the
-CLI cannot squash it. The runtime half is complete: `Replaces`, auto-mark and
-`IntersectWithSquashedAsync` work, so a hand-written squash applies as usual.
+SQL Server, added later, follows the same rule. DacFx, Microsoft's own schema
+comparison, computes the A->B delta:
+
+- What DacFx adds for `sqlcmd` is removed, so the body runs through
+  `SqlServerResourceRunner`.
+- A constraint without a name gets one from the server, and it differs in every
+  database. The body finds such a constraint by what it is.
+- Logins and settings of the database itself are refused, because they do not
+  belong to the schema.
+- Verification runs inside `GenerateAsync` on every squash. DacFx must find
+  nothing to change between the original schema and the squashed one.
 
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper

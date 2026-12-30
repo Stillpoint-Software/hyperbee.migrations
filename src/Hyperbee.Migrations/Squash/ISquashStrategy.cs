@@ -9,8 +9,9 @@
 /// <c>Replaces</c> auto-mark on mature environments.
 /// </summary>
 /// <remarks>
-/// Every first-party provider except SQL Server ships a real
-/// <see cref="ISquashStrategy"/> (ADR-0019).
+/// Every first-party provider (Postgres, Aerospike, Couchbase,
+/// MongoDB, OpenSearch, SQLite, SQL Server) ships a real
+/// <see cref="ISquashStrategy"/> (per the all-providers release rule).
 /// <see cref="NullSquashStrategy"/> is a retained public extension point
 /// (ADR-0025) for future / third-party providers whose codegen is not
 /// yet implemented -- calls return
