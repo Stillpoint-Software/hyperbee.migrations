@@ -434,7 +434,6 @@ public class OpenSearchR24cMultiNodeIntegrationTests
             LockName = $"lock-mn-k-{_slug}",
             LockRenewInterval = TimeSpan.FromSeconds( 10 ),
             LockStaleAfter = TimeSpan.FromSeconds( 30 ),
-            LockMaxLifetime = TimeSpan.FromMinutes( 5 )
         };
 
         var client = MultiNodeOpenSearchTestContainer.Client;
@@ -529,7 +528,6 @@ public class OpenSearchR24cMultiNodeIntegrationTests
             LockName = $"lock-mn-m-{_slug}",
             LockRenewInterval = TimeSpan.FromSeconds( 10 ),
             LockStaleAfter = TimeSpan.FromSeconds( 30 ),
-            LockMaxLifetime = TimeSpan.FromMinutes( 5 )
         };
 
         var client = MultiNodeOpenSearchTestContainer.Client;

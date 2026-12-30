@@ -58,7 +58,7 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
 
     private static void ValidateLockTuning( OpenSearchMigrationOptions options )
     {
-        // Per R-05: enforce LockRenewInterval < LockStaleAfter < LockMaxLifetime
+        // Per R-05: enforce LockRenewInterval < LockStaleAfter
         // AND LockStaleAfter >= 2 * LockRenewInterval. Violations are operator
         // errors that produce hard-to-diagnose lock thrashing under load
         // (MD-5 from assessment 0002).
@@ -70,11 +70,6 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
             throw new OpenSearchProviderException(
                 $"LockStaleAfter ({options.LockStaleAfter}) must be greater than " +
                 $"LockRenewInterval ({options.LockRenewInterval})." );
-
-        if ( options.LockMaxLifetime <= options.LockStaleAfter )
-            throw new OpenSearchProviderException(
-                $"LockMaxLifetime ({options.LockMaxLifetime}) must be greater than " +
-                $"LockStaleAfter ({options.LockStaleAfter})." );
 
         if ( options.LockStaleAfter < options.LockRenewInterval + options.LockRenewInterval )
             throw new OpenSearchProviderException(
@@ -224,8 +219,7 @@ internal sealed class OpenSearchRecordStore : IMigrationRecordStore
     /// Renews the lock heartbeat with the captured seq/term. Returns the
     /// new seq/term on success. On CAS conflict (409), throws
     /// MigrationLockUnavailableException to signal that the holder lost
-    /// the lock and the caller (LockHandle's renewal loop) should signal
-    /// LockExpired.
+    /// the lock and the caller (LockHandle's renewal loop) should stop.
     /// </summary>
     internal async Task<(long SeqNo, long PrimaryTerm)> RenewLockAsync(
         string lockId, long seqNo, long primaryTerm, CancellationToken cancellationToken )

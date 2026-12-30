@@ -1,6 +1,7 @@
 ﻿//#define INTEGRATIONS
 using Couchbase;
 using Couchbase.Extensions.DependencyInjection;
+using Couchbase.Extensions.Locks;
 using Hyperbee.Migrations.Integration.Tests.Container.Couchbase;
 using Hyperbee.Migrations.Providers.Couchbase;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -43,7 +44,6 @@ public class CouchbaseLockIntegrationTests
     private static CouchbaseMigrationOptions Options(
         string lockName,
         TimeSpan? expireInterval = null,
-        TimeSpan? maxLifetime = null,
         TimeSpan? renewInterval = null ) => new()
         {
             BucketName = _container.BucketName,
@@ -51,7 +51,6 @@ public class CouchbaseLockIntegrationTests
             CollectionName = "_default",
             LockName = $"{lockName}-{Guid.NewGuid():n}",
             LockExpireInterval = expireInterval ?? TimeSpan.FromMinutes( 5 ),
-            LockMaxLifetime = maxLifetime ?? TimeSpan.FromHours( 1 ),
             LockRenewInterval = renewInterval ?? TimeSpan.FromMinutes( 2 )
         };
 
@@ -107,7 +106,6 @@ public class CouchbaseLockIntegrationTests
         var options = Options(
             nameof( CreateLockAsync_keeps_a_held_lock_past_its_expire_interval ),
             expireInterval: TimeSpan.FromSeconds( 2 ),
-            maxLifetime: TimeSpan.FromMinutes( 5 ),
             renewInterval: TimeSpan.FromSeconds( 1 ) );
 
         using ( await BuildStore( options ).CreateLockAsync() )
@@ -122,17 +120,12 @@ public class CouchbaseLockIntegrationTests
     [TestMethod]
     public async Task CreateLockAsync_takes_over_a_lock_whose_renewal_has_stopped()
     {
-        // AutoRenew stops at LockMaxLifetime, which is the cap that keeps a crashed runner
-        // from holding the lock forever. Past it the mutex expires and the next runner takes it.
-        var options = Options(
-            nameof( CreateLockAsync_takes_over_a_lock_whose_renewal_has_stopped ),
-            expireInterval: TimeSpan.FromSeconds( 2 ),
-            maxLifetime: TimeSpan.FromSeconds( 1 ),
-            renewInterval: TimeSpan.FromMilliseconds( 500 ) );
+        // A runner that died: its lock exists, and nothing renews it.
+        var options = Options( nameof( CreateLockAsync_takes_over_a_lock_whose_renewal_has_stopped ) );
 
-        var abandoned = await BuildStore( options ).CreateLockAsync();
+        var bucket = await _container.ClusterHandle.BucketAsync( options.BucketName );
+        var abandoned = await bucket.DefaultCollection().RequestMutexAsync( options.LockName, TimeSpan.FromSeconds( 2 ) );
 
-        // Outlive the cap plus one whole expire interval.
         await Task.Delay( TimeSpan.FromSeconds( 5 ) );
 
         ( await BuildStore( options ).CreateLockAsync() ).Dispose();
