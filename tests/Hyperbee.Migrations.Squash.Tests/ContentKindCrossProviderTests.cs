@@ -23,7 +23,7 @@ public class ContentKindCrossProviderTests
     [DataRow( "aerospike", ContentKind.SqlText )]
     [DataRow( "opensearch", ContentKind.CanonicalJson )]
     [DataRow( "mongodb", ContentKind.SqlText )]
-    [DataRow( "couchbase", ContentKind.CanonicalJson )]
+    [DataRow( "couchbase", ContentKind.SqlText )]
     public void ProviderEmits_ExpectedContentKind( string providerId, ContentKind expected )
     {
         // The per-provider Generated.Kind is asserted in each provider's
@@ -66,7 +66,7 @@ public class ContentKindCrossProviderTests
         "aerospike" => ContentKind.SqlText,
         "opensearch" => ContentKind.CanonicalJson,
         "mongodb" => ContentKind.SqlText,
-        "couchbase" => ContentKind.CanonicalJson,
+        "couchbase" => ContentKind.SqlText,
         _ => throw new ArgumentOutOfRangeException( nameof( providerId ), providerId, "Unknown provider" )
     };
 }

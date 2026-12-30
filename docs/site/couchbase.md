@@ -133,7 +133,7 @@ The script form supports `--`/`//` line comments and `/* ... */` block comments;
 
 | Family | Form |
 |--------|------|
-| Bucket lifecycle | `CREATE BUCKET <name> [TYPE <type>] [RAMQUOTA <mb>] [FLUSH ENABLED] [REPLICAS <n>]` |
+| Bucket lifecycle | `CREATE BUCKET <name> [TYPE <type>] [RAMQUOTA <mb>] [FLUSH ENABLED] [REPLICAS <n>] [WITH {<settings>}]` |
 |                  | `DROP BUCKET <name>` |
 | Scope lifecycle | `CREATE SCOPE <bucket>.<scope>` |
 |                 | `DROP SCOPE <bucket>.<scope>` |
@@ -255,9 +255,32 @@ For code migrations, override `DownAsync` and reverse the operations explicitly.
 
 ## Squash support
 
-The Couchbase provider ships full squash codegen via `HybridStrategy`. The canonical output is JSON-section form (`[buckets]`, `[scopes]`, `[collections]`, `[indexes]`, etc.) because Couchbase structural state (FTS index definitions, Eventing function source, GSI WITH clauses) exceeds the partial-grammar StatementParser. The capture path combines two sources: N1QL `system:keyspaces` + `system:indexes` for keyspaces and GSI indexes, REST `/pools/default/buckets/<name>` for bucket settings.
+`hyperbee-migrations squash --provider couchbase` turns a range of migrations into one `.pql` file. The file holds:
 
-**Deferred-build GSI preservation:** the canonicalizer scope-aware-handles the `state` field in the `[indexes]` section -- `state=online` is dropped (default, no structural information), `state=deferred` is preserved (apply path issues BUILD INDEX), transient values (`building`/`pending`) throw at squash-time so the settle-wait bug surfaces immediately rather than producing a non-deterministic snapshot. This is the R-P3 OQ resolution for deferred-build indexes.
+- **Only what the range adds.** A new cluster runs the migrations before the range first, then the squash. When the range starts at your first migration, the file holds the whole structure.
+- **Every bucket, scope, collection, and index,** in all buckets that the migrations create. An index that was created deferred and built later gets both statements.
+- **Not the migration ledger.** The runner creates that.
+
+Before anything is written, the squash is applied to a new cluster, and the result must match the original migrations exactly. If it does not, the command fails and shows the difference. The command starts several Couchbase containers one after another, so allow several minutes.
+
+Run the file from the squash migration:
+
+```csharp
+[Migration( 2001, Replaces = new long[] { 1000, 2000 } )]
+public class Squash_2001( CouchbaseResourceRunner<Squash_2001> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "Squash_2001.pql", cancellationToken );
+}
+```
+
+What to watch for:
+
+- **Documents are not carried over.** When a new cluster needs documents that the range inserted, insert them in a `[DataMigration]` after the squash.
+- **Changing an earlier object is refused.** If the range alters or drops something that an earlier migration created, start the range at or before that migration.
+- **Search indexes and query functions are refused.** Create them in a migration outside the range. Eventing functions and users are not looked at.
+- **The containers run Couchbase Community Edition.** A migration that needs an Enterprise feature, such as `num_replica`, partitioned indexes, or Magma storage, fails there, and so does the command.
+- **`--provider-option` settings for your own cluster:** `bucket-name` (required), `username`, `password`, and `mgmt-port`. The fleet manifest takes the same names under `topology`, and also `scope-name` and `collection-name` when your ledger is not `migrations.ledger`.
 
 **Parameterized N1QL classification:** `Cluster.QueryAsync` / `AnalyticsQueryAsync` call-sites are treated as default-deny by both the data-op classifier and the Roslyn-based `CouchbaseMigrationSourceScanner` -- source-only inspection cannot resolve the SQL value reliably (variables, interpolation, builders), so operators annotate explicitly with `[DataMigration]` or `[StructuralOnly]`.
 
