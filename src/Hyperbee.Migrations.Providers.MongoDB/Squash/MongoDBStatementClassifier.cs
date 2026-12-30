@@ -15,11 +15,8 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// diagnostic in <see cref="ClassifiedStatement.Detail"/>.
 /// </para>
 /// <para>
-/// MongoDB's statement-form is narrow at v3.0 (6 kinds: CREATE/DROP
-/// COLLECTION, CREATE [UNIQUE] INDEX, DROP INDEX, INSERT INTO). View
-/// definitions, schema validators, time-series collection settings, and
-/// shard-key declarations all happen via the C# driver call-site form
-/// rather than statement form. The data-op classifier handles those.
+/// <c>RUN COMMAND</c> carries what the other statements cannot say, such as a validator, a view
+/// or the options of an index.
 /// </para>
 /// </remarks>
 public sealed record ClassifiedStatement(
@@ -67,6 +64,7 @@ public static class MongoDBStatementClassifier
             MongoStatementType.CreateUniqueIndex => MongoDBStatementKind.CreateUniqueIndex,
             MongoStatementType.DropIndex => MongoDBStatementKind.DropIndex,
             MongoStatementType.Insert => MongoDBStatementKind.Insert,
+            MongoStatementType.RunCommand => MongoDBStatementKind.RunCommand,
             _ => MongoDBStatementKind.Unknown
         };
 
