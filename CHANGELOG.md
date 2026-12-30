@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Aerospike: a runner that lost its lock could renew and delete the lock of the runner that
+  replaced it.** The lock record now names its owner, and a lost lock is logged as critical.
 - **A second runner could start while a long migration was still running.** Every provider let
   go of the lock after `LockMaxLifetime` (1 hour by default). All six now renew the lock until
   the migrations finish, however long that takes. On MongoDB, Postgres and SQLite,
