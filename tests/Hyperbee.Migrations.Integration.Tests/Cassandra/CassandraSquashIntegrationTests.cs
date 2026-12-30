@@ -1,10 +1,13 @@
 ﻿using Cassandra;
+using Hyperbee.Migrations.Cassandra.Samples;
 using Hyperbee.Migrations.Integration.Tests.Cassandra.Resources;
 using Hyperbee.Migrations.Providers.Cassandra;
+using Hyperbee.Migrations.Providers.Cassandra.Resources;
 using Hyperbee.Migrations.Providers.Cassandra.Squash;
 using Hyperbee.Migrations.Squash;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Samples = Hyperbee.Migrations.Cassandra.Samples.Migrations;
 
 namespace Hyperbee.Migrations.Integration.Tests.Cassandra;
 
@@ -23,7 +26,7 @@ public class CassandraSquashIntegrationTests
     [TestMethod]
     public async Task A_squash_from_the_start_creates_the_final_schema()
     {
-        var result = await GenerateAsync( 1, 2, typeof( CreateStore ), typeof( ChangeStore ) );
+        var result = await GenerateAsync( 1000, 2000, typeof( CreateStore ), typeof( ChangeStore ) );
 
         StringAssert.Contains( result.Content, "CREATE KEYSPACE store WITH replication = {'class': 'NetworkTopologyStrategy', 'eu-west': '3'}" );
         StringAssert.Contains( result.Content, "CREATE TYPE store.address" );
@@ -32,14 +35,14 @@ public class CassandraSquashIntegrationTests
         Assert.IsFalse( result.Content.Contains( "ALTER" ) );
         Assert.IsFalse( result.Content.Contains( "scratch" ), "a table and a keyspace that the range removed" );
         Assert.IsFalse( result.Content.Contains( "ledger" ) );
-        CollectionAssert.AreEqual( new long[] { 1, 2 }, result.Replaces.ToArray() );
+        CollectionAssert.AreEqual( new long[] { 1000, 2000 }, result.Replaces.ToArray() );
         StringAssert.Contains( result.Diagnostics.Single(), "[Data] store.orders: the squashed migrations added 1 row(s)" );
     }
 
     [TestMethod]
     public async Task A_later_range_changes_the_schema_that_exists()
     {
-        var result = await GenerateAsync( 2, 2, typeof( CreateStore ), typeof( ChangeStore ) );
+        var result = await GenerateAsync( 2000, 2000, typeof( CreateStore ), typeof( ChangeStore ) );
 
         foreach ( var statement in new[]
         {
@@ -59,16 +62,58 @@ public class CassandraSquashIntegrationTests
         Assert.IsFalse( result.Content.Contains( "scratch.inner" ), "it goes with its keyspace" );
     }
 
+    // As a new environment does it. The run stops at the squash, because the runner still wants the
+    // originals in the assembly and would go on to them.
+    [TestMethod]
+    [DataRow( 1000, 500, DisplayName = "from the start" )]
+    [DataRow( 2000, 1500, DisplayName = "a later range" )]
+    public async Task The_runner_applies_a_squash_instead_of_the_originals( int from, int version )
+    {
+        Type[] originals = [typeof( CreateStore ), typeof( ChangeStore )];
+        var squash = SquashProject.Compile(
+            await GenerateAsync( from, 2000, originals ), version, CassandraFixture.Profile,
+            "squash.cql", typeof( CassandraResourceRunner<> ), "AllCqlFromAsync( cancellationToken )" );
+
+        Assert.AreEqual( await SchemaAfterAsync( 0, originals ), await SchemaAfterAsync( version, [squash, .. originals] ) );
+    }
+
+    private static async Task<string> SchemaAfterAsync( long toVersion, params Type[] migrations )
+    {
+        await using var server = await Cassandra.ProvisionAsync( null, default );
+        await using var services = Services( server.ConnectionString, null, migrations, "migration", "ledger" );
+        var options = services.GetRequiredService<CassandraMigrationOptions>();
+        options.ToVersion = toVersion;
+
+        await services.GetRequiredService<CassandraMigrationRunner>().RunAsync();
+
+        return ( await CassandraSnapshot.ReadAsync( services.GetRequiredService<ISession>(), options ) ).Render();
+    }
+
+    [TestMethod]
+    public async Task A_squash_of_the_sample_runs_on_an_empty_database()
+    {
+        Type[] sample = [typeof( Samples.CreateInitialSchema ), typeof( Samples.AddSecondaryIndexes ), typeof( Samples.SeedData )];
+
+        var result = (SquashGenerationResult.Generated) await new CassandraSquashProvider( Cassandra ).GenerateAsync( Request( new CassandraMigrationsHost(), 1000, 3000, sample ), default );
+        Assert.AreEqual( 2, result.Diagnostics.Count( line => line.StartsWith( "[Data]" ) ) );
+
+        var squash = SquashProject.Compile( result, 500, CassandraFixture.Profile, "squash.cql", typeof( CassandraResourceRunner<> ), "AllCqlFromAsync( cancellationToken )" );
+        var schema = await SchemaAfterAsync( 500, [squash, .. sample] );
+
+        StringAssert.Contains( schema, "CREATE TABLE sample.products" );
+        StringAssert.Contains( schema, "users_by_email" );
+    }
+
     [TestMethod]
     public async Task A_squash_for_ScyllaDB_has_its_table_options()
     {
         var pool = new CassandraServerPool( "scylladb/scylla:2025.1", 2 );
 
-        var result = await GenerateAsync( pool, 1, 2, typeof( CreateScyllaStore ), typeof( ChangeScyllaStore ) );
+        var result = await GenerateAsync( pool, 1000, 2000, typeof( CreateScyllaStore ), typeof( ChangeScyllaStore ) );
         StringAssert.Contains( result.Content, "'enabled': 'true'" );
         Assert.IsFalse( result.Content.Contains( "_scylla_cdc_log" ) );
 
-        result = await GenerateAsync( pool, 2, 2, typeof( CreateScyllaStore ), typeof( ChangeScyllaStore ) );
+        result = await GenerateAsync( pool, 2000, 2000, typeof( CreateScyllaStore ), typeof( ChangeScyllaStore ) );
         StringAssert.Contains( result.Content, "ALTER TABLE store.orders ADD total decimal;" );
         StringAssert.Contains( result.Content, "CREATE INDEX orders_status ON store.orders" );
     }
@@ -76,8 +121,8 @@ public class CassandraSquashIntegrationTests
     [TestMethod]
     public async Task The_same_migrations_give_the_same_squash()
     {
-        var first = await GenerateAsync( 1, 2, typeof( CreateStore ), typeof( ChangeStore ) );
-        var second = await GenerateAsync( 1, 2, typeof( CreateStore ), typeof( ChangeStore ) );
+        var first = await GenerateAsync( 1000, 2000, typeof( CreateStore ), typeof( ChangeStore ) );
+        var second = await GenerateAsync( 1000, 2000, typeof( CreateStore ), typeof( ChangeStore ) );
 
         Assert.AreEqual( first.Content, second.Content );
     }
@@ -85,7 +130,7 @@ public class CassandraSquashIntegrationTests
     [TestMethod]
     public async Task A_range_that_changes_nothing_gives_a_script_without_statements()
     {
-        var result = await GenerateAsync( 3, 3, typeof( CreateStore ), typeof( DoNothing ) );
+        var result = await GenerateAsync( 3000, 3000, typeof( CreateStore ), typeof( DoNothing ) );
 
         StringAssert.StartsWith( result.Content, "--" );
         StringAssert.StartsWith( result.Diagnostics.Single(), "[Empty]" );
@@ -94,7 +139,7 @@ public class CassandraSquashIntegrationTests
     [TestMethod]
     public async Task A_table_that_a_migration_makes_again_with_another_key_is_refused()
     {
-        var result = await RunSquashAsync( Cassandra, 2, 2, null, typeof( CreateStore ), typeof( RecreateOrders ) );
+        var result = await RunSquashAsync( Cassandra, 2000, 2000, null, typeof( CreateStore ), typeof( RecreateOrders ) );
 
         StringAssert.Contains( ( (SquashGenerationResult.Failed) result ).Detail, "changes the primary key of the table `store.orders`" );
     }
@@ -106,7 +151,7 @@ public class CassandraSquashIntegrationTests
         var elsewhere = await CassandraTestServer.Cassandra.ConnectAsync();
         await CassandraTestServer.ClearAsync( elsewhere );
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>( () => RunSquashAsync( Cassandra, 1, 1, elsewhere, typeof( CreateStore ) ) );
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>( () => RunSquashAsync( Cassandra, 1000, 1000, elsewhere, typeof( CreateStore ) ) );
 
         StringAssert.Contains( failure.Message, "not connected to the scratch database" );
 
@@ -129,7 +174,7 @@ public class CassandraSquashIntegrationTests
         await using var services = Services( connection, null, [typeof( CreateStore ), typeof( DoNothing )], "probe", "applied" );
         await services.GetRequiredService<CassandraMigrationRunner>().RunAsync();
 
-        Assert.AreEqual( 3, await provider.ProbeLastAppliedVersionAsync( connection, options, default ) );
+        Assert.AreEqual( 3000, await provider.ProbeLastAppliedVersionAsync( connection, options, default ) );
     }
 
     // ---- helpers ------------------------------------------------------------
@@ -146,18 +191,20 @@ public class CassandraSquashIntegrationTests
     }
 
     private static Task<SquashGenerationResult> RunSquashAsync( CassandraServerPool pool, long from, long to, ISession session, params Type[] migrations ) =>
-        new CassandraSquashProvider( pool ).GenerateAsync( new SquashRequest
-        {
-            MigrationHost = new TestHost( session, migrations ),
-            FromVersion = from,
-            ToVersion = to,
-            SquashName = "Squash",
-            ConnectionString = "",
-            Options = new SquashGenerationOptions(),
-            Descriptors = migrations
-                .Select( type => new MigrationDescriptor( type, (MigrationAttribute) Attribute.GetCustomAttribute( type, typeof( MigrationAttribute ) ), [] ) )
-                .ToArray()
-        }, default );
+        new CassandraSquashProvider( pool ).GenerateAsync( Request( new TestHost( session, migrations ), from, to, migrations ), default );
+
+    private static SquashRequest Request( IMigrationHost host, long from, long to, Type[] migrations ) => new()
+    {
+        MigrationHost = host,
+        FromVersion = from,
+        ToVersion = to,
+        SquashName = "Squash",
+        ConnectionString = "",
+        Options = new SquashGenerationOptions(),
+        Descriptors = migrations
+            .Select( type => new MigrationDescriptor( type, (MigrationAttribute) Attribute.GetCustomAttribute( type, typeof( MigrationAttribute ) ), [] ) )
+            .ToArray()
+    };
 
     private static ServiceProvider Services( string connectionString, ISession session, Type[] migrations, string keyspace, string table )
     {
@@ -197,7 +244,7 @@ public abstract class CqlMigration( ISession session, params string[] statements
     }
 }
 
-[Migration( 1, null, null, true, CassandraFixture.Profile )]
+[Migration( 1000, null, null, true, CassandraFixture.Profile )]
 public class CreateStore( ISession session ) : CqlMigration( session,
     // More replicas than the scratch server has nodes, as in a real cluster.
     "CREATE KEYSPACE store WITH replication = {'class': 'NetworkTopologyStrategy', 'eu-west': 3}",
@@ -213,7 +260,7 @@ public class CreateStore( ISession session ) : CqlMigration( session,
     "CREATE MATERIALIZED VIEW store.by_status AS SELECT id, line, status FROM store.orders WHERE status IS NOT NULL AND id IS NOT NULL AND line IS NOT NULL PRIMARY KEY (status, id, line)" );
 
 // One change of each kind that Cassandra can make to a schema that exists.
-[Migration( 2, null, null, true, CassandraFixture.Profile )]
+[Migration( 2000, null, null, true, CassandraFixture.Profile )]
 public class ChangeStore( ISession session ) : CqlMigration( session,
     "DROP KEYSPACE scratch",
     "DROP TABLE store.scratch",
@@ -231,24 +278,24 @@ public class ChangeStore( ISession session ) : CqlMigration( session,
     "CREATE MATERIALIZED VIEW store.by_total AS SELECT id, line, total, \"Mixed\" FROM store.orders WHERE total IS NOT NULL AND id IS NOT NULL AND line IS NOT NULL PRIMARY KEY (total, id, line) WITH gc_grace_seconds = 200",
     "INSERT INTO store.orders (id, line, status) VALUES (1, 1, 'new')" );
 
-[Migration( 3, null, null, true, CassandraFixture.Profile )]
+[Migration( 3000, null, null, true, CassandraFixture.Profile )]
 public class DoNothing : Migration
 {
     public override Task UpAsync( CancellationToken cancellationToken = default ) => Task.CompletedTask;
 }
 
-[Migration( 2, null, null, true, CassandraFixture.Profile )]
+[Migration( 2000, null, null, true, CassandraFixture.Profile )]
 public class RecreateOrders( ISession session ) : CqlMigration( session,
     "DROP MATERIALIZED VIEW store.by_status",
     "DROP TABLE store.orders",
     "CREATE TABLE store.orders (id int PRIMARY KEY, status text)" );
 
-[Migration( 1, null, null, true, CassandraFixture.Profile )]
+[Migration( 1000, null, null, true, CassandraFixture.Profile )]
 public class CreateScyllaStore( ISession session ) : CqlMigration( session,
     "CREATE KEYSPACE store WITH replication = {'class': 'NetworkTopologyStrategy', 'eu-west': 1} AND tablets = {'enabled': false}",
     "CREATE TABLE store.orders (id int PRIMARY KEY, status text) WITH cdc = {'enabled': true}" );
 
-[Migration( 2, null, null, true, CassandraFixture.Profile )]
+[Migration( 2000, null, null, true, CassandraFixture.Profile )]
 public class ChangeScyllaStore( ISession session ) : CqlMigration( session,
     "ALTER TABLE store.orders ADD total decimal",
     "CREATE INDEX orders_status ON store.orders (status)" );

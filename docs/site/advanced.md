@@ -2,7 +2,7 @@
 layout: default
 title: Advanced Topics
 description: "Write a custom Hyperbee.Migrations provider, change record IDs and activation, use retry strategies, and handle its exceptions."
-nav_order: 18
+nav_order: 19
 ---
 
 # Advanced Topics

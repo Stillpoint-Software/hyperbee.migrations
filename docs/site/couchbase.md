@@ -2,7 +2,7 @@
 layout: default
 title: Couchbase Provider
 description: "Set up the Couchbase provider: cluster registration, options, N1QL statements, seed documents, locking, rollback, and squash support."
-nav_order: 10
+nav_order: 11
 ---
 
 # Couchbase Provider

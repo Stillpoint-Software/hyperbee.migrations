@@ -1,4 +1,5 @@
-﻿using Cassandra;
+﻿using System.Diagnostics;
+using Cassandra;
 using Microsoft.Extensions.Logging;
 
 namespace Hyperbee.Migrations.Providers.Cassandra;
@@ -12,6 +13,7 @@ internal class CassandraRecordStore : IMigrationRecordStore
 {
     private const int MaxReplicas = 3;
     private const string LockId = "lock";
+    private static readonly TimeSpan SchemaWait = TimeSpan.FromSeconds( 30 );
 
     private readonly ISession _session;
     private readonly CassandraMigrationOptions _options;
@@ -32,6 +34,29 @@ internal class CassandraRecordStore : IMigrationRecordStore
     {
         _logger.LogDebug( "Running {action}", nameof( InitializeAsync ) );
 
+        // Another runner may be creating the same things at this moment, and the schema lists a
+        // keyspace or table a little before statements can use it. A node that does not have the
+        // table yet fails the read of the node that does.
+        for ( var waited = Stopwatch.StartNew(); ; await Task.Delay( 200, cancellationToken ).ConfigureAwait( false ) )
+        {
+            try
+            {
+                await CreateMissingAsync( cancellationToken ).ConfigureAwait( false );
+                await ExecuteAsync( $"SELECT record_id FROM {LedgerTable} WHERE record_id = ?", LockId ).ConfigureAwait( false );
+                await ExecuteAsync( $"SELECT owner FROM {LockTable} WHERE id = ?", LockId ).ConfigureAwait( false );
+
+                if ( await _session.Cluster.Metadata.CheckSchemaAgreementAsync().ConfigureAwait( false ) || waited.Elapsed > SchemaWait )
+                    return;
+            }
+            catch ( DriverException ex ) when ( ex is InvalidQueryException or ReadFailureException && waited.Elapsed < SchemaWait )
+            {
+                _logger.LogDebug( ex, "The ledger cannot be used yet. Waiting." );
+            }
+        }
+    }
+
+    private async Task CreateMissingAsync( CancellationToken cancellationToken )
+    {
         // Looking first lets a role without CREATE permission run migrations.
         if ( !await ExistsInSchemaAsync( "keyspaces", _options.Keyspace ).ConfigureAwait( false ) )
             await CreateAsync( $"CREATE KEYSPACE IF NOT EXISTS {Keyspace} WITH {await KeyspaceOptionsAsync().ConfigureAwait( false )}" ).ConfigureAwait( false );

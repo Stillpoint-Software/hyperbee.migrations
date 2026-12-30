@@ -2,7 +2,7 @@
 layout: default
 title: Squashing Migrations
 description: "Collapse a long migration history into one migration with the squash CLI: fleet manifest, review, safety checks, and recovery."
-nav_order: 15
+nav_order: 16
 ---
 
 # Squashing Migrations

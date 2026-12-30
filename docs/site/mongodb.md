@@ -2,7 +2,7 @@
 layout: default
 title: MongoDB Provider
 description: "Set up the MongoDB provider: client registration, options, statements for collections and indexes, seed documents, locking, and rollback."
-nav_order: 11
+nav_order: 12
 ---
 
 # MongoDB Provider

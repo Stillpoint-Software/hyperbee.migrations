@@ -2,7 +2,7 @@
 layout: default
 title: Troubleshooting
 description: "Common Hyperbee.Migrations errors, what causes them, and how to recover: locks, duplicate versions, interrupted runs, and squashes."
-nav_order: 16
+nav_order: 17
 ---
 
 # Troubleshooting
