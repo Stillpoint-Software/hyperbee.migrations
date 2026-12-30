@@ -2,7 +2,7 @@
 layout: default
 title: PostgreSQL Provider
 description: "Set up the PostgreSQL provider: data source registration, options, embedded SQL files, transactions, locking, rollback, and squash support."
-nav_order: 13
+nav_order: 14
 ---
 
 # PostgreSQL Provider

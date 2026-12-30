@@ -1,11 +1,14 @@
 ﻿using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
+using Hyperbee.Migrations.DynamoDB.Samples;
 using Hyperbee.Migrations.Integration.Tests.DynamoDB.Resources;
 using Hyperbee.Migrations.Providers.DynamoDB;
+using Hyperbee.Migrations.Providers.DynamoDB.Resources;
 using Hyperbee.Migrations.Providers.DynamoDB.Squash;
 using Hyperbee.Migrations.Squash;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Samples = Hyperbee.Migrations.DynamoDB.Samples.Migrations;
 
 namespace Hyperbee.Migrations.Integration.Tests.DynamoDB;
 
@@ -21,7 +24,7 @@ public class DynamoDBSquashIntegrationTests
     [TestMethod]
     public async Task A_squash_from_the_start_creates_the_final_tables()
     {
-        var result = await GenerateAsync( 1, 2, typeof( CreateOrders ), typeof( ChangeOrders ) );
+        var result = await GenerateAsync( 1000, 2000, typeof( CreateOrders ), typeof( ChangeOrders ) );
 
         StringAssert.Contains( result.Content, "CREATE TABLE orders {" );
         StringAssert.Contains( result.Content, "by_total" );
@@ -30,7 +33,7 @@ public class DynamoDBSquashIntegrationTests
         Assert.IsFalse( result.Content.Contains( "by_customer" ), "an index the range removed" );
         Assert.IsFalse( result.Content.Contains( "scratch" ), "a table the range removed" );
         Assert.IsFalse( result.Content.Contains( DynamoDBMigrationOptions.DefaultMigrationTable ) );
-        CollectionAssert.AreEqual( new long[] { 1, 2 }, result.Replaces.ToArray() );
+        CollectionAssert.AreEqual( new long[] { 1000, 2000 }, result.Replaces.ToArray() );
         StringAssert.Contains( result.Diagnostics.Single(), "[Data] orders: the squashed migrations added 1 item(s)" );
     }
 
@@ -38,7 +41,7 @@ public class DynamoDBSquashIntegrationTests
     [TestMethod]
     public async Task Settings_that_the_scratch_database_forgets_are_kept()
     {
-        var result = await GenerateAsync( 1, 2, typeof( CreateOrders ), typeof( ChangeOrders ) );
+        var result = await GenerateAsync( 1000, 2000, typeof( CreateOrders ), typeof( ChangeOrders ) );
 
         StringAssert.Contains( result.Content, "\"KMSMasterKeyId\": \"alias/orders\"" );
         StringAssert.Contains( result.Content, "STANDARD_INFREQUENT_ACCESS" );
@@ -48,7 +51,7 @@ public class DynamoDBSquashIntegrationTests
     [TestMethod]
     public async Task A_later_range_changes_the_tables_that_exist()
     {
-        var result = await GenerateAsync( 2, 2, typeof( CreateOrders ), typeof( ChangeOrders ) );
+        var result = await GenerateAsync( 2000, 2000, typeof( CreateOrders ), typeof( ChangeOrders ) );
 
         Assert.IsFalse( result.Content.Contains( "CREATE TABLE" ) );
         StringAssert.Contains( result.Content, "UPDATE TABLE orders" );
@@ -56,11 +59,66 @@ public class DynamoDBSquashIntegrationTests
         StringAssert.Contains( result.Content, "DROP TABLE scratch;" );
     }
 
+    // As a new environment does it. The run stops at the squash, because the runner still wants the
+    // originals in the assembly and would go on to them.
+    [TestMethod]
+    [DataRow( 1000, 500, DisplayName = "from the start" )]
+    [DataRow( 2000, 1500, DisplayName = "a later range" )]
+    public async Task The_runner_applies_a_squash_instead_of_the_originals( int from, int version )
+    {
+        Type[] originals = [typeof( CreateOrders ), typeof( ChangeOrders )];
+        var squash = SquashProject.Compile(
+            await GenerateAsync( from, 2000, originals ), version, DynamoDBFixture.Profile,
+            "squash.pql", typeof( DynamoDBResourceRunner<> ), "StatementsFromAsync( \"squash.pql\", cancellationToken )" );
+
+        Assert.AreEqual( await TablesAfterAsync( 0, originals ), await TablesAfterAsync( version, [squash, .. originals] ) );
+    }
+
+    // The traffic has the settings that DynamoDB Local forgets.
+    private static async Task<string> TablesAfterAsync( long toVersion, params Type[] migrations )
+    {
+        var connection = await DynamoDBTestDatabase.CreateAsync();
+        using var client = DynamoDBClientFactory.Create( connection );
+        using var traffic = ScratchTraffic.Watch( client.Config.ServiceURL );
+        await using var services = Services( connection, null, migrations, "ledger" );
+        services.GetRequiredService<DynamoDBMigrationOptions>().ToVersion = toVersion;
+
+        await services.GetRequiredService<DynamoDBMigrationRunner>().RunAsync();
+
+        return DynamoDBSquashScript.Render( await DynamoDBSnapshot.ReadAsync( client, traffic.Requests, "ledger", default ) );
+    }
+
+    [TestMethod]
+    public async Task A_squash_of_the_sample_runs_on_an_empty_database()
+    {
+        Type[] sample = [typeof( Samples.CreateInitialSchema ), typeof( Samples.AddSecondaryIndexes ), typeof( Samples.SeedData )];
+
+        // The real provisioner, as the CLI uses it.
+        var result = (SquashGenerationResult.Generated) await new DynamoDBSquashProvider().GenerateAsync( new SquashRequest
+        {
+            MigrationHost = new DynamoDBMigrationsHost(),
+            FromVersion = 1000,
+            ToVersion = 3000,
+            SquashName = "Squash",
+            ConnectionString = "",
+            Options = new SquashGenerationOptions(),
+            Descriptors = sample.Select( MigrationDescriptorFor ).ToArray()
+        }, default );
+
+        Assert.AreEqual( 2, result.Diagnostics.Count( line => line.StartsWith( "[Data]" ) ) );
+
+        var squash = SquashProject.Compile( result, 500, DynamoDBFixture.Profile, "squash.pql", typeof( DynamoDBResourceRunner<> ), "StatementsFromAsync( \"squash.pql\", cancellationToken )" );
+        var tables = await TablesAfterAsync( 500, [squash, .. sample] );
+
+        StringAssert.Contains( tables, "by_email" );
+        StringAssert.Contains( tables, "sample_products" );
+    }
+
     [TestMethod]
     public async Task The_same_migrations_give_the_same_squash()
     {
-        var first = await GenerateAsync( 1, 2, typeof( CreateOrders ), typeof( ChangeOrders ) );
-        var second = await GenerateAsync( 1, 2, typeof( CreateOrders ), typeof( ChangeOrders ) );
+        var first = await GenerateAsync( 1000, 2000, typeof( CreateOrders ), typeof( ChangeOrders ) );
+        var second = await GenerateAsync( 1000, 2000, typeof( CreateOrders ), typeof( ChangeOrders ) );
 
         Assert.AreEqual( first.Content, second.Content );
     }
@@ -68,7 +126,7 @@ public class DynamoDBSquashIntegrationTests
     [TestMethod]
     public async Task A_range_that_changes_nothing_gives_a_script_without_statements()
     {
-        var result = await GenerateAsync( 3, 3, typeof( CreateOrders ), typeof( ChangeOrders ), typeof( DoNothing ) );
+        var result = await GenerateAsync( 3000, 3000, typeof( CreateOrders ), typeof( ChangeOrders ), typeof( DoNothing ) );
 
         StringAssert.StartsWith( result.Content, "--" );
         StringAssert.StartsWith( result.Diagnostics.Single(), "[Empty]" );
@@ -77,7 +135,7 @@ public class DynamoDBSquashIntegrationTests
     [TestMethod]
     public async Task A_change_that_DynamoDB_cannot_make_in_place_is_refused()
     {
-        var result = await RunSquashAsync( 2, 2, null, typeof( CreateOrders ), typeof( RecreateOrders ) );
+        var result = await RunSquashAsync( 2000, 2000, null, typeof( CreateOrders ), typeof( RecreateOrders ) );
 
         StringAssert.Contains( ( (SquashGenerationResult.Failed) result ).Detail, "changes KeySchema of the table `orders`" );
     }
@@ -85,7 +143,7 @@ public class DynamoDBSquashIntegrationTests
     [TestMethod]
     public async Task A_setting_that_cannot_be_carried_is_refused()
     {
-        var result = await RunSquashAsync( 1, 1, null, typeof( WarmIndex ) );
+        var result = await RunSquashAsync( 1000, 1000, null, typeof( WarmIndex ) );
 
         StringAssert.Contains( ( (SquashGenerationResult.Failed) result ).Detail, "WarmThroughput" );
     }
@@ -100,8 +158,8 @@ public class DynamoDBSquashIntegrationTests
         CallsElsewhere.Client = Elsewhere;
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>( () => inMigration
-            ? RunSquashAsync( 1, 1, null, typeof( CallsElsewhere ) )
-            : RunSquashAsync( 1, 1, Elsewhere, typeof( CreateOrders ) ) );
+            ? RunSquashAsync( 1000, 1000, null, typeof( CallsElsewhere ) )
+            : RunSquashAsync( 1000, 1000, Elsewhere, typeof( CreateOrders ) ) );
 
         StringAssert.Contains( failure.Message, "not on the scratch database" );
     }
@@ -118,13 +176,13 @@ public class DynamoDBSquashIntegrationTests
         await using var services = Services( connection, null, [typeof( CreateOrders ), typeof( DoNothing )], "ledger" );
         await services.GetRequiredService<DynamoDBMigrationRunner>().RunAsync();
 
-        Assert.AreEqual( 3, await provider.ProbeLastAppliedVersionAsync( connection, options, default ) );
+        Assert.AreEqual( 3000, await provider.ProbeLastAppliedVersionAsync( connection, options, default ) );
     }
 
     [TestMethod]
     public async Task The_built_in_scratch_container_works()
     {
-        var result = await new DynamoDBSquashProvider().GenerateAsync( Request( 1, 2, null, typeof( CreateOrders ), typeof( ChangeOrders ) ), default );
+        var result = await new DynamoDBSquashProvider().GenerateAsync( Request( 1000, 2000, null, typeof( CreateOrders ), typeof( ChangeOrders ) ), default );
 
         Assert.IsInstanceOfType<SquashGenerationResult.Generated>( result );
     }
@@ -214,7 +272,7 @@ public abstract class OrdersMigration( IAmazonDynamoDB client ) : Migration
     }
 }
 
-[Migration( 1, null, null, true, DynamoDBFixture.Profile )]
+[Migration( 1000, null, null, true, DynamoDBFixture.Profile )]
 public class CreateOrders( IAmazonDynamoDB client ) : OrdersMigration( client )
 {
     public override async Task UpAsync( CancellationToken cancellationToken = default )
@@ -246,7 +304,7 @@ public class CreateOrders( IAmazonDynamoDB client ) : OrdersMigration( client )
 }
 
 // One change of each kind that DynamoDB can make to a table that exists.
-[Migration( 2, null, null, true, DynamoDBFixture.Profile )]
+[Migration( 2000, null, null, true, DynamoDBFixture.Profile )]
 public class ChangeOrders( IAmazonDynamoDB client ) : OrdersMigration( client )
 {
     public override async Task UpAsync( CancellationToken cancellationToken = default )
@@ -305,13 +363,13 @@ public class ChangeOrders( IAmazonDynamoDB client ) : OrdersMigration( client )
     }
 }
 
-[Migration( 3, null, null, true, DynamoDBFixture.Profile )]
+[Migration( 3000, null, null, true, DynamoDBFixture.Profile )]
 public class DoNothing : Migration
 {
     public override Task UpAsync( CancellationToken cancellationToken = default ) => Task.CompletedTask;
 }
 
-[Migration( 2, null, null, true, DynamoDBFixture.Profile )]
+[Migration( 2000, null, null, true, DynamoDBFixture.Profile )]
 public class RecreateOrders( IAmazonDynamoDB client ) : OrdersMigration( client )
 {
     public override async Task UpAsync( CancellationToken cancellationToken = default )
@@ -321,7 +379,7 @@ public class RecreateOrders( IAmazonDynamoDB client ) : OrdersMigration( client 
     }
 }
 
-[Migration( 1, null, null, true, DynamoDBFixture.Profile )]
+[Migration( 1000, null, null, true, DynamoDBFixture.Profile )]
 public class WarmIndex( IAmazonDynamoDB client ) : OrdersMigration( client )
 {
     public override Task UpAsync( CancellationToken cancellationToken = default ) =>
@@ -337,7 +395,7 @@ public class WarmIndex( IAmazonDynamoDB client ) : OrdersMigration( client )
         ] );
 }
 
-[Migration( 1, null, null, true, DynamoDBFixture.Profile )]
+[Migration( 1000, null, null, true, DynamoDBFixture.Profile )]
 public class CallsElsewhere : Migration
 {
     public static Func<IAmazonDynamoDB> Client { get; set; }

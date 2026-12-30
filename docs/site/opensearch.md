@@ -2,7 +2,7 @@
 layout: default
 title: OpenSearch Provider
 description: "Set up the OpenSearch provider: authentication, options, statements for indices, templates, aliases, and ISM policies, and AWS SigV4."
-nav_order: 12
+nav_order: 13
 ---
 
 # OpenSearch Provider
