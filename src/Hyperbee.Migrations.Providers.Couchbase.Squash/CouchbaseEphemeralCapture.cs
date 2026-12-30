@@ -1,4 +1,7 @@
-﻿using Couchbase;
+﻿using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Couchbase;
+using Hyperbee.Migrations.Providers.Couchbase.Resources;
 using Hyperbee.Migrations.Providers.Couchbase.Services;
 using Hyperbee.Migrations.Providers.Couchbase.Squash;
 using Hyperbee.Migrations.Squash;
@@ -28,9 +31,24 @@ public sealed class CouchbaseEphemeralCapture : IAsyncDisposable
         _provisioner = provisioner ?? new CouchbaseEphemeralProvisioner();
     }
 
-    public async Task<SnapshotCaptureResult> CaptureAsync(
+    /// <summary>Applies the migrations through a version and reads the structure.</summary>
+    public Task<SnapshotCaptureResult> CaptureAsync(
         SnapshotCaptureRequest request,
-        string bucketName,
+        CancellationToken cancellationToken ) =>
+        BuildAsync( request.UpToVersion, script: null, cancellationToken );
+
+    /// <summary>
+    /// Applies the migrations before the squashed range, then the generated squash, which is what
+    /// a new database does, and reads the structure.
+    /// </summary>
+    public Task<SnapshotCaptureResult> CaptureFromGeneratedAsync(
+        SquashGenerationResult.Generated generated,
+        CancellationToken cancellationToken ) =>
+        BuildAsync( generated.Replaces[0] - 1, generated.Content, cancellationToken );
+
+    private async Task<SnapshotCaptureResult> BuildAsync(
+        long upToVersion,
+        string script,
         CancellationToken cancellationToken )
     {
         var hints = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase );
@@ -77,7 +95,21 @@ public sealed class CouchbaseEphemeralCapture : IAsyncDisposable
             ["mgmt-host"] = mgmtHost
         };
 
-        await _applyMigrations( rawFixture.ConnectionString, request.UpToVersion, hostHints, cancellationToken )
+        using var http = new HttpClient
+        {
+            BaseAddress = new Uri( $"http://{mgmtHost}:{mgmtPort}" )
+        };
+        http.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Basic",
+                Convert.ToBase64String( System.Text.Encoding.ASCII.GetBytes( $"{username}:{password}" ) ) );
+
+        // The container image comes with a bucket of its own, under a random name.
+        var ownBuckets = (await http.GetFromJsonAsync<JsonArray>( "/pools/default/buckets", cancellationToken ).ConfigureAwait( false ))!
+            .Select( bucket => (string) bucket!["name"] )
+            .ToArray();
+
+        await _applyMigrations( rawFixture.ConnectionString, upToVersion, hostHints, cancellationToken )
             .ConfigureAwait( false );
 
         var clusterOptions = new ClusterOptions
@@ -91,24 +123,16 @@ public sealed class CouchbaseEphemeralCapture : IAsyncDisposable
         {
             await cluster.WaitUntilReadyAsync( TimeSpan.FromMinutes( 1 ) ).ConfigureAwait( false );
 
-            using var http = new HttpClient
-            {
-                BaseAddress = new Uri( $"http://{mgmtHost}:{mgmtPort}" )
-            };
-            http.DefaultRequestHeaders.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue(
-                    "Basic",
-                    Convert.ToBase64String( System.Text.Encoding.ASCII.GetBytes( $"{username}:{password}" ) ) );
-
             var restApi = new CouchbaseRestApiService(
                 http,
                 new OptionsWrapper<ClusterOptions>( clusterOptions ),
                 NullLogger<CouchbaseRestApiService>.Instance );
 
-            var blob = await CouchbaseSnapshotCapture.CaptureAsync(
-                cluster, restApi, bucketName, cancellationToken ).ConfigureAwait( false );
+            if ( script != null )
+                await CouchbaseStatementExecutor.RunScriptAsync( cluster, restApi, script, cancellationToken ).ConfigureAwait( false );
 
-            return new SnapshotCaptureResult( blob );
+            return new SnapshotCaptureResult(
+                await CouchbaseSnapshotCapture.CaptureAsync( cluster, restApi, ownBuckets, cancellationToken ).ConfigureAwait( false ) );
         }
         finally
         {

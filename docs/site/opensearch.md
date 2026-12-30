@@ -232,6 +232,8 @@ See [Resource Migrations](resource-migrations.html) for the cross-provider detai
 |           | `CREATE COMPONENT <name> [WITH BODY $body]` |
 |           | `DROP TEMPLATE <name> [IF EXISTS]` |
 |           | `DROP COMPONENT <name> [IF EXISTS]` |
+| Ingest pipelines | `CREATE PIPELINE <id> WITH BODY $body` |
+|                  | `DROP PIPELINE <id> [IF EXISTS]` |
 | ISM | `CREATE POLICY <id> [WITH BODY $body]` |
 |     | `APPLY POLICY <id> TO <pattern> [NO WAIT("<reason>")]` |
 |     | `DETACH POLICY FROM INDEX <pattern> [NO WAIT("<reason>")]` |
@@ -569,6 +571,21 @@ Component templates (`PUT /_component_template/<name>`). The `IF EXISTS` guard o
 }
 ```
 
+### CREATE PIPELINE / DROP PIPELINE
+
+```
+CREATE PIPELINE <id> WITH BODY $body
+DROP PIPELINE <id> [IF EXISTS]
+```
+
+Ingest pipelines (`PUT /_ingest/pipeline/<id>`). `CREATE PIPELINE` replaces a pipeline that already has the same id. Create the pipeline before an index that names it in `default_pipeline` receives documents.
+
+```json
+{
+  "statement": "CREATE PIPELINE stamp WITH BODY @bodies/stamp-pipeline.json"
+}
+```
+
 ### CREATE POLICY (ISM)
 
 ```
@@ -793,9 +810,33 @@ The migration ledger captures forensic fields per R-06 so post-mortems have what
 
 ## Squash support
 
-The OpenSearch provider ships full squash codegen via `RestStateDiffStrategy`. The canonical output is JSON-section form (`[index_template]`, `[component_template]`, `[index_metadata]`, `[alias]`, `[ism_policy]`, `[ingest_pipeline]`, etc.) because OpenSearch structural state is irreducibly JSON-bodied. The capture path probes the live cluster via REST endpoints; the canonicalizer strips ephemeral catalog fields (`creation_date`, `uuid`, `version`, `provided_name`, `policy_version`, `last_updated_time`, `seq_no`, `primary_term`) at every nesting level.
+`hyperbee-migrations squash --provider opensearch` turns a range of migrations into one `.pql` file. The file holds:
 
-**Painless preservation:** painless script source rides through as opaque JSON string content -- the canonicalizer never parses or modifies painless. Opaque-string preservation plus structural JSON canonicalization means no painless parser, no operator annotation, and no fallback are needed.
+- **Only what the range adds.** A new cluster runs the migrations before the range first, then the squash. When the range starts at your first migration, the file holds the whole structure.
+- **Ingest pipelines, indices, aliases, component templates, index templates, and ISM policies,** each as a statement with its JSON body. Scripts inside a body stay exactly as they were written.
+- **Not the migration ledger.** The runner creates that.
+
+An index is written with the settings, mappings, and aliases that it has at the end of the range, including those that it got from a template.
+
+Before anything is written, the squash is applied to a new cluster, and the result must match the original migrations exactly. If it does not, the command fails and shows the difference. The command starts several OpenSearch containers one after another, so allow several minutes.
+
+Run the file from the squash migration:
+
+```csharp
+[Migration( 9001, Replaces = new long[] { 8000, 9000 } )]
+public class Squash_9001( OpenSearchResourceRunner<Squash_9001> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "Squash_9001.pql", cancellationToken );
+}
+```
+
+What to watch for:
+
+- **Documents are not carried over.** When a new cluster needs documents that the range indexed, index them in a `[DataMigration]` after the squash.
+- **Changing an earlier object is refused.** If the range alters or drops something that an earlier migration created, start the range at or before that migration.
+- **Some things have no statement, so a range that adds one is refused:** legacy index templates, data streams, search pipelines, stored scripts, persistent cluster settings, and closed indices. Create them in a migration outside the range.
+- **`--provider-option ledger-index=<name>`** names your ledger when it is not `.migrations`.
 
 The Roslyn-based `OpenSearchMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations using receiver-anchored `_client.*` write call-sites (`Index*`, `Update*`, `UpdateByQuery*`, `Delete*`, `DeleteByQuery*`, `Bulk*`, `Reindex*`).
 

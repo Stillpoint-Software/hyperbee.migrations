@@ -6,10 +6,6 @@ using Hyperbee.Migrations.Squash;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-// Alias to avoid the namespace clash: Hyperbee.Migrations.Providers.Couchbase
-// shadows the SDK's `Couchbase.*` when unqualified `Couchbase` is resolved
-// from the Squash namespace.
-using CouchbaseSdkException = Couchbase.CouchbaseException;
 
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
@@ -40,8 +36,8 @@ public sealed class CouchbaseSquashProvider : ISquashProvider
     {
         ArgumentNullException.ThrowIfNull( context );
 
-        // Provider option: target bucket. Required for capture (the snapshot
-        // scope is the bucket).
+        // Provider option: target bucket. The squash records its settings on the live cluster;
+        // the snapshot itself covers every bucket.
         var bucketName = context.ProviderOptions != null
             && context.ProviderOptions.TryGetValue( "bucket-name", out var bn )
             && !string.IsNullOrWhiteSpace( bn )
@@ -60,39 +56,7 @@ public sealed class CouchbaseSquashProvider : ISquashProvider
                     ct ).ConfigureAwait( false ),
             provisioner: _provisioner );
 
-        // Live cluster handle for the operator's cluster (used by the
-        // generation context for topology capture). Couchbase requires
-        // username + password set on ClusterOptions; pull them from
-        // provider options or default to the test-cluster defaults
-        // (Administrator/password) which match `Testcontainers.Couchbase`.
-        var username = context.ProviderOptions != null
-            && context.ProviderOptions.TryGetValue( "username", out var u )
-            && !string.IsNullOrWhiteSpace( u )
-            ? u
-            : "Administrator";
-        var password = context.ProviderOptions != null
-            && context.ProviderOptions.TryGetValue( "password", out var pw )
-            && !string.IsNullOrWhiteSpace( pw )
-            ? pw
-            : "password";
-
-        var liveOptions = new ClusterOptions
-        {
-            ConnectionString = context.ConnectionString
-        }.WithPasswordAuthentication( username, password );
-
-        // Optional mgmt-port override. Required when the connection
-        // string uses non-default Testcontainers-style mapped ports
-        // (the KV port in the URI is conventionally what the SDK uses
-        // for bootstrap, but the REST management port lives elsewhere
-        // and CouchbaseRestApiService reads it from BootstrapHttpPort
-        // when the URI doesn't carry it).
-        if ( context.ProviderOptions != null
-            && context.ProviderOptions.TryGetValue( "mgmt-port", out var mgmtPortRaw )
-            && int.TryParse( mgmtPortRaw, out var mgmtPort ) )
-        {
-            liveOptions.BootstrapHttpPort = mgmtPort;
-        }
+        var liveOptions = LiveClusterOptions( context.ConnectionString, context.ProviderOptions );
         var liveCluster = await Cluster.ConnectAsync( liveOptions ).ConfigureAwait( false );
         try
         {
@@ -101,6 +65,7 @@ public sealed class CouchbaseSquashProvider : ISquashProvider
             // CouchbaseRestApiService talks to /pools/default/... via REST.
             // Couchbase REST endpoints require basic auth even when the SDK
             // already has cluster credentials. Wire the auth header explicitly.
+            var (username, password) = Credentials( context.ProviderOptions );
             using var http = new HttpClient();
             http.DefaultRequestHeaders.Authorization =
                 new System.Net.Http.Headers.AuthenticationHeaderValue(
@@ -117,14 +82,23 @@ public sealed class CouchbaseSquashProvider : ISquashProvider
                 cluster: liveCluster,
                 restApi: liveRestApi,
                 bucketName: bucketName,
-                captureSnapshotAsync: ( req, ct ) => capture.CaptureAsync( req, bucketName, ct ) );
+                captureSnapshotAsync: ( req, ct ) => capture.CaptureAsync( req, ct ) );
 
-            var canonicalizer = new CouchbaseSnapshotCanonicalizer();
-            var dataOpClassifier = new CouchbaseDataOpClassifier();
-            var strategy = new HybridStrategy( canonicalizer, dataOpClassifier );
-
-            return await strategy.GenerateAsync( ctx, context.Descriptors, context.Options )
+            var result = await new HybridStrategy()
+                .GenerateAsync( ctx, context.Descriptors, context.Options, cancellationToken )
                 .ConfigureAwait( false );
+
+            if ( result is not SquashGenerationResult.Generated generated || context.Options?.SkipVerifyForTestingOnly == true )
+                return result;
+
+            // The verifier runs the original migrations again, so a migration that builds something
+            // different each time is caught too.
+            var verifier = new CouchbaseSquashVerifier { CaptureFromGeneratedAsync = capture.CaptureFromGeneratedAsync };
+            var verification = await verifier.VerifyAsync( ctx, generated, cancellationToken ).ConfigureAwait( false );
+
+            return verification is VerificationResult.Failed failed
+                ? new SquashGenerationResult.Failed( $"{failed.Detail}\n{failed.DiffSummary}".TrimEnd(), failed.Cause )
+                : generated;
         }
         finally
         {
@@ -163,53 +137,59 @@ public sealed class CouchbaseSquashProvider : ISquashProvider
             : throw new InvalidOperationException(
                 "Couchbase fleet probe requires the target bucket name. Supply " +
                 "`bucket-name` in the fleet manifest topology overrides." );
-        var scopeName = providerOptions != null
-            && providerOptions.TryGetValue( "scope-name", out var sn )
-            && !string.IsNullOrWhiteSpace( sn )
-            ? sn
-            : "_default";
-        var collectionName = providerOptions != null
-            && providerOptions.TryGetValue( "collection-name", out var cn )
-            && !string.IsNullOrWhiteSpace( cn )
-            ? cn
-            : "_default";
+        var defaults = new CouchbaseMigrationOptions();
+        var scopeName = Option( providerOptions, "scope-name" ) ?? defaults.ScopeName;
+        var collectionName = Option( providerOptions, "collection-name" ) ?? defaults.CollectionName;
 
-        var options = new ClusterOptions { ConnectionString = liveConnectionString };
-        var cluster = await Cluster.ConnectAsync( options ).ConfigureAwait( false );
+        var cluster = await Cluster.ConnectAsync( LiveClusterOptions( liveConnectionString, providerOptions ) ).ConfigureAwait( false );
         try
         {
             await cluster.WaitUntilReadyAsync( TimeSpan.FromMinutes( 1 ) ).ConfigureAwait( false );
 
-            var keyspace = $"`{bucketName}`.`{scopeName}`.`{collectionName}`";
-            var statement =
-                $"SELECT RAW MAX(TONUMBER(SPLIT(META(d).id, '.')[1])) " +
-                $"FROM {keyspace} d " +
-                $"WHERE REGEXP_MATCHES(META(d).id, '^record\\\\.\\\\d+\\\\.')";
-
-            try
-            {
-                var result = await cluster.QueryAsync<long?>(
-                    statement,
-                    new QueryOptions().CancellationToken( cancellationToken ) ).ConfigureAwait( false );
-
-                await foreach ( var row in result.WithCancellation( cancellationToken ).ConfigureAwait( false ) )
-                {
-                    if ( row.HasValue ) return row.Value;
-                }
+            // No ledger means that nothing is applied. Any other failure has to stop the squash.
+            if ( !await cluster.Helper().CollectionExistsAsync( bucketName, scopeName, collectionName ).ConfigureAwait( false ) )
                 return 0;
-            }
-            catch ( CouchbaseSdkException )
+
+            var result = await cluster.QueryAsync<string>(
+                $"SELECT RAW META(d).id FROM `{bucketName}`.`{scopeName}`.`{collectionName}` d",
+                new QueryOptions().ScanConsistency( QueryScanConsistency.RequestPlus ).CancellationToken( cancellationToken ) )
+                .ConfigureAwait( false );
+
+            // record.<version>.<name>
+            var highest = 0L;
+            await foreach ( var id in result.WithCancellation( cancellationToken ).ConfigureAwait( false ) )
             {
-                // Index / bucket / namespace not found: treat as empty
-                // ledger. Operators running fleet probe against a fresh
-                // cluster have no ledger rows yet.
-                return 0;
+                var parts = id.Split( '.' );
+                if ( parts.Length > 2 && parts[0] == "record" && long.TryParse( parts[1], out var version ) )
+                    highest = Math.Max( highest, version );
             }
+
+            return highest;
         }
         finally
         {
             await cluster.DisposeAsync().ConfigureAwait( false );
         }
+    }
+
+    private static string Option( IReadOnlyDictionary<string, string> options, string name ) =>
+        options != null && options.TryGetValue( name, out var value ) && !string.IsNullOrWhiteSpace( value ) ? value : null;
+
+    // The defaults are those of a Testcontainers.Couchbase cluster.
+    private static (string Username, string Password) Credentials( IReadOnlyDictionary<string, string> options ) =>
+        (Option( options, "username" ) ?? "Administrator", Option( options, "password" ) ?? "password");
+
+    private static ClusterOptions LiveClusterOptions( string connectionString, IReadOnlyDictionary<string, string> options )
+    {
+        var (username, password) = Credentials( options );
+        var clusterOptions = new ClusterOptions { ConnectionString = connectionString }.WithPasswordAuthentication( username, password );
+
+        // The connection string has the KV port. The management port is needed too when it is not
+        // the default, as with mapped container ports.
+        if ( int.TryParse( Option( options, "mgmt-port" ), out var mgmtPort ) )
+            clusterOptions.BootstrapHttpPort = mgmtPort;
+
+        return clusterOptions;
     }
 
     private static async Task ApplyMigrationsViaHostAsync(
@@ -223,15 +203,14 @@ public sealed class CouchbaseSquashProvider : ISquashProvider
 
         var ctx = new MigrationHostContext( connectionString )
         {
-            OverrideOptions = opts => opts.ToVersion = upToVersion,
             ProviderHints = providerHints
         };
 
         var serviceProvider = await host.ConfigureAsync( ctx, cancellationToken ).ConfigureAwait( false );
         try
         {
-            var runner = serviceProvider.GetRequiredService<CouchbaseMigrationRunner>();
-            await runner.RunAsync( cancellationToken ).ConfigureAwait( false );
+            SquashSnapshot.StopAt( serviceProvider.GetRequiredService<CouchbaseMigrationOptions>(), upToVersion );
+            await serviceProvider.GetRequiredService<CouchbaseMigrationRunner>().RunAsync( cancellationToken ).ConfigureAwait( false );
         }
         finally
         {
