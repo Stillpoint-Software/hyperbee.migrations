@@ -57,11 +57,14 @@ public sealed class CassandraEphemeralProvisioner : IEphemeralProvisioner
             "sed -i -E 's/^((enable_)?(user_defined_functions|materialized_views)(_enabled)?): false/\\1: true/' /etc/cassandra/cassandra.yaml " +
             "&& exec docker-entrypoint.sh cassandra -f" );
 
+    // One server would otherwise reserve most of what Linux allows for asynchronous I/O
+    // (fs.aio-max-nr), and the squash starts two of them together.
     private static ContainerBuilder Scylla( ContainerBuilder builder, string dataCenter ) => builder
         .WithEnvironment( "DATA_CENTER", dataCenter )
         .WithEntrypoint( "sh", "-c",
             "printf 'dc=%s\\nrack=rack1\\n' \"$DATA_CENTER\" > /etc/scylla/cassandra-rackdc.properties && exec /docker-entrypoint.py " +
-            "--smp 1 --memory 1G --overprovisioned 1 --developer-mode 1 --skip-wait-for-gossip-to-settle 0 --endpoint-snitch GossipingPropertyFileSnitch" );
+            "--smp 1 --memory 1G --overprovisioned 1 --developer-mode 1 --skip-wait-for-gossip-to-settle 0 " +
+            "--max-networking-io-control-blocks 1000 --endpoint-snitch GossipingPropertyFileSnitch" );
 
     private static string Hint( IReadOnlyDictionary<string, string> hints, string key ) =>
         hints != null && hints.TryGetValue( key, out var value ) && !string.IsNullOrWhiteSpace( value ) ? value : null;
