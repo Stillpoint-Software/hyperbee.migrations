@@ -60,7 +60,6 @@ If you use the stock Couchbase serializer, which is the default, this changes no
 | ProvisionAttempts | int | 30 | Maximum provisioning probes before bootstrap fails loudly. |
 | LockingEnabled | bool | true | Take the distributed lock before running. Turn it off only for tests that own their database. |
 | LockName | string | (required) | Document key used for the lock record under the ledger collection. It has no default, so set it unless `LockingEnabled` is false. |
-| LockMaxLifetime | TimeSpan | 1 hour | Hard cap on how long any single runner may hold the lock. |
 | LockExpireInterval | TimeSpan | 5 minutes | Lock-document expiry written on each heartbeat (the safety TTL if a runner crashes). |
 | LockRenewInterval | TimeSpan | 2 minutes | How often the holding runner renews the lock heartbeat (must be smaller than `LockExpireInterval`). |
 
@@ -232,7 +231,7 @@ public class CreateInitialSchema( CouchbaseResourceRunner<CreateInitialSchema> r
 
 ## Locking semantics
 
-The provider uses a Couchbase document on the ledger collection as a distributed lock (provider-native locking). Acquisition uses `Couchbase.Extensions.Locks.RequestMutexAsync`, which writes a TTL-bearing document with a CAS-protected create. The holding runner auto-renews the lock at `LockRenewInterval`; if the runner crashes, the document expires after `LockExpireInterval` and the next runner's acquisition succeeds. `LockMaxLifetime` caps total wall-clock hold so a hung migration cannot lock forever -- when reached, the in-flight migration is canceled cleanly via the cancellation token.
+The provider uses a Couchbase document on the ledger collection as a distributed lock (provider-native locking). Acquisition uses `Couchbase.Extensions.Locks.RequestMutexAsync`, which writes a TTL-bearing document with a CAS-protected create. The holding runner renews the lock at `LockRenewInterval` until its migrations finish, however long they take; if the runner crashes, the document expires after `LockExpireInterval` and the next runner's acquisition succeeds.
 
 The migration ledger and the lock share the same collection (`<bucket>.<scope>.<collection>`); both are created on first run.
 

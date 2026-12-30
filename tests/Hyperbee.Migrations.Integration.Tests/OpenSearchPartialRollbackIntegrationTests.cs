@@ -65,7 +65,6 @@ public class OpenSearchPartialRollbackIntegrationTests
             LockName = $"lock-rb-{_slug}",
             LockRenewInterval = TimeSpan.FromSeconds( 10 ),
             LockStaleAfter = TimeSpan.FromSeconds( 30 ),
-            LockMaxLifetime = TimeSpan.FromMinutes( 5 ),
             WaitMode = WaitMode.Off
         };
 
