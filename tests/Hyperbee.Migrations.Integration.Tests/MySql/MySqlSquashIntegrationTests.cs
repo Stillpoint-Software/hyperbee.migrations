@@ -1,6 +1,7 @@
 ﻿using Hyperbee.Migrations.Integration.Tests.MySql.Resources;
 using Hyperbee.Migrations.MySql.Samples;
 using Hyperbee.Migrations.Providers.MySql;
+using Hyperbee.Migrations.Providers.MySql.Resources;
 using Hyperbee.Migrations.Providers.MySql.Squash;
 using Hyperbee.Migrations.Squash;
 using Microsoft.Extensions.Configuration;
@@ -53,6 +54,32 @@ public abstract partial class MySqlIntegrationTests
 
         Assert.AreEqual( 1, await ScalarAsync( "SELECT COUNT(*) FROM orders WHERE total = 12.34 AND code = 'é' AND a = 1 AND b = '2'" ) );
         Assert.AreEqual( 1, await ScalarAsync( "SELECT @@foreign_key_checks" ) );
+    }
+
+    // As a new environment does it. The run stops at the squash, because the runner still wants the
+    // originals in the assembly and would go on to them.
+    [TestMethod]
+    [DataRow( 1000, 500, DisplayName = "from the start" )]
+    [DataRow( 2000, 1500, DisplayName = "a later range" )]
+    public async Task The_runner_applies_a_squash_instead_of_the_originals( int from, int version )
+    {
+        var squash = SquashProject.Compile(
+            Generated( await SquashAsync( from, 2000, Shop ) ), version, MySqlFixture.Profile,
+            "squash.sql", typeof( MySqlResourceRunner<> ), "AllSqlFromAsync( cancellationToken )" );
+
+        await RunAsync( Shop );
+        var original = await SnapshotAsync();
+
+        await Setup(); // another database
+        await RunAsync( options => options.ToVersion = version, [squash, .. Shop] );
+
+        Assert.AreEqual( "", MySqlSnapshot.Compare( original, await SnapshotAsync() ) );
+    }
+
+    private async Task<MySqlSnapshot> SnapshotAsync()
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync();
+        return await MySqlSnapshot.ReadAsync( connection, default );
     }
 
     [TestMethod]
@@ -194,7 +221,7 @@ public class ChangeShop( MySqlDataSource dataSource ) : MySqlStatements( dataSou
     "CREATE PROCEDURE recent() BEGIN /* it's */ SELECT \"id\", 'a;b\nc' FROM orders; END -- done",
     "SET SESSION sql_mode = DEFAULT",
     "CREATE TRIGGER before_first BEFORE INSERT ON orders FOR EACH ROW PRECEDES first_one SET NEW.c = IFNULL(NEW.c, 1)",
-    "CREATE EVENT nightly ON SCHEDULE EVERY 1 DAY DO DELETE FROM tag WHERE id < 0" );
+    "CREATE EVENT nightly ON SCHEDULE EVERY 1 DAY STARTS '2030-01-01 00:00:00' DO DELETE FROM tag WHERE id < 0" );
 
 [Migration( 3000, null, null, true, MySqlFixture.Profile )]
 public class ComeAndGo( MySqlDataSource dataSource ) : MySqlStatements( dataSource,
