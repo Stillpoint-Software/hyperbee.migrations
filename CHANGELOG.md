@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **OpenSearch.Aws no longer sets its own `AWSSDK.Core` version.** It takes the one that
-  `AWSSDK.SecurityToken` asks for, so the AWS packages line up.
+  `AWSSDK.SecurityToken` asks for, so the AWS packages line up (ADR-0034).
 - **`LockMaxLifetime` no longer has an effect on Aerospike, Couchbase and OpenSearch**, and is
   marked obsolete there. It used to end the lock with the migration still running. The
   matching `Migrations:Lock:MaxLifetime` setting of the Aerospike and Couchbase runners is
