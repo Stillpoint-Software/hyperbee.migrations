@@ -187,7 +187,7 @@ choices are specific to it:
   as an environment with nothing applied.
 
 MySQL, added later, follows the same rule, for MariaDB too. It implements
-`ISquashProvider` and none of the finer interfaces:
+`ISquashProvider`, the one interface of a provider (ADR-0033):
 
 - The body is the A->B delta of what `SHOW CREATE` returns. A changed table becomes
   `ALTER TABLE` statements that keep the rows from before the range.

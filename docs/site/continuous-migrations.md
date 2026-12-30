@@ -2,7 +2,8 @@
 layout: default
 title: Continuous Migrations
 description: "Run migrations on a cron schedule, wait for a dependency, or repeat until a condition is met with Cron and IContinuousMigration."
-nav_order: 5
+section: Writing migrations
+nav_order: 3
 ---
 
 # Continuous Migrations

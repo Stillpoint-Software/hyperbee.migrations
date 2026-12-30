@@ -1,8 +1,10 @@
 ---
 layout: default
 title: MySQL Provider
+nav_label: MySQL
 description: "Set up the MySQL and MariaDB provider: connection registration, options, embedded SQL files, failed migrations, and locking."
-nav_order: 14
+section: Providers
+nav_order: 3
 ---
 
 # MySQL Provider

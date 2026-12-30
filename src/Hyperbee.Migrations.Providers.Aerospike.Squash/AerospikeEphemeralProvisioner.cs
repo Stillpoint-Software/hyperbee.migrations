@@ -1,4 +1,6 @@
-﻿using DotNet.Testcontainers.Builders;
+﻿using System.Diagnostics;
+using Aerospike.Client;
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Hyperbee.Migrations.Squash;
 
@@ -36,7 +38,37 @@ public sealed class AerospikeEphemeralProvisioner : IEphemeralProvisioner
             .Build();
 
         await container.StartAsync( cancellationToken ).ConfigureAwait( false );
-        return new AerospikeEphemeralFixture( container, container.Hostname, container.GetMappedPublicPort( InternalPort ) );
+        var fixture = new AerospikeEphemeralFixture( container, container.Hostname, container.GetMappedPublicPort( InternalPort ) );
+
+        try
+        {
+            await WaitUntilAnsweringAsync( fixture, cancellationToken ).ConfigureAwait( false );
+            return fixture;
+        }
+        catch
+        {
+            await fixture.DisposeAsync().ConfigureAwait( false );
+            throw;
+        }
+    }
+
+    // The port opens a few seconds before the server answers a client.
+    private static async Task WaitUntilAnsweringAsync( AerospikeEphemeralFixture fixture, CancellationToken cancellationToken )
+    {
+        var elapsed = Stopwatch.StartNew();
+
+        while ( true )
+        {
+            try
+            {
+                using var client = new AerospikeClient( fixture.Host, fixture.Port );
+                return;
+            }
+            catch ( AerospikeException ) when ( elapsed.Elapsed < TimeSpan.FromMinutes( 1 ) )
+            {
+                await Task.Delay( TimeSpan.FromMilliseconds( 500 ), cancellationToken ).ConfigureAwait( false );
+            }
+        }
     }
 }
 

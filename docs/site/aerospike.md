@@ -1,299 +1,165 @@
 ---
 layout: default
 title: Aerospike Provider
-description: "Set up the Aerospike provider: client registration, options, AQL-style statements, seed records, locking, and squash support."
-nav_order: 9
+nav_label: Aerospike
+description: "Run versioned Aerospike migrations from .NET: install the package, register the client, create indexes, seed records, and write C# migrations."
+section: Providers
+nav_order: 1
 ---
 
 # Aerospike Provider
 
-The `Hyperbee.Migrations.Providers.Aerospike` package provides Aerospike support for Hyperbee Migrations. It handles schema changes, index management, and data seeding through both code and resource-based migrations. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
+The Aerospike provider creates secondary indexes from short scripts, writes records from JSON files, and runs C# code that uses the Aerospike client.
 
-## Installation
+## Install
 
 ```shell
 dotnet add package Hyperbee.Migrations.Providers.Aerospike
 ```
 
-## Configuration
+It works with Aerospike 6 and later. The package brings `Aerospike.Client` with it.
 
-Register the Aerospike client and migration services with the DI container:
+**The namespace must allow records that expire**, because the lock uses one. In Docker, start the server with `-e DEFAULT_TTL=86400`. See [Requirements](aerospike/reference.html#requirements).
 
-```csharp
-services.AddSingleton<IAsyncClient>( new AsyncClient( "localhost", 3000 ) );
-services.AddSingleton<IAerospikeClient>( sp => sp.GetRequiredService<IAsyncClient>() as IAerospikeClient );
+## Register
 
-services.AddAerospikeMigrations( options =>
-{
-    options.Namespace    = "test";                 // Aerospike namespace
-    options.MigrationSet = "SchemaMigrations";     // set for journal records
-} );
-```
-
-### Provider options
-
-| Option | Type | Default |
-|--------|------|---------|
-| Namespace | string | "test" |
-| MigrationSet | string | "SchemaMigrations" |
-| LockName | string | "migration_lock" |
-| LockExpireInterval | TimeSpan | 60 seconds |
-| LockRenewInterval | TimeSpan | 30 seconds |
-| LockingEnabled | bool | true |
-
-### Locking
-
-The provider uses a distributed lock stored as an Aerospike record to prevent simultaneous migration runners.
+Register the client under both of its interfaces, then the migrations:
 
 ```csharp
-services.AddAerospikeMigrations( options =>
+// Program.cs
+using Aerospike.Client;
+using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.Aerospike;
+using Hyperbee.Migrations.Resources;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+using Host = Microsoft.Extensions.Hosting.Host; // Aerospike.Client also has a Host
+
+[assembly: ResourceLocation( "MyApp.Resources" )]
+
+var builder = Host.CreateApplicationBuilder( args );
+
+var client = new AsyncClient( "localhost", 3000 );
+
+builder.Services.AddSingleton<IAsyncClient>( client );
+builder.Services.AddSingleton<IAerospikeClient>( client );
+
+builder.Services.AddAerospikeMigrations( options =>
 {
-    options.LockingEnabled = true;                // default
-    options.LockName       = "migration_lock";    // lock record key
+    options.Namespace = "test"; // for the ledger and the lock
 } );
+
+using var host = builder.Build();
+
+await host.Services.GetRequiredService<AerospikeMigrationRunner>().RunAsync();
 ```
 
-## Resource layout
+- A console application also needs the package `Microsoft.Extensions.Hosting`. A web application already has it.
+- Without a host, add `IConfiguration` and logging to the container yourself.
+- It finds migrations in the assembly that calls it. To use another assembly, add it with `options.Assemblies.Add( typeof( CreateUsers ).Assembly )`.
+- `RunAsync` applies the migrations that this database doesn't have yet, in version order. In a web application, call it before `app.Run()`.
+- `AerospikeMigrationRunner` also works when the application [uses more than one provider](multi-provider-hosts.html).
 
-A migration's resources live in a folder named after the migration class (or version). Statements live in `statements.json`; seed documents (optional) live in `<namespace>/<set>/<key>.json` subfolders.
+
+## Write a resource migration
+
+A resource migration runs files that are embedded in your assembly. Put them in a folder named `Resources/{version}-{ClassName}`:
 
 ```
 Resources/
-  1000-CreateInitialSchema/
-    statements.json
-    test/
-      users/
-        admin.json
-        user1.json
-        user2.json
-  2000-AddSecondaryIndexes/
-    statements.json
+  1000-CreateUsers/
+    statements.pql
+    test/users/
+      admin.json
 ```
 
-Mark each file `EmbeddedResource` in the project file:
+`Resources/1000-CreateUsers/statements.pql`:
 
-```xml
-<ItemGroup>
-  <EmbeddedResource Include="Resources\1000-CreateInitialSchema\statements.json" />
-  <EmbeddedResource Include="Resources\1000-CreateInitialSchema\test\users\admin.json" />
-  <EmbeddedResource Include="Resources\1000-CreateInitialSchema\test\users\user1.json" />
-</ItemGroup>
+```sql
+-- WAIT: continue only when the index is ready.
+CREATE INDEX WAIT idx_users_email ON test.users (email) STRING;
 ```
 
-## Statement grammar
-
-Statements use AQL-flavored syntax. Statement keywords are case-insensitive. Identifiers may be plain (`users`, `idx_users_email`) or backtick-quoted (`` `users.archive` ``) for names containing characters the plain-form parser does not accept.
-
-The grammar is a subset of AQL focused on the operations that make sense as migrations -- index lifecycle and intent-only declarations for set creation and bulk record I/O.
-
-### Statement file format
-
-The runner accepts two file shapes. The script form (`.pql`) is the recommended default for new migrations (see [Resource migrations](resource-migrations.html)); the JSON-array form (`.statements.json`) is the original wrapper and is supported indefinitely. Both parse to the same statement list.
-
-Script form (`Resources/2000-AddSecondaryIndexes/statements`):
-
-```
--- Secondary indexes for the application's queries.
-CREATE INDEX WAIT idx_users_role ON test.users (role) STRING;
-CREATE INDEX WAIT idx_products_category ON test.products (category) STRING;
-CREATE INDEX WAIT idx_products_price    ON test.products (price)    NUMERIC;
-```
-
-JSON-array form (`Resources/2000-AddSecondaryIndexes/statements.json`):
+`Resources/1000-CreateUsers/test/users/admin.json`:
 
 ```json
 {
-  "statements": [
-    { "statement": "CREATE INDEX WAIT idx_users_role ON test.users (role) STRING" },
-    { "statement": "CREATE INDEX WAIT idx_products_category ON test.products (category) STRING" },
-    { "statement": "CREATE INDEX WAIT idx_products_price ON test.products (price) NUMERIC" }
-  ]
+  "id": "admin",
+  "name": "Admin",
+  "email": "admin@example.com"
 }
 ```
 
-The script form supports `--`/`//` line comments and `/* ... */` block comments; statements are terminated by `;`. See [Resource Migrations](resource-migrations.html) for the cross-provider details.
+The folder names the namespace and the set. The `id` field becomes the record key, and the other fields become bins.
 
-### Statement summary
-
-| Family | Form |
-|--------|------|
-| Index lifecycle | `CREATE INDEX [IF NOT EXISTS] [RECREATE] [WAIT] <name> ON <ns>.<set> (<bin>) [STRING|NUMERIC|GEO2DSPHERE]` |
-|                 | `DROP INDEX <namespace> <name>` |
-| Set lifecycle | `CREATE SET <ns>.<set>` |
-| Records | `INSERT INTO <ns>.<set> (<columns>) VALUES (<values>)` |
-|         | `DELETE FROM <ns>.<set> WHERE PK = '<key>'` |
-
-## Statement reference
-
-### CREATE INDEX
-
-```
-CREATE INDEX [IF NOT EXISTS] [RECREATE] [WAIT] <name> ON <ns>.<set> (<bin>) [STRING|NUMERIC|GEO2DSPHERE]
-```
-
-Creates a secondary index on a bin. Aerospike indexes are async by default (the cluster builds them in the background); use the `WAIT` flag to block the migration until the index is ready.
-
-| Flag | Meaning |
-|------|---------|
-| `IF NOT EXISTS` | Parsed for AQL-familiarity. `CREATE INDEX` is already idempotent at the Aerospike API level, so the flag is accepted but does not change behavior. |
-| `RECREATE` | Drop the index first if it already exists, then create it. Use when you need to change the bin or index type for an existing index name. |
-| `WAIT` | Block until the index is fully built across the cluster before continuing. Without `WAIT`, the statement returns as soon as the index creation request is accepted. |
-
-The index type defaults to `STRING` when omitted. Supported types:
-
-- `STRING` -- secondary index on a string bin
-- `NUMERIC` -- secondary index on an integer bin
-- `GEO2DSPHERE` -- secondary index on a GeoJSON bin (point or region)
-
-```json
-{
-  "statements": [
-    { "statement": "CREATE INDEX WAIT idx_users_email ON test.users (email) STRING" },
-    { "statement": "CREATE INDEX WAIT idx_users_active ON test.users (active) NUMERIC" },
-    { "statement": "CREATE INDEX WAIT idx_stores_location ON test.stores (location) GEO2DSPHERE" }
-  ]
-}
-```
-
-Replace an existing index in place:
-
-```json
-{
-  "statement": "CREATE INDEX RECREATE WAIT idx_users_role ON test.users (role) STRING"
-}
-```
-
-### DROP INDEX
-
-```
-DROP INDEX <namespace> <name>
-```
-
-Removes a secondary index. Note that AQL's `DROP INDEX` shape uses a space (not a dot, not `ON`) between namespace and index name -- the parser follows that convention exactly.
-
-```json
-{ "statement": "DROP INDEX test idx_users_active" }
-```
-
-### CREATE SET
-
-```
-CREATE SET <namespace>.<set>
-```
-
-Declarative intent-only statement. Aerospike creates sets implicitly on first write, so no explicit set-creation API exists at the protocol level. The provider logs an INFO message when this statement is encountered and proceeds. Use it to make set ownership explicit at the migration level, e.g., to record that a particular migration introduced a particular set.
-
-```json
-{ "statement": "CREATE SET test.audit_log" }
-```
-
-### INSERT INTO / DELETE FROM
-
-```
-INSERT INTO <namespace>.<set> (<columns>) VALUES (<values>)
-DELETE FROM <namespace>.<set> WHERE PK = '<key>'
-```
-
-Both statements are intent-only: the parser captures the namespace and set names but does not perform the actual I/O. For seeding records, use the resource runner's `DocumentsFromAsync` method instead (see "Seed documents" below). For surgical record edits, inject `IAsyncClient` and use the client API directly from a code migration.
-
-```json
-{
-  "statements": [
-    { "statement": "INSERT INTO test.users (PK, name, email) VALUES ('user-001', 'Alice', 'a@x.com')" },
-    { "statement": "DELETE FROM test.users WHERE PK = 'user-orphan'" }
-  ]
-}
-```
-
-The provider logs each as INFO with a pointer to the supported alternative. Choose the supported path for production migrations:
-
-- Bulk seed -> `DocumentsFromAsync` (resource files)
-- Surgical edit -> code migration with `IAsyncClient` injection
-
-## Code migration example
-
-Inject `IAsyncClient` to interact with Aerospike directly:
+The migration class runs the files:
 
 ```csharp
-[Migration( 3000 )]
-public class SeedData( IAsyncClient asyncClient, ILogger<SeedData> logger ) : Migration
-{
-    public override async Task UpAsync( CancellationToken cancellationToken = default )
-    {
-        logger.LogInformation( "Seeding data via code migration" );
+using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.Aerospike.Resources;
 
-        await asyncClient.Put( null, cancellationToken,
-            new Key( "test", "users", "user-003" ),
-            new Bin( "name",   "Bob Johnson" ),
-            new Bin( "email",  "bob@example.com" ),
-            new Bin( "active", 1 )
-        ).ConfigureAwait( false );
-    }
-}
-```
-
-## Resource migration example
-
-Use `AerospikeResourceRunner<T>` to execute embedded resource files. `StatementsFromAsync` runs the AQL statements; `DocumentsFromAsync` writes seed records.
-
-```csharp
 [Migration( 1000 )]
-public class CreateInitialSchema( AerospikeResourceRunner<CreateInitialSchema> runner ) : Migration
+public class CreateUsers( AerospikeResourceRunner<CreateUsers> runner ) : Migration
 {
     public override async Task UpAsync( CancellationToken cancellationToken = default )
     {
-        await runner.StatementsFromAsync( ["statements.json"], cancellationToken );
-
+        await runner.StatementsFromAsync( "statements.pql", cancellationToken );
         await runner.DocumentsFromAsync( ["test/users"], cancellationToken );
     }
 }
 ```
 
-## Seed documents
+Embed the files in the project file:
 
-Seed documents are JSON files stored at `<namespace>/<set>/<key>.json`. Each file must contain an `id` (or `PK`) field -- this becomes the Aerospike record key. All other top-level properties are stored as bins.
-
-```
-Resources/1000-CreateInitialSchema/
-  statements.json
-  test/users/
-    admin.json
-    user1.json
+```xml
+<ItemGroup>
+  <EmbeddedResource Include="Resources\**\*.pql" />
+  <EmbeddedResource Include="Resources\**\*.json" />
+</ItemGroup>
 ```
 
-Example document (`test/users/admin.json`):
+The `ResourceLocation` attribute in the registration example names the folder: the project's root namespace, plus `Resources`.
 
-```json
+## Write a code migration
+
+Inject `IAsyncClient`, `IAerospikeClient`, or any other registered service, for everything that the scripts don't cover:
+
+```csharp
+using Aerospike.Client;
+using Hyperbee.Migrations;
+
+[Migration( 2000 )]
+public class SeedRoles( IAsyncClient client ) : Migration
 {
-  "id":     "user-admin",
-  "name":   "Admin User",
-  "email":  "admin@example.com",
-  "active": 1
+    public override async Task UpAsync( CancellationToken cancellationToken = default )
+    {
+        await client.Put( null, cancellationToken,
+            new Key( "test", "roles", "admin" ),
+            new Bin( "name", "Administrator" ),
+            new Bin( "level", 10 ) );
+    }
 }
 ```
 
-The resource runner discovers documents by walking the `<namespace>/<set>` path passed to `DocumentsFromAsync`. Each `.json` file becomes one record; the `id`/`PK` field is removed from the bin set and used as the record key.
+`Put` replaces the bins of an existing record, so this is safe to repeat. Aerospike can't undo a migration that stops partway.
 
-## Locking semantics
+## Run it
 
-The provider uses a single Aerospike record as a distributed lock. Acquisition is a create-only put, so two runners cannot both claim the lock. The record names its owner, so a runner that lost its lock can neither renew nor delete the lock of the runner that replaced it. The holder's heartbeat refreshes the record TTL until its migrations finish, however long they take. If the runner dies, the record expires after `LockExpireInterval`.
+Start the application. The first run creates the index, writes both records, and records both versions. The next run finds the records and does nothing.
 
-## Squash support
+To see what has run, query the ledger set in `aql`:
 
-The Aerospike provider ships full squash codegen via `InfoSnapshotStrategy`. The canonical output is AQL statement form: `CREATE INDEX` + sentinel-set membership recorded as section-headered text. The capture path probes the live cluster via `Info.Request("sets/<namespace>", "sindex/<namespace>")` and an injected snapshot delegate; the canonicalizer strips ephemeral counters (`objects`, `memory_used`, etc.) at every level.
+```sql
+SELECT * FROM test.SchemaMigrations
+```
 
-The Roslyn-based `AerospikeMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations that write data via the SDK.
+To run migrations as a separate deployment step, use the [standalone runner](aerospike/reference.html#standalone-runner).
 
-See [Squashing migrations](squashing-migrations.html) for the cross-provider squash CLI + workflow.
+## Next steps
 
-## Production deployment
-
-The companion runner project (`runners/Hyperbee.MigrationRunner.Aerospike`) is the recommended deployment shape. See [Runners](runners.html) for CLI flags and configuration.
-
-## Samples
-
-`runners/samples/Hyperbee.Migrations.Aerospike.Samples` ships sample migrations covering the full statement surface plus seed-document patterns:
-
-- `1000-CreateInitialSchema` -- `CREATE INDEX WAIT` for users; `DocumentsFromAsync` for seeded users
-- `2000-AddSecondaryIndexes` -- additional `CREATE INDEX WAIT` statements for products
-- `3000-SeedData` -- code-migration pattern using `IAsyncClient.Put` directly
+- [Aerospike resource migrations](aerospike/resource-migrations.html): folders, scripts, seed documents, and undo scripts.
+- [Aerospike statements](aerospike/statements.html): every statement that a script can contain.
+- [Squash Aerospike migrations](aerospike/squash.html): replace a long history with one migration.
+- [Aerospike reference](aerospike/reference.html): options, configuration keys, locking, the ledger, and failures.
+- [Concepts](concepts.html): versions, profiles, journaling, and cron schedules, which work the same for every provider.

@@ -84,33 +84,7 @@ public class AerospikeResourceRunner<TMigration>
 
         foreach ( var statementItem in ReadResources( migrationName, resourceNames ) )
         {
-            operationCancelToken.ThrowIfCancellationRequested();
-
-            switch ( statementItem.StatementType )
-            {
-                case AerospikeStatementType.CreateIndex:
-                    await CreateIndexFromStatementAsync( statementItem, operationCancelToken ).ConfigureAwait( false );
-                    break;
-
-                case AerospikeStatementType.DropIndex:
-                    await DropIndexFromStatementAsync( statementItem ).ConfigureAwait( false );
-                    break;
-
-                case AerospikeStatementType.CreateSet:
-                    _logger?.LogInformation( "CREATE SET {namespace}.{set} (Aerospike creates sets implicitly on first write)", statementItem.Namespace, statementItem.SetName );
-                    break;
-
-                case AerospikeStatementType.Insert:
-                    _logger?.LogInformation( "INSERT INTO {namespace}.{set} (use DocumentsFromAsync for document insertion)", statementItem.Namespace, statementItem.SetName );
-                    break;
-
-                case AerospikeStatementType.Delete:
-                    _logger?.LogInformation( "DELETE FROM {namespace}.{set} (use direct client operations for record deletion)", statementItem.Namespace, statementItem.SetName );
-                    break;
-
-                default:
-                    throw new ArgumentOutOfRangeException();
-            }
+            await AerospikeStatementExecutor.ExecuteAsync( _client, statementItem, _logger, operationCancelToken ).ConfigureAwait( false );
         }
     }
 
@@ -253,33 +227,6 @@ public class AerospikeResourceRunner<TMigration>
     {
         _logger?.LogInformation( "UPSERT '{id}' TO {namespace}.{set}", id, ns, setName );
         return _asyncClient.UpsertAsync( ns, setName, id, bins, cancellationToken );
-    }
-
-    // DSL operations
-
-    private async Task CreateIndexFromStatementAsync( AerospikeStatementItem item, CancellationToken cancellationToken )
-    {
-        var aerospikeIndexType = item.IndexType switch
-        {
-            AerospikeIndexType.String or AerospikeIndexType.Default => IndexType.STRING,
-            AerospikeIndexType.Numeric => IndexType.NUMERIC,
-            AerospikeIndexType.Geo2DSphere => IndexType.GEO2DSPHERE,
-            _ => IndexType.STRING
-        };
-
-        var mode = item.Recreate ? IndexCreateMode.Recreate : IndexCreateMode.Missing;
-
-        if ( mode == IndexCreateMode.Recreate )
-            _logger?.LogInformation( "@RECREATE index '{indexName}'", item.IndexName );
-
-        await CreateIndexAsync(
-            item.Namespace, item.SetName, item.IndexName, item.BinName, aerospikeIndexType,
-            mode, item.WaitReady, timeout: null, cancellationToken ).ConfigureAwait( false );
-    }
-
-    private Task DropIndexFromStatementAsync( AerospikeStatementItem item )
-    {
-        return DropIndexAsync( item.Namespace, item.SetName, item.IndexName );
     }
 
     private Task UpsertDocumentAsync( string ns, string setName, string id, Dictionary<string, object> bins )
