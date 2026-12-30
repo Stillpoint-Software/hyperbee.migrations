@@ -114,9 +114,16 @@ The script form supports `--`/`//` line comments and `/* ... */` block comments;
 | Index lifecycle | `CREATE INDEX <name> ON <db>.<col>(<field1>, <field2>, ...)` |
 |                 | `CREATE UNIQUE INDEX <name> ON <db>.<col>(<field1>, <field2>, ...)` |
 |                 | `DROP INDEX <name> ON <db>.<col>` |
+| Any command | `RUN COMMAND ON <db> { <command as Extended JSON> }` |
 | Records | `INSERT INTO <db>.<col>` (intent-only -- use `DocumentsFromAsync` for actual seeding) |
 
-The grammar is intentionally narrow. For arbitrary MongoDB commands (aggregation pipelines, schema validation rules, time-series options), inject `IMongoClient` and run a code migration -- see below.
+The grammar is intentionally narrow. For everything else, such as validators, views, time-series collections, and index options, `RUN COMMAND` sends a [database command](https://www.mongodb.com/docs/manual/reference/command/) as you write it:
+
+```
+RUN COMMAND ON sample { "create": "log", "capped": true, "size": 1048576 };
+```
+
+A `create` command for a collection that already exists is skipped with a warning. Its options are not compared. For logic around the commands, inject `IMongoClient` and run a code migration -- see below.
 
 ```json
 {
@@ -234,9 +241,29 @@ For code migrations, override `DownAsync` and reverse the operations explicitly.
 
 ## Squash support
 
-The MongoDB provider ships full squash codegen via `IntrospectionSnapshotStrategy`. The canonical output is JSON-section form (`[collections]`, `[indexes]`, etc.) because MongoDB structural state (validators, time-series options, view pipelines, partialFilterExpression on indexes) exceeds the narrow MongoStatementParser grammar. The capture path probes the live cluster via the `listCollections` + per-collection `Indexes.List` admin commands; the canonicalizer strips ephemeral fields (`uuid`, `readOnly`, `v`, `ns`) at every nesting level.
+`hyperbee-migrations squash --provider mongodb` turns a range of migrations into one `.pql` file. The file holds:
 
-Capture uses BSON Extended JSON v2 (`CanonicalExtendedJson`) so MongoDB-specific types (ObjectId, BinData, Decimal128, BsonDateTime) round-trip losslessly. The canonicalizer treats payloads as opaque JSON value content -- BSON-flavored values ride through unchanged.
+- **Only what the range adds.** A new server runs the migrations before the range first, then the squash. When the range starts at your first migration, the file holds every collection, view, and index.
+- **One `RUN COMMAND` statement per collection, view, and index,** with all of its options, in every database that the migrations use.
+- **Not the migration ledger.** The runner creates that.
+
+Before anything is written, the squash is applied to a new server, and the result must match the original migrations exactly. If it does not, the command fails and shows the difference.
+
+Run the file from the squash migration:
+
+```csharp
+[Migration( 2001, Replaces = new long[] { 1000, 2000 } )]
+public class Squash_2001( MongoDBResourceRunner<Squash_2001> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "Squash_2001.pql", cancellationToken );
+}
+```
+
+What to watch for:
+
+- **Documents are not carried over.** When a new database needs documents that the range inserted, insert them in a `[DataMigration]` after the squash.
+- **Changing an earlier object is refused.** If the range alters or drops something that an earlier migration created, start the range at or before that migration.
 
 The Roslyn-based `MongoDBMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations using `collection.InsertOneAsync`, `BulkWriteAsync`, `UpdateManyAsync`, and related write call-sites.
 

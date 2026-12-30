@@ -64,14 +64,26 @@ public sealed class MongoDBSquashProvider : ISquashProvider
             squashVersion: context.ToVersion,
             client: liveClient,
             databaseName: databaseName,
-            captureSnapshotAsync: ( req, ct ) => capture.CaptureAsync( req, databaseName, image, ct ) );
+            captureSnapshotAsync: ( req, ct ) => capture.CaptureAsync( req, image, ct ) );
 
-        var canonicalizer = new MongoDBSnapshotCanonicalizer();
-        var dataOpClassifier = new MongoDBDataOpClassifier();
-        var strategy = new IntrospectionSnapshotStrategy( canonicalizer, dataOpClassifier );
-
-        return await strategy.GenerateAsync( ctx, context.Descriptors, context.Options )
+        var result = await new IntrospectionSnapshotStrategy()
+            .GenerateAsync( ctx, context.Descriptors, context.Options, cancellationToken )
             .ConfigureAwait( false );
+
+        if ( result is not SquashGenerationResult.Generated generated || context.Options?.SkipVerifyForTestingOnly == true )
+            return result;
+
+        // The verifier runs the original migrations again, so a migration that builds something
+        // different each time is caught too.
+        var verifier = new MongoDBSquashVerifier
+        {
+            CaptureFromGeneratedAsync = ( squash, ct ) => capture.CaptureFromGeneratedAsync( squash, image, ct )
+        };
+        var verification = await verifier.VerifyAsync( ctx, generated, cancellationToken ).ConfigureAwait( false );
+
+        return verification is VerificationResult.Failed failed
+            ? new SquashGenerationResult.Failed( $"{failed.Detail}\n{failed.DiffSummary}".TrimEnd(), failed.Cause )
+            : generated;
     }
 
     public IReadOnlyList<MigrationSourceVerdict> ScanSource( string sourceDirectory )
@@ -110,7 +122,7 @@ public sealed class MongoDBSquashProvider : ISquashProvider
             && providerOptions.TryGetValue( "collection-name", out var coll )
             && !string.IsNullOrWhiteSpace( coll )
             ? coll
-            : "migrations";
+            : MongoDBMigrationOptions.DefaultCollection;
 
         var client = new MongoClient( liveConnectionString );
         var database = client.GetDatabase( databaseName );
@@ -175,16 +187,13 @@ public sealed class MongoDBSquashProvider : ISquashProvider
     {
         ArgumentNullException.ThrowIfNull( host );
 
-        var ctx = new MigrationHostContext( connectionString )
-        {
-            OverrideOptions = opts => opts.ToVersion = upToVersion
-        };
+        var ctx = new MigrationHostContext( connectionString );
 
         var serviceProvider = await host.ConfigureAsync( ctx, cancellationToken ).ConfigureAwait( false );
         try
         {
-            var runner = serviceProvider.GetRequiredService<MongoDBMigrationRunner>();
-            await runner.RunAsync( cancellationToken ).ConfigureAwait( false );
+            SquashSnapshot.StopAt( serviceProvider.GetRequiredService<MongoDBMigrationOptions>(), upToVersion );
+            await serviceProvider.GetRequiredService<MongoDBMigrationRunner>().RunAsync( cancellationToken ).ConfigureAwait( false );
         }
         finally
         {

@@ -5,36 +5,17 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 
 /// <summary>
-/// MongoDB squash strategy that uses <c>listCollections</c> + per-collection
-/// <c>indexes</c> introspection as the source of truth for the squash body
-/// (per ADR-0019).
+/// Generates a MongoDB squash from <c>listCollections</c> and <c>listIndexes</c> (per ADR-0019).
 /// </summary>
 /// <remarks>
 /// <para>
-/// V1 happy path (mirrors Aerospike + OpenSearch shapes):
-/// <list type="number">
-///   <item>Validate context type + descriptors.</item>
-///   <item>Capture topology (version + FCV + deployment + concerns + storage
-///         engine) from the operator's live cluster.</item>
-///   <item>Compute bounds + sorted Replaces from descriptors.</item>
-///   <item>Capture snapshot B via the injected
-///         <see cref="MongoDBSquashGenerationContext.CaptureSnapshotAsync"/>
-///         delegate (production wires
-///         <see cref="MongoDBSnapshotCapture.CaptureAsync"/>).</item>
-///   <item>Canonicalize via <see cref="MongoDBSnapshotCanonicalizer"/>.</item>
-///   <item>Return <see cref="SquashGenerationResult.Generated"/> with content,
-///         Replaces, captured topology.</item>
-/// </list>
+/// An environment that already has the replaced migrations skips the squash body. A new database
+/// runs it after the migrations that come before the range. So the body is the difference between
+/// two snapshots: the ledger and the earlier migrations, and the same with the range applied.
 /// </para>
 /// <para>
-/// V3.0 emits the section-headered canonical form as
-/// <see cref="ContentKind.CanonicalJson"/> content (NOT statement form --
-/// MongoDB structural state includes validators, time-series options, view
-/// pipelines that are too rich for the narrow MongoStatementParser
-/// grammar). Operators commit the canonical form to source control; the
-/// CLI's apply path (Phase 5) walks the JSON sections and reconstructs
-/// cluster state via the MongoDB driver. Per Task 2.0 painless spike
-/// precedent (opaque-content + structural-canonical).
+/// The squash carries structure, not documents, and it can only add. A range that changes or drops
+/// something from an earlier migration is refused.
 /// </para>
 /// <para>
 /// <b>MigrationSourceRoot gate</b>: per Aerospike Phase 1 Sev 1 D / OpenSearch
@@ -48,17 +29,10 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// </remarks>
 public sealed class IntrospectionSnapshotStrategy
 {
-    private readonly MongoDBSnapshotCanonicalizer _canonicalizer;
-    private readonly MongoDBDataOpClassifier _dataOpClassifier;
     private readonly ILogger<IntrospectionSnapshotStrategy> _logger;
 
-    public IntrospectionSnapshotStrategy(
-        MongoDBSnapshotCanonicalizer canonicalizer,
-        MongoDBDataOpClassifier dataOpClassifier,
-        ILogger<IntrospectionSnapshotStrategy> logger = null )
+    public IntrospectionSnapshotStrategy( ILogger<IntrospectionSnapshotStrategy> logger = null )
     {
-        _canonicalizer = canonicalizer ?? throw new ArgumentNullException( nameof( canonicalizer ) );
-        _dataOpClassifier = dataOpClassifier ?? throw new ArgumentNullException( nameof( dataOpClassifier ) );
         _logger = logger ?? NullLogger<IntrospectionSnapshotStrategy>.Instance;
     }
 
@@ -130,44 +104,38 @@ public sealed class IntrospectionSnapshotStrategy
                 return new SquashGenerationResult.Failed(
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
-            // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await context.CaptureSnapshotAsync(
-                new SnapshotCaptureRequest(
-                    Label: "snapshot-B",
-                    UpToVersion: upperBound,
-                    RequiredTopology: topology ),
+            var before = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-A", replaces[0] - 1, topology ),
                 cancellationToken ).ConfigureAwait( false );
 
-            if ( captureResult == null || string.IsNullOrEmpty( captureResult.SnapshotBlob ) )
-                return new SquashGenerationResult.Failed(
-                    "Snapshot capture returned empty blob. Verify the capture delegate produced section content." );
+            var after = await context.CaptureSnapshotAsync(
+                new SnapshotCaptureRequest( "snapshot-B", replaces[^1], topology ),
+                cancellationToken ).ConfigureAwait( false );
 
-            // Canonicalize.
-            string canonicalized;
+            string content;
             try
             {
-                canonicalized = _canonicalizer.Canonicalize( captureResult.SnapshotBlob );
+                content = SquashSnapshot.ToScript( SquashSnapshot.Added( before.Statements, after.Statements ) );
             }
             catch ( MigrationException ex )
             {
                 return new SquashGenerationResult.Failed( ex.Message, ex );
             }
 
-            // Diagnostic pass for MongoDB is minimal in v3.0: the canonical
-            // form is JSON-section (not statement form), so per-statement
-            // classification at strategy time is N/A. Source-scanner gate
-            // above is the operator-facing diagnostic.
             var diagnostics = new List<string>();
-
-            var emitted = _canonicalizer.EmitScript( canonicalized );
+            if ( content.Length == 0 )
+            {
+                diagnostics.Add( "[Empty] the range leaves the structure as it found it, so the squash body has no statements." );
+                content = "-- The squashed migrations made no structural changes.\n";
+            }
 
             _logger.LogInformation(
                 "MongoDB squash generated: range [{Lower}..{Upper}], {ReplaceCount} migration(s) replaced, {Length} bytes",
-                lowerBound, upperBound, replaces.Length, emitted.Length );
+                lowerBound, upperBound, replaces.Length, content.Length );
 
             return new SquashGenerationResult.Generated(
-                Content: emitted,
-                Kind: ContentKind.CanonicalJson,
+                Content: content,
+                Kind: ContentKind.SqlText,
                 Encoding: ContentEncoding.Utf8,
                 Replaces: replaces,
                 Diagnostics: diagnostics,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **MongoDB resource files can run any database command** with `RUN COMMAND ON <db> { ... }`.
+
 ### Breaking
 
 - **A provider now implements one squash interface, `ISquashProvider`** (ADR-0033). These types are
@@ -32,6 +36,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Postgres fleet check read the table `migration.migrations`,** and the ledger is
   `migration.ledger`. The missing table counted as "nothing applied", so an environment in the middle
   of the range passed. Set `table-name` in the manifest only if you changed the ledger name.
+- **The migration runner could not read a generated MongoDB squash.** The file held JSON sections that
+  are not statements. It is now a `.pql` file of `RUN COMMAND` statements, which holds only what the
+  range adds, in every database. The command checks it on a new server before it writes a file.
+  Generate again any MongoDB squash that you have not deployed yet.
+- **A MongoDB squash could change an index or a validator.** Index fields were sorted by name, and
+  fields named `v`, `ns` or `uuid` were removed everywhere, also inside a validator.
+- **The MongoDB fleet check read a collection that is not the default ledger.** Its default is now
+  `ledger`.
+- **The .NET 10 squash command failed with `MissingMethodException`** when the migration project loaded
+  a newer `System.Text.Encodings.Web` than the tool, for example through console logging.
 
 - **An app did not start after the originals of a squash were deleted.** The runner threw
   `MigrationLoadException` for every replaced version that had no class. `Replaces` now takes the
