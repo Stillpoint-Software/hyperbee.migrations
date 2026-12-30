@@ -87,6 +87,7 @@ internal class AerospikeRecordStore : IMigrationRecordStore
 
         var key = new Key( _options.Namespace, _options.MigrationSet, _options.LockName );
         var expireSeconds = (int) _options.LockExpireInterval.TotalSeconds;
+        var owner = Guid.NewGuid().ToString( "N" );
 
         // Atomic acquire. CREATE_ONLY rejects with KEY_EXISTS_ERROR if another runner
         // already holds the lock — server-enforced, not racy. FORBIDDEN_OP (22) is
@@ -114,6 +115,7 @@ internal class AerospikeRecordStore : IMigrationRecordStore
                             CancellationToken.None,
                             key,
                             new Bin( "Name", _options.LockName ),
+                            new Bin( "Owner", owner ),
                             new Bin( "LockedOn", _timeProvider.GetUtcNow().ToUnixTimeSeconds() )
                         ).ConfigureAwait( false );
                         acquired = true;
@@ -150,14 +152,16 @@ internal class AerospikeRecordStore : IMigrationRecordStore
         // until the disposable is disposed, however long the migrations take.
 
         var renewCts = new CancellationTokenSource();
-        var renewTask = RenewLockLoopAsync( key, expireSeconds, renewCts.Token );
+        var ownedByUs = Exp.Build( Exp.EQ( Exp.StringBin( "Owner" ), Exp.Val( owner ) ) );
+        var renewTask = RenewLockLoopAsync( key, expireSeconds, ownedByUs, renewCts.Token );
 
-        return new LockHandle( this, key, renewCts, renewTask );
+        return new LockHandle( this, key, ownedByUs, renewCts, renewTask );
     }
 
-    private async Task RenewLockLoopAsync( Key key, int expireSeconds, CancellationToken cancellationToken )
+    private async Task RenewLockLoopAsync( Key key, int expireSeconds, Expression ownedByUs, CancellationToken cancellationToken )
     {
-        var policy = new WritePolicy { expiration = expireSeconds };
+        // The server refuses the renewal when another runner holds the lock.
+        var policy = new WritePolicy { expiration = expireSeconds, filterExp = ownedByUs, failOnFilteredOut = true };
 
         try
         {
@@ -177,11 +181,11 @@ internal class AerospikeRecordStore : IMigrationRecordStore
                     await _client.Touch( policy, CancellationToken.None, key ).ConfigureAwait( false );
                     _logger.LogDebug( "{action} renewed lock", nameof( CreateLockAsync ) );
                 }
-                catch ( AerospikeException ex ) when ( ex.Result == ResultCode.KEY_NOT_FOUND_ERROR )
+                catch ( AerospikeException ex ) when ( ex.Result is ResultCode.KEY_NOT_FOUND_ERROR or ResultCode.FILTERED_OUT )
                 {
                     _logger.LogCritical(
                         ex,
-                        "{action} lock record was not found during renewal — TTL probably expired. Stopping renewal. Another runner may acquire the lock.",
+                        "{action} the migration lock was lost while migrations are running. Another runner may start.",
                         nameof( CreateLockAsync ) );
                     return;
                 }
@@ -493,14 +497,16 @@ internal class AerospikeRecordStore : IMigrationRecordStore
     {
         private readonly AerospikeRecordStore _store;
         private readonly Key _key;
+        private readonly Expression _ownedByUs;
         private readonly CancellationTokenSource _renewCts;
         private readonly Task _renewTask;
         private int _disposed;
 
-        public LockHandle( AerospikeRecordStore store, Key key, CancellationTokenSource renewCts, Task renewTask )
+        public LockHandle( AerospikeRecordStore store, Key key, Expression ownedByUs, CancellationTokenSource renewCts, Task renewTask )
         {
             _store = store;
             _key = key;
+            _ownedByUs = ownedByUs;
             _renewCts = renewCts;
             _renewTask = renewTask;
         }
@@ -525,7 +531,8 @@ internal class AerospikeRecordStore : IMigrationRecordStore
 
             try
             {
-                _store._client.Delete( null, CancellationToken.None, _key )
+                // Leaves the lock of a runner that replaced this one.
+                _store._client.Delete( new WritePolicy { filterExp = _ownedByUs }, CancellationToken.None, _key )
                     .GetAwaiter().GetResult();
             }
             catch ( Exception ex )
