@@ -25,6 +25,8 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Parlot" />
+    <!-- Not used here. Aerospike.Client 8.6.0 asks for 18.1.1, which has GHSA-r5w3-c3gf-w53h. -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>

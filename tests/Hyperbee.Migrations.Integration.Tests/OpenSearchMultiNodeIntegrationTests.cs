@@ -136,7 +136,6 @@ public class OpenSearchMultiNodeIntegrationTests
             LockName = $"lock-mn-{_slug}",
             LockRenewInterval = TimeSpan.FromSeconds( 10 ),
             LockStaleAfter = TimeSpan.FromSeconds( 30 ),
-            LockMaxLifetime = TimeSpan.FromMinutes( 5 )
         };
 
         var client = MultiNodeOpenSearchTestContainer.Client;

@@ -30,11 +30,11 @@ public class MongoDBLockIntegrationTests
     // it to the same shape: _id, plus DateTimeOffset as { DateTime, Ticks, Offset }.
     private record LockDoc( int Id, DateTimeOffset LockedOn, DateTimeOffset ReleaseOn );
 
-    private static MongoDBMigrationOptions UniqueOptions( string testName, TimeSpan? lifetime = null ) => new()
+    private static MongoDBMigrationOptions UniqueOptions( string testName ) => new()
     {
         DatabaseName = "migration",
         CollectionName = $"lock-{testName.ToLowerInvariant()}-{Guid.NewGuid():n}",
-        LockMaxLifetime = lifetime ?? TimeSpan.FromHours( 1 )
+        LockMaxLifetime = TimeSpan.FromHours( 1 )
     };
 
     private static MongoDBRecordStore BuildStore( MongoDBMigrationOptions options, LogMessages log = null ) =>
@@ -156,15 +156,15 @@ public class MongoDBLockIntegrationTests
     [TestCategory( "MongoDB" )]
     public async Task Disposing_a_lost_lock_leaves_the_successors_row()
     {
-        var options = UniqueOptions( nameof( Disposing_a_lost_lock_leaves_the_successors_row ),
-            TimeSpan.FromSeconds( 1 ) );
+        var options = UniqueOptions( nameof( Disposing_a_lost_lock_leaves_the_successors_row ) );
 
         try
         {
             var stale = await BuildStore( options ).CreateLockAsync();
 
-            // Outlive the lock, so the successor is entitled to take it over.
-            await Task.Delay( TimeSpan.FromMilliseconds( 1500 ) );
+            // Expire the lock, as if the runner had been unable to renew it.
+            await Locks( options ).UpdateOneAsync( x => x.Id == 1,
+                Builders<LockDoc>.Update.Set( x => x.ReleaseOn, DateTimeOffset.UtcNow.AddMinutes( -1 ) ) );
 
             using var successor = await BuildStore( options ).CreateLockAsync();
             var held = await ReadLockAsync( options );
