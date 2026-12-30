@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CockroachDB and YugabyteDB support in `Hyperbee.Migrations.Providers.Postgres`.** On CockroachDB
   the provider used to fail while it created its ledger. Neither database reliably rolls back DDL,
   so there the runner marks a migration as in progress (ADR-0027) instead of running it in a
-  transaction. The `squash` command does not support them.
+  transaction. The `squash` command works on both, in containers of the same database.
 - **MongoDB resource files can run any database command** with `RUN COMMAND ON <db> { ... }`.
 - **`CREATE BUCKET ... WITH { ... }`** sets `evictionPolicy`, `replicaIndex`, `durabilityMinLevel`,
   `conflictResolutionType`, `compressionMode`, `storageBackend` and `maxTTL` on Couchbase.

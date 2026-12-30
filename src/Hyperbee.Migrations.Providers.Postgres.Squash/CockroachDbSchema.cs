@@ -29,9 +29,9 @@ internal static class CockroachDbSchema
 
         // An identity column creates its sequence by itself.
         const string columns =
-            "SELECT pg_get_serial_sequence(quote_ident(table_schema) || '.' || quote_ident(table_name), column_name) AS sequence, " +
+            "SELECT CASE WHEN table_type = 'BASE TABLE' THEN pg_get_serial_sequence(quote_ident(table_schema) || '.' || quote_ident(table_name), column_name) END AS sequence, " +
             "quote_ident(table_schema) || '.' || quote_ident(table_name) || '.' || quote_ident(column_name) AS owner, is_identity " +
-            $"FROM information_schema.columns WHERE table_schema {UserSchemas}";
+            $"FROM information_schema.columns JOIN information_schema.tables USING (table_catalog, table_schema, table_name) WHERE table_schema {UserSchemas}";
         var identities = await QueryAsync( $"SELECT 'CREATE SEQUENCE ' || sequence || ' ' FROM ({columns}) c WHERE sequence IS NOT NULL AND is_identity = 'YES'" ).ConfigureAwait( false );
 
         statements.AddRange( (await QueryAsync( "SHOW CREATE ALL TABLES" ).ConfigureAwait( false ))
@@ -44,7 +44,12 @@ internal static class CockroachDbSchema
         statements.AddRange( await QueryAsync(
             "SELECT i.indexdef FROM pg_indexes i JOIN pg_matviews v ON v.schemaname = i.schemaname AND v.matviewname = i.tablename " +
             $"WHERE i.schemaname {UserSchemas} AND i.indexname <> i.tablename || '_pkey' ORDER BY i.schemaname, i.tablename, i.indexname" ).ConfigureAwait( false ) );
-        statements.AddRange( await QueryAsync( "SHOW CREATE ALL ROUTINES" ).ConfigureAwait( false ) );
+
+        // SHOW CREATE ALL ROUTINES has a random order. In the order of creation, a routine comes
+        // after those it calls.
+        statements.AddRange( await QueryAsync(
+            "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace " +
+            $"WHERE n.nspname {UserSchemas} ORDER BY p.oid" ).ConfigureAwait( false ) );
 
         foreach ( var table in await QueryAsync(
             "SELECT quote_ident(table_schema) || '.' || quote_ident(table_name) FROM information_schema.tables " +

@@ -3,7 +3,7 @@
 Postgres `ISquashProvider` implementation for the `hyperbee-migrations`
 CLI. Reference this package from a migration project to enable
 `hyperbee-migrations squash --provider postgres` codegen against your
-migration assembly.
+migration assembly. It also works on CockroachDB and YugabyteDB.
 
 This package is independent from the main
 `Hyperbee.Migrations.Providers.Postgres` package so that production

@@ -174,10 +174,7 @@ Both speak the PostgreSQL protocol, so you use this same package and the same re
 - If the migration fails, its earlier statements may stay in the database, and the next run stops with `MigrationInterruptedException`. See [how to recover](troubleshooting.html#symptom-migrationinterruptedexception).
 - **Write scripts that can run twice.** Use `IF NOT EXISTS` and `ON CONFLICT DO NOTHING`, and keep each migration small.
 
-Two more limits:
-
-- **The `squash` command does not support them.** It compares schemas in a PostgreSQL container. You can write a squash by hand.
-- **On YugabyteDB, DDL in one session can make DDL in another fail** with error `40001`. The provider retries its own setup, but not your migrations. Avoid other schema changes while migrations run.
+One more limit: **on YugabyteDB, DDL in one session can make DDL in another fail** with error `40001`. The provider retries its own setup, but not your migrations. Avoid other schema changes while migrations run.
 
 ## Rollback
 
@@ -223,6 +220,15 @@ What to watch for:
 - **Rows are not carried over.** When a new database needs rows that the range inserted, insert them in a `[DataMigration]` after the squash.
 - **Changing an earlier object is refused.** If the range alters or drops something that an earlier migration created, start the range at or before that migration.
 - **`CREATE INDEX CONCURRENTLY` and functions with a `BEGIN ATOMIC` body are refused.**
+
+### On CockroachDB and YugabyteDB
+
+The command is the same, also `--provider postgres`. It sees which database it is connected to, and uses containers of that database.
+
+- **A squash fits one database and release.** One for CockroachDB 26.4 does not fit PostgreSQL, YugabyteDB, or CockroachDB 26.3.
+- **CockroachDB:** the containers run the version of your server. The schema comes from `SHOW CREATE`, because there is no `pg_dump`.
+- **YugabyteDB:** the containers run `yugabytedb/yugabyte:2025.2.9.1-b3`. For another release, name its image: `--provider-option image=yugabytedb/yugabyte:<tag>`. The command stops if the release does not match your server.
+- **The first run is slower,** because it downloads the image and starts up to four containers.
 
 The Roslyn-based `PostgresMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations using `NpgsqlCommand` writes outside the structural DDL surface.
 

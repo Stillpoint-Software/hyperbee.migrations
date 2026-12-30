@@ -1,4 +1,5 @@
 ﻿using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Hyperbee.Migrations.Providers.Postgres;
 using Hyperbee.Migrations.Tests.LongRun;
 using Microsoft.Extensions.Configuration;
@@ -15,7 +16,7 @@ namespace Hyperbee.Migrations.Integration.Tests.WireCompatible;
 //
 // CI picks each provider's tests by name, so neither the namespace nor a class here may
 // contain "Postgres": that job starts a container these tests do not use.
-public abstract class WireCompatibleTests : LongRunTests
+public abstract partial class WireCompatibleTests : LongRunTests
 {
     private const string Profile = "wire-compatible";
     private readonly string _schema = $"s{Guid.NewGuid():N}";
@@ -227,19 +228,24 @@ public abstract class WireCompatibleTests : LongRunTests
 public class CockroachDbTests : WireCompatibleTests
 {
     private static NpgsqlDataSource _dataSource;
+    private static IContainer _container;
+    private static string _connectionString;
     protected override NpgsqlDataSource DataSource => _dataSource;
+    protected override IContainer Container => _container;
+    protected override string ConnectionString => _connectionString;
 
     [ClassInitialize]
     public static async Task ClassSetup( TestContext context )
     {
-        var container = new ContainerBuilder( "cockroachdb/cockroach:v26.4.3" )
+        _container = new ContainerBuilder( "cockroachdb/cockroach:v26.4.3" )
             .WithCommand( "start-single-node", "--insecure", "--store=type=mem,size=1GiB" )
             .WithPortBinding( 26257, assignRandomHostPort: true )
             .WithWaitStrategy( DotNet.Testcontainers.Builders.Wait.ForUnixContainer().UntilCommandIsCompleted( "./cockroach", "sql", "--insecure", "-e", "SELECT 1" ) )
             .WithCleanUp( true )
             .Build();
-        await container.StartAsync();
-        _dataSource = NpgsqlDataSource.Create( $"Host={container.Hostname};Port={container.GetMappedPublicPort( 26257 )};Username=root;Database=defaultdb;SSL Mode=Disable" );
+        await _container.StartAsync();
+        _connectionString = $"Host={_container.Hostname};Port={_container.GetMappedPublicPort( 26257 )};Username=root;Database=defaultdb;SSL Mode=Disable";
+        _dataSource = NpgsqlDataSource.Create( _connectionString );
     }
 }
 
@@ -251,19 +257,24 @@ public class CockroachDbTests : WireCompatibleTests
 public class YugabyteDbTests : WireCompatibleTests
 {
     private static NpgsqlDataSource _dataSource;
+    private static IContainer _container;
+    private static string _connectionString;
     protected override NpgsqlDataSource DataSource => _dataSource;
+    protected override IContainer Container => _container;
+    protected override string ConnectionString => _connectionString;
 
     [ClassInitialize]
     public static async Task ClassSetup( TestContext context )
     {
-        var container = new ContainerBuilder( "yugabytedb/yugabyte:2025.2.9.1-b3" )
+        _container = new ContainerBuilder( "yugabytedb/yugabyte:2025.2.9.1-b3" )
             .WithCommand( "bin/yugabyted", "start", "--background=false" )
             .WithPortBinding( 5433, assignRandomHostPort: true )
             .WithWaitStrategy( DotNet.Testcontainers.Builders.Wait.ForUnixContainer().UntilCommandIsCompleted( "bash", "-c", "bin/ysqlsh -h $(hostname) -c 'SELECT 1'" ) )
             .WithCleanUp( true )
             .Build();
-        await container.StartAsync();
-        _dataSource = NpgsqlDataSource.Create( $"Host={container.Hostname};Port={container.GetMappedPublicPort( 5433 )};Username=yugabyte;Password=yugabyte;Database=yugabyte" );
+        await _container.StartAsync();
+        _connectionString = $"Host={_container.Hostname};Port={_container.GetMappedPublicPort( 5433 )};Username=yugabyte;Password=yugabyte;Database=yugabyte";
+        _dataSource = NpgsqlDataSource.Create( _connectionString );
     }
 }
 
