@@ -1,5 +1,4 @@
-﻿using Hyperbee.Migrations.Squash;
-using MongoDB.Driver;
+﻿using MongoDB.Driver;
 
 namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 
@@ -16,9 +15,8 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// the admin commands that populate the snapshot blob.
 /// </para>
 /// </remarks>
-public sealed class MongoDBSquashGenerationContext : ISquashGenerationContext
+public sealed class MongoDBSquashGenerationContext
 {
-    public string ProviderId => MongoDBTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 

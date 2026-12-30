@@ -196,35 +196,6 @@ public class MongoDBSquashEndToEndTests
     }
 
     [TestMethod]
-    public async Task GenerateAsync_WrongContextType_ReturnsFailed()
-    {
-        var strategy = new IntrospectionSnapshotStrategy(
-            new MongoDBSnapshotCanonicalizer(),
-            new MongoDBDataOpClassifier() );
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "aerospike" );
-
-        var result = await strategy.GenerateAsync(
-            context: wrongContext,
-            descriptors: MakeDescriptors( 1000 ),
-            options: new SquashGenerationOptions() );
-
-        result.Should().BeOfType<SquashGenerationResult.Failed>()
-            .Which.Detail.Should().Contain( "MongoDBSquashGenerationContext" );
-    }
-
-    [TestMethod]
-    public void Strategy_ProviderId_IsMongoDB()
-    {
-        var strategy = new IntrospectionSnapshotStrategy(
-            new MongoDBSnapshotCanonicalizer(),
-            new MongoDBDataOpClassifier() );
-
-        strategy.ProviderId.Should().Be( "mongodb" );
-    }
-
-    [TestMethod]
     public void Strategy_NullDependencies_Throw()
     {
         Action nullCanon = () => new IntrospectionSnapshotStrategy( null, new MongoDBDataOpClassifier() );
@@ -242,7 +213,7 @@ public class MongoDBSquashEndToEndTests
             new MongoDBDataOpClassifier(),
             logger: null );
 
-        strategy.ProviderId.Should().Be( "mongodb" );
+        strategy.Should().NotBeNull();
     }
 
     // ---- Context validation ------------------------------------------------
@@ -271,10 +242,9 @@ public class MongoDBSquashEndToEndTests
     }
 
     [TestMethod]
-    public void Context_ProviderId_IsMongoDB()
+    public void Context_ExposesConstructorArguments()
     {
         var ctx = MakeContext();
-        ctx.ProviderId.Should().Be( "mongodb" );
         ctx.SquashName.Should().Be( "Squash_2000" );
         ctx.SquashVersion.Should().Be( 2000 );
         ctx.DatabaseName.Should().Be( "appdb" );

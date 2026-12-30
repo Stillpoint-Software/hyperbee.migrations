@@ -100,7 +100,7 @@ if (record.Kind == MigrationRecordKind.Migration && record.Replaces is { Count: 
 
 ### Old canonicalizer-version retention
 
-Forensic reconstruction after a canonicalizer regression requires that old canonicalizer-versions remain runnable. If a major refactor changes `ISnapshotCanonicalizer` interface signatures years out, an artifact's pinned canonicalizer-version would otherwise become unrunnable.
+Forensic reconstruction after a canonicalizer regression requires that old canonicalizer-versions remain runnable. If a major refactor changes a provider's canonicalizer years out, an artifact's pinned canonicalizer-version would otherwise become unrunnable.
 
 - Each canonicalizer-version retained as a separate frozen package (similar to Roslyn language-version retention).
 - Squash artifact header records `canonicalizer-version: <provider>/<version>` (e.g., `postgres/1.2.0`).

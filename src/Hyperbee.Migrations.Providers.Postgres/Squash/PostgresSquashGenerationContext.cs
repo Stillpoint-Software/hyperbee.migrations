@@ -1,5 +1,4 @@
-﻿using Hyperbee.Migrations.Squash;
-using Npgsql;
+﻿using Npgsql;
 
 namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 
@@ -22,9 +21,8 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 /// string.
 /// </para>
 /// </remarks>
-public sealed class PostgresSquashGenerationContext : ISquashGenerationContext
+public sealed class PostgresSquashGenerationContext
 {
-    public string ProviderId => PostgresTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 

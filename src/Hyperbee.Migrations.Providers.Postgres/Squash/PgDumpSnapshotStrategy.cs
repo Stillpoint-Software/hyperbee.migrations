@@ -32,10 +32,8 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 /// (Phase 7) and is not emitted by this strategy directly.
 /// </para>
 /// </remarks>
-public sealed class PgDumpSnapshotStrategy : ISquashStrategy
+public sealed class PgDumpSnapshotStrategy
 {
-    public string ProviderId => PostgresTopologySignature.ProviderIdValue;
-
     private readonly PostgresSnapshotCanonicalizer _canonicalizer;
     private readonly PostgresDataOpClassifier _dataOpClassifier;
 
@@ -48,14 +46,14 @@ public sealed class PgDumpSnapshotStrategy : ISquashStrategy
     }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        PostgresSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not PostgresSquashGenerationContext pgContext )
+        if ( context == null )
             return new SquashGenerationResult.Failed(
-                $"PgDumpSnapshotStrategy requires PostgresSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`)." );
+                "PgDumpSnapshotStrategy requires a PostgresSquashGenerationContext." );
 
         if ( descriptors == null || descriptors.Count == 0 )
             return new SquashGenerationResult.Failed( "No migrations supplied for squash." );
@@ -64,7 +62,7 @@ public sealed class PgDumpSnapshotStrategy : ISquashStrategy
         {
             // Topology: capture from the live ledger DB so the squash carries
             // the operator's actual server-major / extension set.
-            await using var connection = await pgContext.DataSource
+            await using var connection = await context.DataSource
                 .OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
             var topology = await PostgresTopologySignature
                 .CaptureAsync( connection, cancellationToken ).ConfigureAwait( false );
@@ -85,7 +83,7 @@ public sealed class PgDumpSnapshotStrategy : ISquashStrategy
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
             // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await pgContext.CaptureSnapshotAsync(
+            var captureResult = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "snapshot-B",
                     UpToVersion: upperBound,

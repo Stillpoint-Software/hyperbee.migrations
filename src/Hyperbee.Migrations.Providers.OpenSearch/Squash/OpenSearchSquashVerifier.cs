@@ -32,10 +32,8 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
 /// <see cref="CaptureFromGeneratedAsync"/> delegates; the verifier is policy-only.
 /// </para>
 /// </remarks>
-public sealed class OpenSearchSquashVerifier : ISquashVerifier
+public sealed class OpenSearchSquashVerifier
 {
-    public string ProviderId => OpenSearchTopologySignature.ProviderIdValue;
-
     private readonly OpenSearchSnapshotCanonicalizer _canonicalizer;
 
     /// <summary>
@@ -53,13 +51,13 @@ public sealed class OpenSearchSquashVerifier : ISquashVerifier
     }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        OpenSearchSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not OpenSearchSquashGenerationContext osContext )
+        if ( context == null )
             return new VerificationResult.Failed(
-                Detail: $"OpenSearchSquashVerifier requires OpenSearchSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`).",
+                "OpenSearchSquashVerifier requires a OpenSearchSquashGenerationContext.",
                 DiffSummary: "" );
 
         if ( CaptureFromGeneratedAsync == null )
@@ -88,7 +86,7 @@ public sealed class OpenSearchSquashVerifier : ISquashVerifier
 
             // Capture A: re-apply the historical migration range up to the
             // squash's upper bound against a fresh ephemeral cluster.
-            var snapshotA = await osContext.CaptureSnapshotAsync(
+            var snapshotA = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "verifier-snapshot-A",
                     UpToVersion: upperBound,
