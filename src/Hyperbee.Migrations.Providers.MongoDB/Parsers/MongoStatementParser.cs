@@ -1,4 +1,5 @@
-﻿using Hyperbee.Migrations.Resources;
+﻿using System.Text.RegularExpressions;
+using Hyperbee.Migrations.Resources;
 using Parlot;
 using Parlot.Fluent;
 using static Parlot.Fluent.Parsers;
@@ -12,6 +13,10 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Parsers;
 public class MongoStatementParser
 {
     private static readonly Parser<MongoStatementItem> StatementParser = BuildParser();
+
+    private static readonly Regex RunCommand = new(
+        @"^\s*RUN\s+COMMAND\s+ON\s+(?:`(?<database>[^`]+)`|(?<database>[\w-]+))\s*(?<command>\{.*\})\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled );
 
     private static Parser<MongoStatementItem> BuildParser()
     {
@@ -157,6 +162,17 @@ public class MongoStatementParser
     public MongoStatementItem ParseStatement( string statement )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace( statement );
+
+        // RUN COMMAND ON database { ... }. The command is JSON, so it is not part of the grammar.
+        if ( RunCommand.Match( statement ) is { Success: true } command )
+        {
+            return new MongoStatementItem(
+                MongoStatementType.RunCommand,
+                statement,
+                command.Groups["database"].Value,
+                CollectionName: null,
+                Expression: command.Groups["command"].Value );
+        }
 
         if ( !StatementParser.TryParse( statement, out var result ) )
         {

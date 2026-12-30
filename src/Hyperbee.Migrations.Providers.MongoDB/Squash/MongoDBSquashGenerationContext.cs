@@ -23,7 +23,7 @@ public sealed class MongoDBSquashGenerationContext
     /// <summary>Live MongoDB client for the operator's cluster.</summary>
     public IMongoClient Client { get; }
 
-    /// <summary>Database scope for the squash (drives topology + snapshot scope).</summary>
+    /// <summary>The database that the topology is read from. The snapshot covers every database.</summary>
     public string DatabaseName { get; }
 
     /// <summary>
@@ -65,8 +65,6 @@ public sealed record SnapshotCaptureRequest(
     MongoDBTopologySignature RequiredTopology );
 
 /// <summary>
-/// Result of a single snapshot capture. <see cref="SnapshotBlob"/> is the
-/// section-headered blob produced by the capture function.
+/// Result of a single snapshot capture: the statements that build the server's structure.
 /// </summary>
-public sealed record SnapshotCaptureResult(
-    string SnapshotBlob );
+public sealed record SnapshotCaptureResult( IReadOnlyList<string> Statements );

@@ -53,16 +53,8 @@ public sealed class SqliteEphemeralCapture
             EnsureScratchDatabase( factory, fixture );
 
             var options = services.GetRequiredService<SqliteMigrationOptions>();
-
-            // The runner stops at ToVersion only when a migration has exactly that version;
-            // any other value lets it run to the end. So the bound has to be the version of
-            // a migration it will actually meet, and "none" means not running it at all.
-            var bound = HighestVersion( options, upToVersion );
-            if ( bound != null )
-            {
-                options.ToVersion = bound.Value;
-                await services.GetRequiredService<SqliteMigrationRunner>().RunAsync( cancellationToken ).ConfigureAwait( false );
-            }
+            SquashSnapshot.StopAt( options, upToVersion );
+            await services.GetRequiredService<SqliteMigrationRunner>().RunAsync( cancellationToken ).ConfigureAwait( false );
 
             await using var connection = await factory.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
 
@@ -104,16 +96,4 @@ public sealed class SqliteEphemeralCapture
                 $"The migration host connects to `{actual}`, not to the scratch database it was given. " +
                 $"Build its {nameof( SqliteConnectionFactory )} from {nameof( MigrationHostContext )}.{nameof( MigrationHostContext.ConnectionString )}." );
     }
-
-    // the same scoping rule the runner applies when it discovers migrations
-    private static long? HighestVersion( SqliteMigrationOptions options, long upToVersion ) =>
-        options.Assemblies
-            .SelectMany( assembly => assembly.GetTypes() )
-            .Where( type => typeof( Migration ).IsAssignableFrom( type ) && !type.IsAbstract )
-            .Select( type => type.GetCustomAttribute<MigrationAttribute>() )
-            .Where( attribute => attribute != null && attribute.Version <= upToVersion )
-            .Where( attribute => !attribute.Profiles.Any()
-                || attribute.Profiles.Intersect( options.Profiles, StringComparer.OrdinalIgnoreCase ).Any() )
-            .Select( attribute => (long?) attribute.Version )
-            .Max();
 }

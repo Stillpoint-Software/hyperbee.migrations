@@ -1,5 +1,6 @@
 ﻿using FluentAssertions;
 using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.MongoDB.Parsers;
 using Hyperbee.Migrations.Providers.MongoDB.Squash;
 using Hyperbee.Migrations.Squash;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -9,136 +10,62 @@ using NSubstitute;
 
 namespace Hyperbee.Migrations.Squash.Tests;
 
-// Phase 3 Task 3.5: IntrospectionSnapshotStrategy + context + capture-helper
-// unit coverage. Live cluster GenerateAsync happy path lives in the Phase 3
-// integration suite (Testcontainers MongoDB); these tests exercise the
-// strategy's guard rails, the context's argument validation, and the capture
-// helper's pure-logic ComposeBlob path.
+// The strategy's guard rails and the statements that a snapshot is made of. The integration tests
+// generate a squash and run it on a real server.
 
 [TestClass]
 public class MongoDBSquashEndToEndTests
 {
-    // ---- ComposeBlob (capture helper, pure-logic) --------------------------
+    // ---- snapshot statements -------------------------------------------------
 
+    // Everything here has to survive the way back through the parser of the migration runner.
     [TestMethod]
-    public void ComposeBlob_ProducesSectionHeaderedFormat()
+    public void CreateCollection_KeepsEveryOption()
     {
-        var collections = new Dictionary<string, BsonDocument>( StringComparer.Ordinal )
-        {
-            ["users"] = new() { { "type", "collection" } },
-            ["orders"] = new() { { "type", "collection" } }
-        };
-        var indexes = new Dictionary<string, BsonArray>( StringComparer.Ordinal )
-        {
-            ["users"] = new()
+        var entry = BsonDocument.Parse( """
             {
-                new BsonDocument { { "name", "idx_email" }, { "key", new BsonDocument { { "email", 1 } } } }
+              "name": "us`ers; -- //", "type": "collection",
+              "options": { "validator": { "v": { "$gt": { "$numberLong": "5" } }, "ns": "a;b // c -- d /* e" }, "capped": true, "size": 4096 },
+              "info": { "readOnly": false, "uuid": 1 },
+              "idIndex": { "v": 2, "key": { "_id": 1 }, "name": "_id_" }
             }
-        };
+            """ );
 
-        var blob = MongoDBSnapshotCapture.ComposeBlob( "appdb", collections, indexes );
+        var item = Parse( MongoDBSnapshotCapture.CreateCollection( "my-app", entry ) );
 
-        blob.Should().Contain( "# mongodb-snapshot v1" );
-        blob.Should().Contain( "# database: appdb" );
-        blob.Should().Contain( "[collections]" );
-        blob.Should().Contain( "[indexes]" );
-        blob.Should().Contain( "users" );
-        blob.Should().Contain( "orders" );
-        blob.Should().Contain( "idx_email" );
-    }
-
-    [TestMethod]
-    public void ComposeBlob_EmitsCollectionsBeforeIndexes()
-    {
-        var collections = new Dictionary<string, BsonDocument> { ["users"] = new() };
-        var indexes = new Dictionary<string, BsonArray> { ["users"] = new() { new BsonDocument { { "name", "idx" } } } };
-
-        var blob = MongoDBSnapshotCapture.ComposeBlob( "appdb", collections, indexes );
-
-        var collIdx = blob.IndexOf( "[collections]", StringComparison.Ordinal );
-        var idxIdx = blob.IndexOf( "[indexes]", StringComparison.Ordinal );
-
-        collIdx.Should().BeGreaterThan( -1 );
-        idxIdx.Should().BeGreaterThan( -1 );
-        collIdx.Should().BeLessThan( idxIdx );
-    }
-
-    [TestMethod]
-    public void ComposeBlob_EmptyCollectionsAndIndexes_EmitsHeaderOnly()
-    {
-        var blob = MongoDBSnapshotCapture.ComposeBlob(
-            "appdb",
-            new Dictionary<string, BsonDocument>(),
-            new Dictionary<string, BsonArray>() );
-
-        blob.Should().Contain( "# mongodb-snapshot v1" );
-        blob.Should().Contain( "# database: appdb" );
-        blob.Should().NotContain( "[collections]" );
-        blob.Should().NotContain( "[indexes]" );
-    }
-
-    [TestMethod]
-    public void ComposeBlob_RoundTripsThroughCanonicalizer()
-    {
-        // The composed blob must canonicalize cleanly.
-        var collections = new Dictionary<string, BsonDocument>
-        {
-            ["users"] = new() { { "type", "collection" }, { "info", new BsonDocument { { "uuid", "abc-123" }, { "readOnly", false } } } }
-        };
-        var indexes = new Dictionary<string, BsonArray>
-        {
-            ["users"] = new()
+        item.DatabaseName.Should().Be( "my-app" );
+        BsonDocument.Parse( item.Expression ).Should().Equal( BsonDocument.Parse( """
             {
-                new BsonDocument { { "v", 2 }, { "key", new BsonDocument { { "email", 1 } } }, { "name", "idx_email" } }
+              "create": "us`ers; -- //",
+              "validator": { "v": { "$gt": { "$numberLong": "5" } }, "ns": "a;b // c -- d /* e" }, "capped": true, "size": 4096
             }
-        };
-
-        var blob = MongoDBSnapshotCapture.ComposeBlob( "appdb", collections, indexes );
-        var canon = new MongoDBSnapshotCanonicalizer().Canonicalize( blob );
-
-        canon.Should().Contain( "users" );
-        canon.Should().Contain( "idx_email" );
-        canon.Should().NotContain( "uuid" );
-        canon.Should().NotContain( "abc-123" );
-        canon.Should().NotContain( "\"v\":" );
-        canon.Should().NotContain( "readOnly" );
+            """ ) );
     }
 
     [TestMethod]
-    public void ComposeBlob_NullCollections_Throws()
+    public void CreateIndex_KeepsTheKeyOrder_AndDropsTheFormatVersion()
     {
-        Action act = () => MongoDBSnapshotCapture.ComposeBlob( "appdb", null, new Dictionary<string, BsonArray>() );
-        act.Should().Throw<ArgumentNullException>();
+        var index = BsonDocument.Parse( """
+            { "v": 2, "key": { "b": 1, "a": -1 }, "name": "ix", "ns": "app.users", "partialFilterExpression": { "v": 1 } }
+            """ );
+
+        var item = Parse( MongoDBSnapshotCapture.CreateIndex( "app", "users", index ) );
+
+        BsonDocument.Parse( item.Expression ).Should().Equal( BsonDocument.Parse( """
+            { "createIndexes": "users", "indexes": [ { "key": { "b": 1, "a": -1 }, "name": "ix", "partialFilterExpression": { "v": 1 } } ] }
+            """ ) );
     }
 
-    [TestMethod]
-    public void ComposeBlob_NullIndexes_Throws()
+    private static MongoStatementItem Parse( string statement )
     {
-        Action act = () => MongoDBSnapshotCapture.ComposeBlob( "appdb", new Dictionary<string, BsonDocument>(), null );
-        act.Should().Throw<ArgumentNullException>();
-    }
-
-    // ---- CaptureAsync guard rails ------------------------------------------
-
-    [TestMethod]
-    public async Task CaptureAsync_NullClient_Throws()
-    {
-        Func<Task> act = () => MongoDBSnapshotCapture.CaptureAsync( null, "appdb" );
-        await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName( "client" );
-    }
-
-    [TestMethod]
-    public async Task CaptureAsync_EmptyDatabaseName_Throws()
-    {
-        var client = Substitute.For<IMongoClient>();
-        Func<Task> act = () => MongoDBSnapshotCapture.CaptureAsync( client, "" );
-        await act.Should().ThrowAsync<ArgumentException>().WithParameterName( "databaseName" );
+        var item = new MongoStatementParser().ParseScript( SquashSnapshot.ToScript( [statement] ) ).Should().ContainSingle().Subject;
+        item.StatementType.Should().Be( MongoStatementType.RunCommand );
+        return item;
     }
 
     // ---- Strategy guard rails ----------------------------------------------
 
     private static MongoDBSquashGenerationContext MakeContext(
-        string snapshotBlob = "[collections]\n{}",
         Action<SnapshotCaptureRequest> captureCallback = null )
     {
         var client = Substitute.For<IMongoClient>();
@@ -151,7 +78,7 @@ public class MongoDBSquashEndToEndTests
             captureSnapshotAsync: ( req, _ ) =>
             {
                 captureCallback?.Invoke( req );
-                return Task.FromResult( new SnapshotCaptureResult( snapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( [] ) );
             } );
     }
 
@@ -166,9 +93,7 @@ public class MongoDBSquashEndToEndTests
     [TestMethod]
     public async Task GenerateAsync_NullContext_ReturnsFailed()
     {
-        var strategy = new IntrospectionSnapshotStrategy(
-            new MongoDBSnapshotCanonicalizer(),
-            new MongoDBDataOpClassifier() );
+        var strategy = new IntrospectionSnapshotStrategy();
 
         var result = await strategy.GenerateAsync(
             context: null,
@@ -182,9 +107,7 @@ public class MongoDBSquashEndToEndTests
     [TestMethod]
     public async Task GenerateAsync_EmptyDescriptors_ReturnsFailed()
     {
-        var strategy = new IntrospectionSnapshotStrategy(
-            new MongoDBSnapshotCanonicalizer(),
-            new MongoDBDataOpClassifier() );
+        var strategy = new IntrospectionSnapshotStrategy();
 
         var result = await strategy.GenerateAsync(
             context: MakeContext(),
@@ -195,27 +118,6 @@ public class MongoDBSquashEndToEndTests
             .Which.Detail.Should().Contain( "No migrations supplied" );
     }
 
-    [TestMethod]
-    public void Strategy_NullDependencies_Throw()
-    {
-        Action nullCanon = () => new IntrospectionSnapshotStrategy( null, new MongoDBDataOpClassifier() );
-        nullCanon.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-
-        Action nullClassifier = () => new IntrospectionSnapshotStrategy( new MongoDBSnapshotCanonicalizer(), null );
-        nullClassifier.Should().Throw<ArgumentNullException>().WithParameterName( "dataOpClassifier" );
-    }
-
-    [TestMethod]
-    public void Strategy_NullLogger_AcceptsAndUsesNullLogger()
-    {
-        var strategy = new IntrospectionSnapshotStrategy(
-            new MongoDBSnapshotCanonicalizer(),
-            new MongoDBDataOpClassifier(),
-            logger: null );
-
-        strategy.Should().NotBeNull();
-    }
-
     // ---- Context validation ------------------------------------------------
 
     [TestMethod]
@@ -223,7 +125,7 @@ public class MongoDBSquashEndToEndTests
     {
         var client = Substitute.For<IMongoClient>();
         Func<SnapshotCaptureRequest, CancellationToken, Task<SnapshotCaptureResult>> capture =
-            ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( "[collections]\n{}" ) );
+            ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( [] ) );
 
         Action emptyName = () => new MongoDBSquashGenerationContext( "", 1, client, "appdb", capture );
         emptyName.Should().Throw<ArgumentException>().WithParameterName( "squashName" );
@@ -272,9 +174,7 @@ public class MongoDBSquashEndToEndTests
                 }
                 """ );
 
-            var strategy = new IntrospectionSnapshotStrategy(
-                new MongoDBSnapshotCanonicalizer(),
-                new MongoDBDataOpClassifier() )
+            var strategy = new IntrospectionSnapshotStrategy()
             {
                 MigrationSourceRoot = tempRoot
             };
@@ -317,9 +217,7 @@ public class MongoDBSquashEndToEndTests
                 }
                 """ );
 
-            var strategy = new IntrospectionSnapshotStrategy(
-                new MongoDBSnapshotCanonicalizer(),
-                new MongoDBDataOpClassifier() )
+            var strategy = new IntrospectionSnapshotStrategy()
             {
                 MigrationSourceRoot = tempRoot
             };
