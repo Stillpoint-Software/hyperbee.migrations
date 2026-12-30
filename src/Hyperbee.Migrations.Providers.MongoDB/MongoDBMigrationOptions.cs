@@ -9,6 +9,10 @@ public class MongoDBMigrationOptions : MigrationOptions
     public string DatabaseName { get; set; }
     public string CollectionName { get; set; }
     public string LockName { get; set; }
+    /// <summary>
+    /// How long the lock outlives a runner that stopped without releasing it. The lock is
+    /// renewed while migrations run, so it does not limit how long they may take.
+    /// </summary>
     public TimeSpan LockMaxLifetime { get; set; }
 
     public MongoDBMigrationOptions()

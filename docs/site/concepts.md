@@ -199,8 +199,8 @@ options.LockingEnabled = false;
 Each provider implements locking at the database level using its native mechanisms. When
 a lock is already held, other runners log a warning and skip execution.
 
-Locks have a configurable maximum lifetime (defaulting to one hour) to prevent orphaned
-locks from blocking future runs. Lock configuration varies by provider -- see the
+The runner keeps the lock until its migrations finish, even if that takes days. If a
+runner dies, its lock expires, so that it does not block future runs. Lock configuration varies by provider -- see the
 provider-specific pages for details.
 
 ## Dependency Injection

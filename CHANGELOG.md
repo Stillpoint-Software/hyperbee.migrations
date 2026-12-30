@@ -24,6 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   provider does not work with `Hyperbee.Migrations` 5.0. Squash output, the CLI and the ledger do
   not change, so a project that only runs migrations or squashes them needs no code change.
 
+### Changed
+
+- **OpenSearch.Aws no longer sets its own `AWSSDK.Core` version.** It takes the one that
+  `AWSSDK.SecurityToken` asks for, so the AWS packages line up (ADR-0034).
+- **`LockMaxLifetime` no longer has an effect on Aerospike, Couchbase and OpenSearch**, and is
+  marked obsolete there. It used to end the lock with the migration still running. The
+  matching `Migrations:Lock:MaxLifetime` setting of the Aerospike and Couchbase runners is
+  ignored. A hung migration now holds the lock until its process is stopped.
+- `MigrationLockExpiredException` (OpenSearch) was never thrown and is marked obsolete.
+
 ### Fixed
 
 - **A generated Postgres squash failed on a new database** with `schema "migration" already exists`,
@@ -54,7 +64,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   must implement `GetVersion`, before the originals are deleted. Both throw until then.
 - **`ReplacesRange` failed when the versions in the range had gaps.** A range now stands for the
   migrations in the assembly between its ends. To delete the originals, list them in `Replaces`.
-
+- **Aerospike: `YamlDotNet` is now at least 18.1.2**, which fixes a high-severity vulnerability
+  ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)). `Aerospike.Client`
+  brings it in.
+- **Aerospike: a runner that lost its lock could renew and delete the lock of the runner that
+  replaced it.** The lock record now names its owner, and a lost lock is logged as critical.
+- **A second runner could start while a long migration was still running.** Every provider let
+  go of the lock after `LockMaxLifetime` (1 hour by default). All six now renew the lock until
+  the migrations finish, however long that takes. On MongoDB, Postgres and SQLite,
+  `LockMaxLifetime` is now how long the lock of a dead runner blocks the next one.
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
   without end.** With a wrong start method the migration never ran. With a wrong stop method it
   ran again on every pass. `[Migration( 1000, "development" )]` triggered this, because it sets a

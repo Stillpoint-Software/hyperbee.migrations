@@ -90,7 +90,6 @@ One constraint is enforced: the ledger index is created with a `strict` mapping 
 | ImplicitWaitTimeout | TimeSpan | 30 seconds |
 | LockRenewInterval | TimeSpan | 30 seconds |
 | LockStaleAfter | TimeSpan | 60 seconds |
-| LockMaxLifetime | TimeSpan | 1 hour |
 | AssumeIndicesExist | bool | false |
 | ForceResume | bool | false |
 
@@ -774,7 +773,7 @@ public class SeedDocuments( OpenSearchResourceRunner<SeedDocuments> runner ) : M
 
 ## Locking
 
-The provider uses a single OpenSearch document on `LockIndex` for distributed locking. Acquisition is `op_type=create` (atomic claim); on conflict, a realtime GET checks staleness before any takeover. The renewal loop refreshes the heartbeat at `LockRenewInterval`; CAS conflicts on renewal signal that another runner has taken over and the in-flight migration is canceled cleanly. `LockMaxLifetime` caps total wall-clock hold so a hung migration cannot lock forever.
+The provider uses a single OpenSearch document on `LockIndex` for distributed locking. Acquisition is `op_type=create` (atomic claim); on conflict, a realtime GET checks staleness before any takeover. The renewal loop refreshes the heartbeat at `LockRenewInterval` until the migrations finish, however long they take. If the runner dies, another runner may take the lock over after `LockStaleAfter`.
 
 The lock index is created with `number_of_replicas: 0` so concurrent acquire under N runners does not stall on replica-write coupling.
 
