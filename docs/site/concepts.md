@@ -2,7 +2,8 @@
 layout: default
 title: Concepts
 description: "How Hyperbee.Migrations works: migration classes, versions, direction, journaling, profiles, distributed locking, and the record store."
-nav_order: 2
+section: Start here
+nav_order: 3
 ---
 
 # Concepts
@@ -188,20 +189,8 @@ Profile matching is case-insensitive.
 
 ## Distributed Locking
 
-When multiple application instances start simultaneously, distributed locking prevents
-concurrent migration execution. Locking is on by default. Turn it off only for tests that own
-their database:
-
-```csharp
-options.LockingEnabled = false;
-```
-
-Each provider implements locking at the database level using its native mechanisms. When
-a lock is already held, other runners log a warning and skip execution.
-
-The runner keeps the lock until its migrations finish, even if that takes days. If a
-runner dies, its lock expires, so that it does not block future runs. Lock configuration varies by provider -- see the
-provider-specific pages for details.
+The runner takes a lock in the database before it runs anything, so two instances that start together don't run the same
+migration twice. If another runner holds the lock, `RunAsync` logs a warning and returns. See [Locking](locking.html).
 
 ## Dependency Injection
 
@@ -248,48 +237,15 @@ Its main operations are:
 - `WriteAsync` -- records a completed migration
 - `DeleteAsync` -- removes a migration record (used during Down)
 
-Two more, `IntersectWithAppliedAsync` and `IntersectWithSquashedAsync`, support squashing. See
-[Advanced Topics](advanced.html#imigrationrecordstore-interface).
+Three more, `IntersectWithAppliedAsync`, `IntersectWithSquashedAsync`, and `ReadRecordIdsAsync`, support squashing. See
+[Extending the Library](advanced.html#imigrationrecordstore-interface).
 
 The store creates its own schema automatically on first use. Record IDs follow the
 convention `record.{version}.{normalized-class-name}`, in lower case.
 
 ## Migration Attribute Reference
 
-The `MigrationAttribute` supports several constructor overloads and a named
-`Cron` property:
-
-```csharp
-// Simple -- version only
-[Migration(1000)]
-
-// With profiles
-[Migration(1000, null, null, true, "development", "staging")]
-
-// With lifecycle methods
-[Migration(1000, "StartMethod", "StopMethod")]
-
-// With lifecycle methods and journaling disabled
-[Migration(1000, "StartMethod", "StopMethod", false)]
-
-// Full: lifecycle, journaling, and profiles
-[Migration(1000, "StartMethod", "StopMethod", true, "production")]
-
-// Cron-scheduled migration (runs when due based on last execution time)
-[Migration(1000, Cron = "0 2 * * *")]
-```
-
-| Parameter     | Type       | Default | Description                                      |
-|---------------|------------|---------|--------------------------------------------------|
-| `version`     | `long`     | --      | Unique version number (required)                 |
-| `startMethod` | `string`   | `null`  | Method name for start lifecycle (legacy)         |
-| `stopMethod`  | `string`   | `null`  | Method name for stop lifecycle (legacy)          |
-| `journal`     | `bool`     | `true`  | Whether to record the migration after execution  |
-| `profiles`    | `string[]` | `[]`    | Profiles that activate this migration            |
-| `Cron`        | `string`   | `null`  | Cron expression for scheduled recurring execution|
-
-See [Continuous Migrations](continuous-migrations.html) for detailed scheduling
-and lifecycle documentation.
+See [Migration Attribute](migration-attribute.html) for every parameter.
 
 ## Squashing migrations
 

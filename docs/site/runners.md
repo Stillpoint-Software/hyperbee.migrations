@@ -1,158 +1,51 @@
 ---
 layout: default
-title: Runners
-description: "Run migrations inside your application or with a standalone runner. Covers settings, command-line flags, exit codes, and Docker."
-nav_order: 7
+title: Running Migrations
+nav_label: Ways to Run
+description: "Run migrations when your application starts, or as a separate deployment step with a standalone runner."
+section: Running migrations
+nav_order: 1
 ---
 
-# Runners
+# Running Migrations
 
-## Running Migrations -- Two Approaches
+You can run migrations inside your application, or as a separate step before you deploy it. Both apply the same migrations
+and keep the same ledger, so you can change your mind later.
 
-### 1. In-Process
+| | In your application | Standalone runner |
+|---|---|---|
+| **When it runs** | Every time the application starts | When your pipeline starts it |
+| **Good for** | Development, and services that own their database | CI/CD, containers, and applications without schema rights |
+| **Database rights** | The application needs the rights to change the schema | Only the runner needs them |
+| **If a migration fails** | The application gets the exception | The runner logs it, and most runners still [exit with code 0](standalone-runners.html#exit-codes) |
 
-Run migrations at application startup as part of your app's initialization:
+## In your application
+
+Resolve the runner after you build the host, and call it before the application starts to serve requests:
 
 ```csharp
-var runner = app.Services.GetRequiredService<MigrationRunner>();
-await runner.RunAsync(cancellationToken);
+var runner = app.Services.GetRequiredService<PostgresMigrationRunner>();
+await runner.RunAsync( cancellationToken );
+
+app.Run();
 ```
 
-Best for: development, simple deployments, applications that own their database.
+- Use the runner type of [your provider](providers.html#packages). The base `MigrationRunner` works only when the
+  application has one provider. See [Multi-Provider Hosts](multi-provider-hosts.html).
+- `RunAsync` throws when a migration fails, so the application doesn't start on a schema that is half changed.
+- If another instance holds the [lock](locking.html), `RunAsync` returns without running anything.
 
-> If your host registers more than one provider (e.g. PostgreSQL + MongoDB), see
-> [Multi-Provider Hosts](multi-provider-hosts.html). Resolving the base
-> `MigrationRunner` type in a multi-provider host throws -- resolve the typed
-> subclass (`PostgresMigrationRunner`, `MongoDBMigrationRunner`, etc.) instead.
+## As a separate step
 
-### 2. Standalone Runner
+The repository has a console application for each provider. It loads your compiled migrations, runs them, and stops. See
+[Standalone Runners](standalone-runners.html).
 
-A dedicated console application that runs migrations independently. The project
-includes reference runners under `runners/` for every provider.
+## Choose what to run
 
-Best for: CI/CD pipelines, Docker-based deployments, separation of concerns.
+Set options when you register the provider:
 
-## Runner Configuration
+- **Only some environments:** give a migration a [profile](concepts.html#profiles), and add the profile to `options.Profiles`.
+- **Up to a version:** set `options.ToVersion`.
+- **Undo:** set `options.Direction = Direction.Down`.
 
-All standalone runners share the same `appsettings.json` structure:
-
-```json
-{
-  "Migrations": {
-    "FromPaths": ["path/to/migrations.dll"],
-    "FromAssemblies": [],
-    "Lock": {
-      "Enabled": true,
-      "Name": "migration_lock",
-      "MaxLifetime": 3600
-    }
-  }
-}
-```
-
-`MaxLifetime` is how many seconds the lock of a dead runner blocks the next one. It
-applies to MongoDB, PostgreSQL and SQLite.
-
-### Assembly Discovery
-
-Migrations are discovered from multiple sources, and all sources are merged:
-
-- **FromPaths** -- loads DLLs by file path. Useful when migration assemblies are
-  deployed alongside the runner.
-- **FromAssemblies** -- loads by assembly name. Useful when assemblies are already
-  on the probing path.
-- **options.Assemblies** -- adds assemblies directly in code during DI registration.
-
-## MigrationRunner Options
-
-| Option | Description |
-|--------|-------------|
-| Direction | `Up` (default) or `Down` |
-| Profiles | List of active profiles to run |
-| ToVersion | Stop at a specific migration version |
-| LockingEnabled | Take the distributed lock before running. On by default |
-
-## CLI Reference
-
-### Shared Flags (All Runners)
-
-| Flag | Long Form | Description |
-|------|-----------|-------------|
-| `-f` | `--file` | Migration assembly paths (repeatable) |
-| `-a` | `--assembly` | Migration assembly names (repeatable) |
-| `-p` | `--profile` | Active profiles |
-| `-cs` | `--connection` | Database connection string |
-
-### Provider-Specific Flags
-
-| Flag | Long Form | Provider | Description |
-|------|-----------|----------|-------------|
-| `-n` | `--namespace` | Aerospike | Namespace |
-| `-s` | `--set` | Aerospike | Migration set |
-| `-b` | `--bucket` | Couchbase | Bucket name |
-| `-s` | `--scope` | Couchbase | Scope name |
-| `-c` | `--collection` | Couchbase | Collection name |
-| `-usr` | `--user` | Couchbase | Username |
-| `-pwd` | `--password` | Couchbase | Password |
-| `-d` | `--database` | MongoDB | Database name |
-| `-v` | `--collection` | MongoDB | Collection name |
-| `-s` | `--schema` | Postgres | Schema name |
-| `-t` | `--table` | Postgres, SQLite | Table name |
-
-**Note:** The `-s` flag has different meanings per provider.
-
-### Exit Codes
-
-The SQLite runner exits with code 1 when a migration fails or the configuration
-is unusable. The other runners log the failure and still exit with 0, so a
-pipeline that uses one of them has to check its log.
-
-## Docker Support
-
-Each runner includes a Dockerfile for containerized execution:
-
-```bash
-docker build -t my-migrations -f runners/Hyperbee.MigrationRunner.Postgres/Dockerfile .
-docker run -e "Postgresql__ConnectionString=..." my-migrations
-```
-
-Environment variables override `appsettings.json` using the standard .NET
-double-underscore convention. For example, `Migrations__Lock__Enabled=true`
-overrides the `Lock.Enabled` setting in configuration.
-
-## Squash CLI
-
-The `hyperbee-migrations` CLI (built from `runners/Hyperbee.Migrations.Cli`)
-is a separate operator-facing executable for generating + recovering
-squash migrations. It is independent from the per-provider runner
-containers above.
-
-> The CLI is not published as a NuGet tool. Build it from the [repository](https://github.com/Stillpoint-Software/hyperbee.migrations):
-> `dotnet run --project runners/Hyperbee.Migrations.Cli -- squash ...`. The examples on this page write that as
-> `hyperbee-migrations squash ...`.
-
-```bash
-# Generate a squash migration that subsumes versions 1000-2000
-hyperbee-migrations squash \
-    --provider postgres \
-    --connection "Host=...;Database=...;Username=...;Password=..." \
-    --range 1000-2000 \
-    --output ./squash-out \
-    --assembly ./bin/Release/net10.0/MyApp.Migrations.dll \
-    --scan-source ./src/MyApp.Migrations \
-    --fleet-manifest ./fleet.yaml
-
-# Recover from a mid-range squash state (last-resort escape hatch)
-hyperbee-migrations recover from-mid-range \
-    --env my-env-name \
-    --squash-version 2000 \
-    --missing-versions 1500,2000 \
-    --connection "Host=...;Database=...;Username=...;Password=..." \
-    --assembly ./bin/Release/net10.0/MyApp.Migrations.dll \
-    --token <deterministic-token-from-MidRangeSquashException> \
-    --ticket-id <3-64-alphanumeric-id> \
-    --reason "detailed prose describing why"
-```
-
-The squash verb supports every provider. See
-[Squashing migrations](squashing-migrations.html) for the full workflow.
+See [Migration Options](migration-options.html) for all of them.

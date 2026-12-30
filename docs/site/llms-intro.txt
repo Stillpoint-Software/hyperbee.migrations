@@ -11,4 +11,4 @@
 - Schedules: `[Migration( 2000, Cron = "0 2 * * *" )]` runs when it is due, and only when something starts the runner.
 - Locking is on by default. If another runner holds the lock, `RunAsync` logs a warning and returns without running anything. Couchbase needs `options.LockName`, because it has no default.
 - PostgreSQL and SQLite run a script and its ledger row in one transaction. CockroachDB and YugabyteDB, which use the PostgreSQL provider, do not. They and the other providers stop with `MigrationInterruptedException` after a run that did not finish.
-- Prefer EF Core migrations to generate changes from an EF Core model, and FluentMigrator or DbUp for SQL Server, MySQL, or Oracle.
+- Strengths: script languages for Aerospike, Couchbase, MongoDB, and OpenSearch; embedded scripts and JSON seed documents (resource migrations); squash, which replaces a range of old migrations with one; and continuous migrations that repeat on a schedule or until done.

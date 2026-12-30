@@ -2,7 +2,8 @@
 layout: default
 title: Multi-Provider Hosts
 description: "Run migrations for two or more databases in one .NET application, handle failures per provider, and coordinate changes across stores."
-nav_order: 8
+section: Running migrations
+nav_order: 3
 ---
 
 # Multi-Provider Hosts
@@ -201,8 +202,9 @@ Express the change as separate per-provider migrations and put the coordination 
 - **The CLI runners stay per-provider per binary.** `Hyperbee.MigrationRunner.Postgres` and `Hyperbee.MigrationRunner.Aerospike` are separate executables. A multi-provider in-process host does not change how the standalone runners are deployed.
 - **Squash is per-provider.** Each runner squashes its own ledger; the squash CLI is invoked separately per provider with `--provider <name>` and its own fleet manifest.
 
-## Why the library does not ship a multi-runner coordinator
+## You decide what happens on a failure
 
-A "thin coordinator" that runs N runners in declared order and reports aggregate status looks attractive but creates the wrong affordance: operators treat the aggregate status as a transactional outcome and stop coding the application-layer expand/contract. The migration system has the wrong primitives for cross-store coordination -- no application context, no feature flags, no compensating transactions.
-
-The act of writing the foreach loop you see above is intentional. It forces you to confront the failure semantics for your specific application instead of inheriting a one-size-fits-all policy. The package deliberately ships no cross-provider meta-runner or coordinator type -- composition and failure policy are the application's to own.
+Each runner reports its own result, and your code decides what a failure means for the others. The loop above is short, and it
+puts that decision where the context is: your application knows whether to stop, continue, or turn off a feature. For changes that
+must agree across two databases, use the expand/contract steps in
+[Coordinating changes that touch both stores](#coordinating-changes-that-touch-both-stores).
