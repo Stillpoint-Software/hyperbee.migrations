@@ -107,13 +107,14 @@ public static class ServiceCollectionExtensions
 
         // Statement pipeline (ADR-0011 hybrid). The parser is offline-pure (ADR-0015);
         // the dispatcher applies SafeDefaultMergeMiddleware then dispatches.
-        services.AddSingleton<OpenSearchStatementParser>();
+        services.AddSingleton( provider => new OpenSearchStatementParser(
+            provider.GetRequiredService<OpenSearchMigrationOptions>().RequireUnsafeJustification ) );
         services.AddSingleton<SafeDefaultMergeMiddleware>();
         services.AddSingleton<StatementDispatcher>();
 
         // Resource runner (ADR-0002). Generic over the migration type for resource
         // path resolution. Transient because each migration instance gets its own logger.
-        services.AddTransient( typeof( OpenSearchResourceRunner<> ) );
+        services.AddTransient( typeof( OpenSearchResourceRunner<> ), typeof( RegisteredOpenSearchResourceRunner<> ) );
 
         return services;
     }

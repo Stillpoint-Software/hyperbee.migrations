@@ -156,4 +156,12 @@ UPDATE `app` SET status = 'active' WHERE type = 'user' AND status IS MISSING;
 
 ## DROP BUCKET
 
-**Don't use `DROP BUCKET` in the current release.** The provider accepts the statement, but it doesn't delete an existing bucket. Delete a bucket from a code migration, with `cluster.Buckets.DropBucketAsync`.
+```
+DROP BUCKET <bucket>
+```
+
+Deletes a bucket with everything in it, and waits until it is gone. If the bucket doesn't exist, the statement does nothing.
+
+```sql
+DROP BUCKET `old-app`;
+```

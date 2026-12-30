@@ -54,7 +54,7 @@ public static class OpenSearchStatementClassifier
         StatementAst ast;
         try
         {
-            ast = new OpenSearchStatementParser().Parse( statement );
+            ast = new OpenSearchStatementParser( requireJustification: false ).Parse( statement );
         }
         catch ( OpenSearchParseException ex )
         {

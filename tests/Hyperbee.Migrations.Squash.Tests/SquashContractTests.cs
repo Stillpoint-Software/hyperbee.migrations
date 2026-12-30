@@ -44,6 +44,24 @@ public class SquashContractTests
         c.EmissionHint.Should().BeNull();
     }
 
+    // Provider packages before 4.2 load these types at startup, so removing one breaks them.
+    [TestMethod]
+    [DataRow( "IDataOpClassifier" )]
+    [DataRow( "ISnapshotCanonicalizer" )]
+    [DataRow( "ISquashGenerationContext" )]
+    [DataRow( "ISquashStrategy" )]
+    [DataRow( "ISquashVerifier" )]
+    [DataRow( "NullSquashStrategy" )]
+    [DataRow( "SquashStrategyDescriptor" )]
+    public void Types_that_earlier_provider_packages_load_stay_in_core( string name )
+    {
+        var type = typeof( ISquashProvider ).Assembly.GetType( $"Hyperbee.Migrations.Squash.{name}" );
+
+        type.Should().NotBeNull();
+        type.IsPublic.Should().BeTrue();
+        type.IsDefined( typeof( ObsoleteAttribute ), false ).Should().BeTrue();
+    }
+
     // ---------------- test helpers ----------------
 
     private sealed class TestTopology : ITopologySignature

@@ -45,6 +45,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Hyperbee.Migrations.Integration.Fixtures\Hyperbee.Migrations.Integration.Fixtures.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Postgres\Hyperbee.Migrations.Providers.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Sqlite\Hyperbee.Migrations.Providers.Sqlite.csproj" />

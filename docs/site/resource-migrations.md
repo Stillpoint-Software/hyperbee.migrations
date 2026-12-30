@@ -202,7 +202,7 @@ Each provider reads the path and the key in its own way:
 | Provider | `<database>` | `<container>` | Where the key comes from |
 |----------|--------------|---------------|--------------------------|
 | [Aerospike](aerospike/resource-migrations.html#seed-documents) | namespace | set | The `id` or `PK` field |
-| [Couchbase](couchbase/resource-migrations.html#seed-documents) | bucket | collection in the default scope | The `id` field |
+| [Couchbase](couchbase/resource-migrations.html#seed-documents) | bucket | collection, or `scope/collection` | The `id` field |
 | [MongoDB](mongodb/resource-migrations.html#seed-documents) | database | collection | The `_id` field. Without one, MongoDB assigns a key |
 
 The file name is only a label. Cassandra, OpenSearch, PostgreSQL, and SQLite have no `DocumentsFromAsync`.

@@ -1,8 +1,14 @@
 ﻿using FluentAssertions;
 using Hyperbee.Migrations.Providers.Aerospike;
+using Hyperbee.Migrations.Providers.Aerospike.Resources;
 using Hyperbee.Migrations.Providers.MongoDB;
+using Hyperbee.Migrations.Providers.MongoDB.Resources;
 using Hyperbee.Migrations.Providers.OpenSearch;
+using Hyperbee.Migrations.Providers.OpenSearch.Resources;
 using Hyperbee.Migrations.Providers.Postgres;
+using Hyperbee.Migrations.Providers.Postgres.Resources;
+using Hyperbee.Migrations.Providers.Sqlite;
+using Hyperbee.Migrations.Providers.Sqlite.Resources;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -10,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
+using IAerospikeClient = Aerospike.Client.IAerospikeClient;
 using IAsyncClient = Aerospike.Client.IAsyncClient;
 using IMongoClient = MongoDB.Driver.IMongoClient;
 using IOpenSearchClient = OpenSearch.Client.IOpenSearchClient;
@@ -215,6 +222,32 @@ public class MultiProviderHostTests
         Action act = () => sp.GetRequiredService<MigrationRunner>();
         act.Should().Throw<InvalidOperationException>()
             .WithMessage( "*Postgres*MongoDB*Aerospike*OpenSearch*" );
+    }
+
+    [TestMethod]
+    public void MultiProviderHost_EveryResourceRunnerResolves()
+    {
+        var services = BaseServices();
+        services.AddPostgresMigrations();
+        services.AddMongoDBMigrations();
+        services.AddAerospikeMigrations();
+        services.AddOpenSearchMigrations();
+        services.AddSingleton( Substitute.For<IAerospikeClient>() );
+        services.AddSqliteConnection( "Data Source=:memory:" );
+        services.AddSqliteMigrations();
+        var sp = services.BuildServiceProvider();
+
+        Type[] runners =
+        [
+            typeof( PostgresResourceRunner<Migration> ),
+            typeof( MongoDBResourceRunner<Migration> ),
+            typeof( AerospikeResourceRunner<Migration> ),
+            typeof( OpenSearchResourceRunner<Migration> ),
+            typeof( SqliteResourceRunner<Migration> )
+        ];
+
+        foreach ( var runner in runners )
+            sp.GetRequiredService( runner ).Should().BeAssignableTo( runner );
     }
 
     // ---- Phase 2 Task 2.3 — Discovery scope isolation ----------------------
