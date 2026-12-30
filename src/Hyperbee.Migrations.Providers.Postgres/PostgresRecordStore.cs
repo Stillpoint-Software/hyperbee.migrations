@@ -9,6 +9,7 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
     private readonly NpgsqlDataSource _dataSource;
     private readonly PostgresMigrationOptions _options;
     private readonly ILogger<PostgresRecordStore> _logger;
+    private bool? _transactionalDdl;
 
     public PostgresRecordStore(
         NpgsqlDataSource dataSource,
@@ -25,8 +26,48 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
         // wait for system ready
         _logger.LogDebug( "Running {action}", nameof( InitializeAsync ) );
 
-        var createCommand = _dataSource.CreateCommand( CreateMigrationTable() );
-        await createCommand.ExecuteNonQueryAsync( cancellationToken );
+        // Runners that start together all get here, because the lock table does not exist
+        // yet, and IF NOT EXISTS does not stop two sessions from creating the same object.
+        // Every statement here can run again, and then finds what the other session made.
+        for ( var attempt = 1; ; attempt++ )
+        {
+            try
+            {
+                await CreateTablesAsync( cancellationToken ).ConfigureAwait( false );
+                return;
+            }
+            catch ( PostgresException ex ) when ( attempt < 10 && IsCreationConflict( ex ) )
+            {
+                _logger.LogDebug( ex, "{action} conflicted with another session, retrying", nameof( InitializeAsync ) );
+                await Task.Delay( attempt * Random.Shared.Next( 50, 150 ), cancellationToken ).ConfigureAwait( false );
+            }
+        }
+    }
+
+    private static bool IsCreationConflict( PostgresException exception ) => exception.SqlState is
+        PostgresErrorCodes.UniqueViolation or // in the system catalog
+        PostgresErrorCodes.DuplicateSchema or
+        PostgresErrorCodes.DuplicateTable or
+        PostgresErrorCodes.DuplicateColumn or
+        PostgresErrorCodes.DuplicateObject or
+        PostgresErrorCodes.DeadlockDetected or
+        PostgresErrorCodes.SerializationFailure;
+
+    private async Task CreateTablesAsync( CancellationToken cancellationToken )
+    {
+        await using ( var createCommand = _dataSource.CreateCommand( CreateMigrationTable() ) )
+            await createCommand.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
+
+        // ADR-0027: a ledger from before the InProgress kind (4) has a constraint that rejects
+        // it, or has none. Both need the current one.
+        await using var checkCommand = _dataSource.CreateCommand( GetKindConstraint() );
+        var constraint = await checkCommand.ExecuteScalarAsync( cancellationToken ).ConfigureAwait( false ) as string;
+
+        if ( constraint?.Contains( '4' ) == true )
+            return;
+
+        await using var upgradeCommand = _dataSource.CreateCommand( UpgradeKindConstraint() );
+        await upgradeCommand.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
     }
 
     public async Task<IDisposable> CreateLockAsync()
@@ -202,14 +243,36 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
     }
 
     // ADR-0028: begin a Tier-2 transaction spanning the migration body + journal
-    // write. Postgres always supports transactional DDL+DML, so this is always
+    // write. Postgres always supports transactional DDL+DML, so there this is always
     // available (the runner publishes the scope and the body/journal enroll via
     // the ambient connection below). The migration lock + InitializeAsync run on
     // their own pooled connections outside this scope, which is intended.
     public async Task<IMigrationTransactionScope> BeginTransactionAsync( CancellationToken cancellationToken = default )
     {
         _logger.LogDebug( "Running {action}", nameof( BeginTransactionAsync ) );
+
+        // A rollback that leaves tables behind is worse than none, because nothing would
+        // record that the migration had started. Null selects the Tier-1 sentinel.
+        if ( !await HasTransactionalDdlAsync( cancellationToken ).ConfigureAwait( false ) )
+            return null;
+
         return await PostgresMigrationTransaction.CreateAsync( _dataSource, cancellationToken ).ConfigureAwait( false );
+    }
+
+    // CockroachDB and YugabyteDB speak the Postgres protocol, but by default CockroachDB
+    // commits the open transaction before each DDL statement, and YugabyteDB commits each
+    // DDL statement by itself.
+    private async Task<bool> HasTransactionalDdlAsync( CancellationToken cancellationToken )
+    {
+        if ( _transactionalDdl == null )
+        {
+            await using var command = _dataSource.CreateCommand( "SELECT version()" );
+            var version = (string) await command.ExecuteScalarAsync( cancellationToken ).ConfigureAwait( false );
+
+            _transactionalDdl = !version.Contains( "CockroachDB" ) && !version.Contains( "-YB-" );
+        }
+
+        return _transactionalDdl.Value;
     }
 
     // Creates a command on the ambient Tier-2 transaction's connection when one is
@@ -279,35 +342,16 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
          CREATE TABLE IF NOT EXISTS {MigrationTableName}
          (
              record_id  character varying(255) PRIMARY KEY,
-             run_on     timestamp without time zone NOT NULL
+             run_on     timestamp without time zone NOT NULL,
+             checksum   text NULL,
+             kind       smallint NOT NULL DEFAULT 0
+                        CONSTRAINT {_options.TableName}_kind_check CHECK (kind IN (0, 1, 2, 3, 4)),
+             replaces   bigint[] NOT NULL DEFAULT ARRAY[]::bigint[]
          );
 
          ALTER TABLE {MigrationTableName} ADD COLUMN IF NOT EXISTS checksum text NULL;
          ALTER TABLE {MigrationTableName} ADD COLUMN IF NOT EXISTS kind smallint NOT NULL DEFAULT 0;
          ALTER TABLE {MigrationTableName} ADD COLUMN IF NOT EXISTS replaces bigint[] NOT NULL DEFAULT ARRAY[]::bigint[];
-
-         DO $$
-         DECLARE def text;
-         BEGIN
-             SELECT pg_get_constraintdef( oid ) INTO def FROM pg_constraint
-                 WHERE conname = '{_options.TableName}_kind_check'
-                   AND conrelid = '{MigrationTableName}'::regclass;
-
-             -- ADR-0027 / ADR-0021: the kind domain is now 0=Migration, 1=Squash,
-             -- 2=Baseline, 3=Recovery, 4=InProgress. Older deployments carry the
-             -- original CHECK (kind IN (0,1,2)) which rejects Recovery and the new
-             -- InProgress sentinel. Add it widened when missing; drop+re-add when it
-             -- predates value 4. Idempotent: once widened, def contains '4' and this
-             -- is a no-op, so it is concurrency-tolerant across racing initializers.
-             IF def IS NULL THEN
-                 ALTER TABLE {MigrationTableName}
-                     ADD CONSTRAINT {_options.TableName}_kind_check CHECK (kind IN (0, 1, 2, 3, 4));
-             ELSIF def NOT LIKE '%4%' THEN
-                 ALTER TABLE {MigrationTableName} DROP CONSTRAINT {_options.TableName}_kind_check;
-                 ALTER TABLE {MigrationTableName}
-                     ADD CONSTRAINT {_options.TableName}_kind_check CHECK (kind IN (0, 1, 2, 3, 4));
-             END IF;
-         END $$;
 
          CREATE TABLE IF NOT EXISTS {LockTableName}
          (
@@ -315,6 +359,21 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
              locked_on  timestamp without time zone NOT NULL,
              release_on timestamp without time zone NOT NULL
          );
+         """;
+
+    private string GetKindConstraint() =>
+        $"""
+         SELECT pg_get_constraintdef( oid ) FROM pg_constraint
+             WHERE conname = '{_options.TableName}_kind_check'
+               AND conrelid = '{MigrationTableName}'::regclass
+         """;
+
+    // One statement, so that runners which start together can all run it.
+    private string UpgradeKindConstraint() =>
+        $"""
+         ALTER TABLE {MigrationTableName}
+             DROP CONSTRAINT IF EXISTS {_options.TableName}_kind_check,
+             ADD CONSTRAINT {_options.TableName}_kind_check CHECK (kind IN (0, 1, 2, 3, 4))
          """;
 
     private string GetMigrationRecord( string recordId ) => $"SELECT record_id FROM {MigrationTableName} WHERE record_id = '{recordId}'";

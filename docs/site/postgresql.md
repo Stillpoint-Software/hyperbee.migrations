@@ -15,7 +15,7 @@ The `Hyperbee.Migrations.Providers.Postgres` package provides PostgreSQL support
 dotnet add package Hyperbee.Migrations.Providers.Postgres
 ```
 
-Resource files (`.sql` files) ship as embedded resources from the migration project's csproj. The provider targets PostgreSQL 14+.
+Resource files (`.sql` files) ship as embedded resources from the migration project's csproj. The provider targets PostgreSQL 14+. It also works with [CockroachDB and YugabyteDB](#cockroachdb-and-yugabytedb), with weaker protection when a migration fails.
 
 ## Configuration
 
@@ -163,6 +163,21 @@ public class AddSecondaryIndexes( PostgresResourceRunner<AddSecondaryIndexes> ru
 The provider uses a single-row lock table under `SchemaName` as a distributed lock (provider-native locking). Acquisition is a single `INSERT ... ON CONFLICT DO UPDATE ... WHERE release_on < NOW()` statement: it inserts the row when none exists, takes the row over when `release_on` is in the past (logging `Lock expired on ...` as a warning), and raises `MigrationLockUnavailableException` when the lock is live. Because the check and the write are one statement, only one of several runners that find an expired lock can take it over. Release deletes only the row that the same acquisition wrote, so a runner that outlives `LockMaxLifetime` cannot remove its successor's lock. `LockMaxLifetime` caps total wall-clock hold and is stamped on the lock row at acquisition time, so a crashed runner does not lock the schema forever -- the next runner sees the expired stamp and reclaims. Set it longer than your longest migration run, because a run that is still going when the lock expires can overlap with the next one.
 
 The lock table and the ledger table both live under `SchemaName` and are created during `InitializeAsync` if they do not exist. The lock implementation is intentionally application-level (a single-row table with TTL semantics) rather than `pg_advisory_lock` so its semantics match the other providers and the lock state is visible through `SELECT * FROM <schema>.<lock_table>` for ops debugging.
+
+## CockroachDB and YugabyteDB
+
+Both speak the PostgreSQL protocol, so you use this same package and the same registration. Every pull request is tested against both.
+
+**The difference is what happens when a migration fails.** PostgreSQL rolls the whole migration back. These two do not reliably roll back DDL such as `CREATE TABLE`, so the provider does not run your migration in a transaction there. Instead:
+
+- The runner marks the migration as in progress before it starts, and removes the mark when it succeeds.
+- If the migration fails, its earlier statements may stay in the database, and the next run stops with `MigrationInterruptedException`. See [how to recover](troubleshooting.html#symptom-migrationinterruptedexception).
+- **Write scripts that can run twice.** Use `IF NOT EXISTS` and `ON CONFLICT DO NOTHING`, and keep each migration small.
+
+Two more limits:
+
+- **The `squash` command does not support them.** It compares schemas in a PostgreSQL container. You can write a squash by hand.
+- **On YugabyteDB, DDL in one session can make DDL in another fail** with error `40001`. The provider retries its own setup, but not your migrations. Avoid other schema changes while migrations run.
 
 ## Rollback
 

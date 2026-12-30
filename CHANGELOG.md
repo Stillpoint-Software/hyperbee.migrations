@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **CockroachDB and YugabyteDB support in `Hyperbee.Migrations.Providers.Postgres`.** On CockroachDB
+  the provider used to fail while it created its ledger. Neither database reliably rolls back DDL,
+  so there the runner marks a migration as in progress (ADR-0027) instead of running it in a
+  transaction. The `squash` command does not support them.
+
 ### Fixed
+
+- **PostgreSQL: runners that started together on a new database could crash** with
+  `duplicate key value violates unique constraint "pg_namespace_nspname_index"` or a similar error,
+  because all of them create the ledger tables before any can hold the lock. The provider now
+  retries.
 
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
   without end.** With a wrong start method the migration never ran. With a wrong stop method it
