@@ -91,5 +91,9 @@
          logical name does not sanitize the file name the same way. -->
     <EmbeddedResource Include="Resources\sleep.sql"
                       LogicalName="Hyperbee.Migrations.Integration.Tests._9201_PostgresTimeoutMigration.sleep.sql" />
+    <EmbeddedResource Include="Resources\couchbase-seed\order.json"
+                      LogicalName="Hyperbee.Migrations.Integration.Tests._9301_CouchbaseSeedMigration.seed.sales.orders.order.json" />
+    <EmbeddedResource Include="Resources\couchbase-seed\users.json"
+                      LogicalName="Hyperbee.Migrations.Integration.Tests._9301_CouchbaseSeedMigration.seed._default.users.json" />
   </ItemGroup>
 </Project>

@@ -7,7 +7,10 @@ using Hyperbee.Migrations.Providers.OpenSearch.Internal.Dispatch;
 using Hyperbee.Migrations.Providers.OpenSearch.Internal.Grammar;
 using Hyperbee.Migrations.Providers.OpenSearch.Internal.Middleware;
 using Hyperbee.Migrations.Providers.OpenSearch.Resources;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenSearch.Client;
 using OpenSearch.Net;
 
 namespace Hyperbee.Migrations.Integration.Tests;
@@ -148,6 +151,43 @@ public class OpenSearchResourceRunnerIntegrationTests
         {
             StringAssert.Contains( ex.Message, "strict_dynamic_mapping",
                 "Safe-default dynamic:strict should have caused the strict_dynamic_mapping rejection." );
+        }
+    }
+
+    [TestMethod]
+    [TestCategory( "OpenSearch" )]
+    public async Task RunStatementsFromJsonAsync_ModifiersWithoutJustification_FollowTheOption()
+    {
+        var json = $$"""
+            {
+              "statements": [
+                { "statement": "CREATE INDEX {{_indexName}} NO WAIT" },
+                { "statement": "REINDEX UNSAFE FROM {{_indexName}} TO {{_indexName}}-copy NO WAIT" }
+              ]
+            }
+            """;
+
+        await Assert.ThrowsExactlyAsync<OpenSearchParseException>( () => RunnerFor( requireJustification: true ).RunStatementsFromJsonAsync( json ) );
+        Assert.IsFalse( await IndexExistsAsync() );
+
+        await RunnerFor( requireJustification: false ).RunStatementsFromJsonAsync( json );
+        Assert.IsTrue( await IndexExistsAsync() );
+
+        await OpenSearchTestContainer.LowLevelClient.Indices.DeleteAsync<StringResponse>( $"{_indexName}-copy" );
+
+        async Task<bool> IndexExistsAsync() =>
+            (await OpenSearchTestContainer.LowLevelClient.Indices.ExistsAsync<StringResponse>( _indexName )).HttpStatusCode == 200;
+
+        // The parser comes from the service collection, as it does for a migration.
+        static OpenSearchResourceRunner<DummyMigration> RunnerFor( bool requireJustification )
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton<IConfiguration>( new ConfigurationBuilder().Build() );
+            services.AddSingleton<IOpenSearchClient>( OpenSearchTestContainer.Client );
+            services.AddOpenSearchMigrations( x => x.RequireUnsafeJustification = requireJustification );
+
+            return services.BuildServiceProvider().GetRequiredService<OpenSearchResourceRunner<DummyMigration>>();
         }
     }
 

@@ -69,6 +69,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A Couchbase script could not use a scope or collection right after creating it.** The runner now
   waits until the query service knows it. `CREATE SCOPE` and `CREATE COLLECTION` also skip what
   already exists, so an interrupted migration can run again.
+- **`DROP BUCKET` on Couchbase never deleted a bucket that exists.** It now does, and waits until the
+  bucket is gone. Check scripts that contain it before you run them on a new environment.
+- **Couchbase seed documents for a collection outside the default scope went to the default scope.**
+  `DocumentsFromAsync` with `bucket/scope/collection` now writes to that scope. A migration that has
+  already run does not run again, so move documents that it put in the wrong place.
+- **The Couchbase runner took the lock with `Migrations:Lock:Enabled` set to `false`,** and then
+  stopped because it had no lock name. It now runs without a lock.
+- **`RequireUnsafeJustification` on OpenSearch had no effect.** `UNSAFE` and `NO WAIT` always needed a
+  reason. They now need one only when the option is on, which `WithProductionDefaults()` does.
 - **`CREATE INDEX` on Couchbase was skipped when another collection in the bucket had an index with
   the same name.**
 - **The migration runner could not read a generated OpenSearch squash,** for the same reason. It is now

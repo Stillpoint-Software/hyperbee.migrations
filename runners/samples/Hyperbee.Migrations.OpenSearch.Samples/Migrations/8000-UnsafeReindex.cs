@@ -11,8 +11,8 @@ namespace Hyperbee.Migrations.OpenSearch.Samples.Migrations;
 // the UNSAFE("<reason>") modifier with a NON-EMPTY justification.
 //
 // The justification is a high-signal grep target for PR review and
-// incident postmortems. Bare `UNSAFE` (no parentheses, no string) fails
-// at parse time. The provider also emits a structured WARN log
+// incident postmortems. With `RequireUnsafeJustification` on, a bare `UNSAFE`
+// (no parentheses, no string) fails at parse time. The provider also emits a structured WARN log
 // `migration.unsafe_bypass{reason, statementIdx, ...}` on every bypass
 // so it's auditable in production telemetry.
 //
