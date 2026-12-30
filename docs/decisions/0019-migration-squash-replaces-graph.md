@@ -186,9 +186,8 @@ choices are specific to it:
   SQLite's default would create an empty file, which the fleet gate would read
   as an environment with nothing applied.
 
-DynamoDB, added later, follows the same rule. It implements `ISquashProvider`, which is all
-the CLI uses, and not the five interfaces behind it, which nothing outside a provider calls.
-These choices are specific to it:
+DynamoDB, added later, follows the same rule. It implements
+`ISquashProvider`, the one interface of a provider (ADR-0033). These choices are specific to it:
 
 - The body is the A->B delta. Changes that DynamoDB cannot make in place are refused.
 - DynamoDB Local accepts encryption, table class, tags, warm throughput and resource policies,

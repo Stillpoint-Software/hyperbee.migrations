@@ -8,19 +8,8 @@ namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 /// delegate-injected snapshot capture mechanism.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Snapshot capture is parameterized so the runtime library does not need a
-/// hard Testcontainers dependency. The CLI tool and integration test suite
-/// wire concrete capture functions; production wires a Testcontainers
-/// Aerospike instance against which the migration range is applied before
-/// <c>Info.Request</c> is called.
-/// </para>
-/// <para>
-/// The capture function receives the migration metadata it needs (label +
-/// upper-bound version + required topology axes per ADR-0019 A10) and returns
-/// the raw <c>[sets]</c>/<c>[sindex]</c> snapshot blob ready for
-/// <see cref="AerospikeSnapshotCanonicalizer"/>.
-/// </para>
+/// The capture is a delegate so that this library does not depend on Testcontainers. It starts a new
+/// cluster, applies the migrations up to a version, and reads it with <see cref="AerospikeSnapshotCapture"/>.
 /// </remarks>
 public sealed class AerospikeSquashGenerationContext
 {
@@ -30,14 +19,13 @@ public sealed class AerospikeSquashGenerationContext
     /// <summary>Live Aerospike client for the operator's cluster.</summary>
     public IAerospikeClient Client { get; }
 
-    /// <summary>Namespace scope for the squash (drives topology capture + snapshot scope).</summary>
+    /// <summary>Namespace scope for the squash (drives topology capture).</summary>
     public string Namespace { get; }
 
     /// <summary>
     /// Captures a snapshot of an ephemeral Aerospike cluster after applying
     /// the supplied migration version range. Callers (CLI, test harness)
-    /// inject a concrete implementation; production uses Testcontainers
-    /// Aerospike + <c>Info.Request("sets/&lt;ns&gt;", "sindex/&lt;ns&gt;")</c>.
+    /// inject a concrete implementation.
     /// </summary>
     public Func<SnapshotCaptureRequest, CancellationToken, Task<SnapshotCaptureResult>> CaptureSnapshotAsync { get; }
 
@@ -78,10 +66,5 @@ public sealed record SnapshotCaptureRequest(
     long UpToVersion,
     AerospikeTopologySignature RequiredTopology );
 
-/// <summary>
-/// Result of a single snapshot capture. <see cref="SnapshotBlob"/> is the raw
-/// <c>[sets]</c>/<c>[sindex]</c> section-headered blob produced by the capture
-/// function; the canonicalizer normalizes it downstream.
-/// </summary>
-public sealed record SnapshotCaptureResult(
-    string SnapshotBlob );
+/// <summary>The structure of a cluster, as statements the resource runner can run.</summary>
+public sealed record SnapshotCaptureResult( IReadOnlyList<string> Statements );

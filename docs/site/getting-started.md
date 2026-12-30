@@ -2,12 +2,13 @@
 layout: default
 title: Getting Started
 description: "Add Hyperbee.Migrations to a .NET project: install a provider, write a migration, register the services, and run it at startup."
-nav_order: 3
+section: Start here
+nav_order: 2
 ---
 
 # Getting Started
 
-This guide walks you through adding Hyperbee.Migrations to a .NET project and running your first migration.
+This guide walks you through adding Hyperbee.Migrations to a .NET project and running your first migration. For a complete program that you can copy, go to the page for [your provider](providers.html).
 
 ## Installation
 
@@ -151,4 +152,4 @@ For production environments you may prefer to run migrations outside your applic
 - [Concepts](concepts.html) -- Understand how the migration framework works
 - [Code Migrations](code-migrations.html) -- Write code-based migrations with full provider access
 - [Resource Migrations](resource-migrations.html) -- Use declarative, file-based migrations
-- [PostgreSQL](postgresql.html), [DynamoDB](dynamodb.html), [MongoDB](mongodb.html), [Couchbase](couchbase.html), [Aerospike](aerospike.html), [OpenSearch](opensearch.html), [SQLite](sqlite.html) -- Provider-specific details
+- [Providers](providers.html) -- A complete example, options, and squash steps for [Aerospike](aerospike.html), [Couchbase](couchbase.html), [DynamoDB](dynamodb.html), [MongoDB](mongodb.html), [OpenSearch](opensearch.html), [PostgreSQL](postgresql.html), and [SQLite](sqlite.html)

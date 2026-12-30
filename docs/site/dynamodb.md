@@ -1,8 +1,10 @@
 ---
 layout: default
 title: DynamoDB Provider
+nav_label: DynamoDB
 description: "Set up the DynamoDB provider: client registration, options, table and PartiQL scripts, failed migrations, locking, and squash."
-nav_order: 11
+section: Providers
+nav_order: 2
 ---
 
 # DynamoDB Provider

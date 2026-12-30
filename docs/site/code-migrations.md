@@ -2,7 +2,8 @@
 layout: default
 title: Code Migrations
 description: "Write C# migrations with constructor injection, make them safe to repeat, and turn off journaling when a migration must always run."
-nav_order: 4
+section: Writing migrations
+nav_order: 1
 ---
 
 # Code Migrations

@@ -38,7 +38,12 @@ public sealed class AerospikeSquashProvider : ISquashProvider
             && context.ProviderOptions.TryGetValue( "namespace", out var ns )
             && !string.IsNullOrWhiteSpace( ns )
             ? ns
-            : "test";
+            : AerospikeMigrationOptions.DefaultNamespace;
+
+        var image = context.ProviderOptions != null
+            && context.ProviderOptions.TryGetValue( "image", out var imgOpt )
+            ? imgOpt
+            : null;
 
         // Parse the live connection string `host:port` for the operator's
         // cluster. Used for the squash generation context (which needs an
@@ -86,14 +91,26 @@ public sealed class AerospikeSquashProvider : ISquashProvider
             squashVersion: context.ToVersion,
             client: liveClient,
             @namespace: @namespace,
-            captureSnapshotAsync: ( req, ct ) => capture.CaptureAsync( req, @namespace, ct ) );
+            captureSnapshotAsync: ( req, ct ) => capture.CaptureAsync( req, image, ct ) );
 
-        var canonicalizer = new AerospikeSnapshotCanonicalizer();
-        var dataOpClassifier = new AerospikeDataOpClassifier();
-        var strategy = new InfoSnapshotStrategy( canonicalizer, dataOpClassifier );
-
-        return await strategy.GenerateAsync( ctx, context.Descriptors, context.Options )
+        var result = await new InfoSnapshotStrategy()
+            .GenerateAsync( ctx, context.Descriptors, context.Options, cancellationToken )
             .ConfigureAwait( false );
+
+        if ( result is not SquashGenerationResult.Generated generated || context.Options?.SkipVerifyForTestingOnly == true )
+            return result;
+
+        // The verifier runs the original migrations again, so a migration that builds something
+        // different each time is caught too.
+        var verifier = new AerospikeSquashVerifier
+        {
+            CaptureFromGeneratedAsync = ( squash, ct ) => capture.CaptureFromGeneratedAsync( squash, image, ct )
+        };
+        var verification = await verifier.VerifyAsync( ctx, generated, cancellationToken ).ConfigureAwait( false );
+
+        return verification is VerificationResult.Failed failed
+            ? new SquashGenerationResult.Failed( $"{failed.Detail}\n{failed.DiffSummary}".TrimEnd(), failed.Cause )
+            : generated;
     }
 
     public IReadOnlyList<MigrationSourceVerdict> ScanSource( string sourceDirectory )
@@ -114,7 +131,7 @@ public sealed class AerospikeSquashProvider : ISquashProvider
             .ToArray();
     }
 
-    public async Task<long> ProbeLastAppliedVersionAsync(
+    public Task<long> ProbeLastAppliedVersionAsync(
         string liveConnectionString,
         IReadOnlyDictionary<string, string> providerOptions,
         CancellationToken cancellationToken )
@@ -138,53 +155,26 @@ public sealed class AerospikeSquashProvider : ISquashProvider
 
         using var client = new AerospikeClient( host, port );
 
-        // Aerospike: scan the migration set and extract the highest version
-        // encoded in the record id. The record id convention is
-        // `record.<version>.<name>` per DefaultMigrationConventions; we
-        // parse the leading numeric token after "record.".
-        var scanPolicy = new ScanPolicy
-        {
-            includeBinData = false  // record id is the digest's PK; we only need keys
-        };
-
+        // The server keeps a digest of the key and not the id, `record.<version>.<name>`, so read the
+        // id from its bin.
         long highest = 0;
-
-        // Aerospike's ScanAll is listener-shaped (no native CT). Bridge via
-        // a TaskCompletionSource the same way AerospikeRecordStore.IntersectWithSquashedAsync does.
-        var tcs = new TaskCompletionSource<bool>( TaskCreationOptions.RunContinuationsAsynchronously );
         var maxLock = new object();
 
-        try
+        client.ScanAll( new ScanPolicy(), @namespace, migrationSet, ( _, record ) =>
         {
-            client.ScanAll( scanPolicy, @namespace, migrationSet, ( key, record ) =>
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var parts = record.GetString( "Name" )?.Split( '.' );
+            if ( parts is not ["record", var number, ..] || !long.TryParse( number, out var version ) )
+                return;
+
+            lock ( maxLock )
             {
-                var userKey = key.userKey?.ToString();
-                if ( string.IsNullOrEmpty( userKey ) ) return;
-                if ( !userKey.StartsWith( "record.", StringComparison.Ordinal ) ) return;
-                var afterPrefix = userKey.Substring( "record.".Length );
-                var dot = afterPrefix.IndexOf( '.' );
-                if ( dot <= 0 ) return;
-                if ( !long.TryParse( afterPrefix.Substring( 0, dot ), out var version ) ) return;
+                if ( version > highest ) highest = version;
+            }
+        }, "Name" );
 
-                lock ( maxLock )
-                {
-                    if ( version > highest ) highest = version;
-                }
-            } );
-            tcs.TrySetResult( true );
-        }
-        catch ( AerospikeException ex ) when ( ex.Result == ResultCode.INVALID_NAMESPACE )
-        {
-            // namespace doesn't exist on this cluster -- treat as empty
-            return 0;
-        }
-        catch ( Exception ex )
-        {
-            tcs.TrySetException( ex );
-        }
-
-        await tcs.Task.ConfigureAwait( false );
-        return highest;
+        return Task.FromResult( highest );
     }
 
     private static void ParseHostPort( string connection, int defaultPort, out string host, out int port )
@@ -215,16 +205,13 @@ public sealed class AerospikeSquashProvider : ISquashProvider
     {
         ArgumentNullException.ThrowIfNull( host );
 
-        var ctx = new MigrationHostContext( $"{aerospikeHost}:{aerospikePort}" )
-        {
-            OverrideOptions = opts => opts.ToVersion = upToVersion
-        };
+        var ctx = new MigrationHostContext( $"{aerospikeHost}:{aerospikePort}" );
 
         var serviceProvider = await host.ConfigureAsync( ctx, cancellationToken ).ConfigureAwait( false );
         try
         {
-            var runner = serviceProvider.GetRequiredService<AerospikeMigrationRunner>();
-            await runner.RunAsync( cancellationToken ).ConfigureAwait( false );
+            SquashSnapshot.StopAt( serviceProvider.GetRequiredService<AerospikeMigrationOptions>(), upToVersion );
+            await serviceProvider.GetRequiredService<AerospikeMigrationRunner>().RunAsync( cancellationToken ).ConfigureAwait( false );
         }
         finally
         {
