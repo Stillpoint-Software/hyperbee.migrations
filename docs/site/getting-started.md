@@ -24,7 +24,7 @@ dotnet add package Hyperbee.Migrations.Providers.Postgres
 dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 
-You only need the package for the provider you are using. For AWS Managed OpenSearch (SigV4 request signing), also reference the optional `Hyperbee.Migrations.Providers.OpenSearch.Aws` extension package.
+You only need the package for the provider you are using. The Postgres package also works with [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb). For AWS Managed OpenSearch (SigV4 request signing), also reference the optional `Hyperbee.Migrations.Providers.OpenSearch.Aws` extension package.
 
 ## Create Your First Migration
 

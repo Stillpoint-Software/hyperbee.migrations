@@ -2,14 +2,14 @@
 layout: default
 title: PostgreSQL Provider
 nav_label: PostgreSQL
-description: "Run versioned PostgreSQL migrations from .NET: install the package, register Npgsql, and write your first SQL and C# migrations."
+description: "Run versioned PostgreSQL, CockroachDB, and YugabyteDB migrations from .NET: install the package, register Npgsql, and write your first SQL and C# migrations."
 section: Providers
 nav_order: 5
 ---
 
 # PostgreSQL Provider
 
-The PostgreSQL provider runs plain `.sql` files, or C# code that uses Npgsql. A migration and its ledger record share one transaction, so a failed migration leaves nothing behind.
+The PostgreSQL provider runs plain `.sql` files, or C# code that uses Npgsql. On PostgreSQL, a migration and its ledger record share one transaction, so a failed migration leaves nothing behind.
 
 ## Install
 
@@ -17,7 +17,7 @@ The PostgreSQL provider runs plain `.sql` files, or C# code that uses Npgsql. A 
 dotnet add package Hyperbee.Migrations.Providers.Postgres
 ```
 
-It works with PostgreSQL 14 and later. The package brings Npgsql with it.
+It works with PostgreSQL 14 and later, and with [CockroachDB and YugabyteDB](#cockroachdb-and-yugabytedb). The package brings Npgsql with it.
 
 ## Register
 
@@ -137,6 +137,20 @@ SELECT record_id, run_on FROM migration.ledger ORDER BY run_on;
 ```
 
 To run migrations as a separate deployment step, use the [standalone runner](postgresql/reference.html#standalone-runner).
+
+## CockroachDB and YugabyteDB
+
+Both speak the PostgreSQL protocol, so you use this same package and the same registration. Every pull request is tested against both.
+
+**The difference is what happens when a migration fails.** PostgreSQL rolls the whole migration back. These two do not reliably roll back DDL such as `CREATE TABLE`, so the provider does not run your migration in a transaction there. Instead:
+
+- The runner marks the migration as in progress before it starts, and removes the mark when it succeeds.
+- If the migration fails, its earlier statements may stay in the database, and the next run stops with `MigrationInterruptedException`. See [how to recover](troubleshooting.html#symptom-migrationinterruptedexception).
+- **Write scripts that can run twice.** Use `IF NOT EXISTS` and `ON CONFLICT DO NOTHING`, and keep each migration small.
+
+One more limit: **on YugabyteDB, DDL in one session can make DDL in another fail** with error `40001`. The provider retries its own setup, but not your migrations. Avoid other schema changes while migrations run.
+
+The squash command works on both. See [Squash on CockroachDB and YugabyteDB](postgresql/squash.html#cockroachdb-and-yugabytedb).
 
 ## Next steps
 

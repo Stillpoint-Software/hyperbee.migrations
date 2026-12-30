@@ -101,9 +101,25 @@ public class MigrationRunner
             .ConfigureAwait( false );
         var defaultApplyMode = appliedAtStart.Count == 0 ? MigrationApplyMode.Fresh : MigrationApplyMode.PartialCatchUp;
 
+        // The migrations up to and including ToVersion, in the direction of the run. Selected here,
+        // because the loop skips applied migrations and so may never reach ToVersion itself.
+        var selected = migrations.Where( x => IsInRange( x.Attribute!.Version ) ).ToList();
+
+        // Says why these do not run. Without this line, a ToVersion that someone forgot looks like
+        // a run with nothing to do.
+        var heldBack = migrations.Count( x =>
+            !IsInRange( x.Attribute!.Version ) && !IsDone( x.Attribute, recordIdByVersion[x.Attribute.Version], appliedAtStart ) );
+
+        if ( heldBack > 0 )
+        {
+            _logger.LogInformation(
+                "ToVersion is {toVersion}. {heldBack} {direction} migration(s) beyond it will not run.",
+                _options.ToVersion, heldBack, direction );
+        }
+
         // Fail before any work, and before the scan below, when a migration that this
         // run would execute names a lifecycle method that the runner cannot call.
-        ValidateLifecycleMethods( migrations, recordIdByVersion, appliedAtStart );
+        ValidateLifecycleMethods( selected, recordIdByVersion, appliedAtStart );
 
         // ADR-0027 Tier 1 — interruption pre-scan. A leftover in-flight sentinel
         // means a migration body started on a prior invocation but never wrote its
@@ -118,7 +134,7 @@ public class MigrationRunner
         var stopwatch = Stopwatch.StartNew();
 
         var runCount = 0;
-        foreach ( var descriptor in migrations )
+        foreach ( var descriptor in selected )
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -212,7 +228,6 @@ public class MigrationRunner
                     }
 
                     runCount++;
-                    if ( version == _options.ToVersion ) break;
                     continue;
                 }
 
@@ -232,7 +247,6 @@ public class MigrationRunner
                 await DeleteSentinelAsync( recordId ).ConfigureAwait( false );
 
                 runCount++;
-                if ( version == _options.ToVersion ) break;
                 continue;
             }
 
@@ -334,9 +348,6 @@ public class MigrationRunner
             runCount++;
 
             _logger.LogInformation( "[{version}] {name}: {direction} migration completed", version, name, direction );
-
-            if ( version == _options.ToVersion )
-                break;
         }
 
         stopwatch.Stop();
@@ -501,6 +512,17 @@ public class MigrationRunner
                 $"Squash ledger write for `{recordId}` failed: an existing row's checksum does not match. " +
                 "This indicates a definition drift — the squash type's checksum has changed since the row was first written. " +
                 "Investigate the migration source vs. the ledger row before proceeding." );
+    }
+
+    private bool IsInRange( long version ) =>
+        _options.ToVersion == 0 || (_options.Direction == Direction.Up ? version <= _options.ToVersion : version >= _options.ToVersion);
+
+    // Nothing left to do for this migration in the direction of the run. An Up cron migration is never done.
+    private bool IsDone( MigrationAttribute attribute, string recordId, ReadOnlyIdSet appliedAtStart )
+    {
+        var isUp = _options.Direction == Direction.Up;
+
+        return !(isUp && !string.IsNullOrEmpty( attribute.Cron )) && appliedAtStart.Contains( recordId ) == isUp;
     }
 
     private static IEnumerable<MigrationDescriptor> DiscoverMigrations( MigrationOptions options )
@@ -808,7 +830,7 @@ public class MigrationRunner
 
     // StartMethod and StopMethod are strings, so the compiler cannot check them. A name that
     // cannot be called reads as "not ready" or "not done", which would repeat without end.
-    // Checks only the migrations that this run would execute, with the same skip and stop
+    // Checks only the migrations that this run would execute, with the same skip
     // conditions as the run loop, so an applied migration never blocks a run.
     private void ValidateLifecycleMethods(
         IEnumerable<MigrationDescriptor> migrations,
@@ -822,7 +844,7 @@ public class MigrationRunner
             var version = attribute!.Version;
             var isCron = !string.IsNullOrEmpty( attribute.Cron );
 
-            if ( !(isUp && isCron) && appliedAtStart.Contains( recordIdByVersion[version] ) == isUp )
+            if ( IsDone( attribute, recordIdByVersion[version], appliedAtStart ) )
                 continue;
 
             // cron migrations, squashes, and IContinuousMigration never use the names
@@ -836,9 +858,6 @@ public class MigrationRunner
                 ValidateLifecycleMethod( type, attribute, nameof( MigrationAttribute.StartMethod ), attribute.StartMethod );
                 ValidateLifecycleMethod( type, attribute, nameof( MigrationAttribute.StopMethod ), attribute.StopMethod );
             }
-
-            if ( version == _options.ToVersion )
-                break;
         }
     }
 

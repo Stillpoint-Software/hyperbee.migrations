@@ -56,7 +56,8 @@ public sealed class PostgresSquashProvider : ISquashProvider
                     upTo,
                     ct ).ConfigureAwait( false );
             },
-            provisioner: _provisioner );
+            provisioner: _provisioner,
+            image: context.ProviderOptions?.GetValueOrDefault( "image" ) );
 
         // Use NpgsqlDataSourceBuilder so credentials in the connection string
         // (Username/Password) are honored end-to-end through SCRAM-SHA-256

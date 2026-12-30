@@ -13,6 +13,8 @@ A squash replaces a range of old migrations with one migration that creates the 
 
 ## Before you start
 
+These steps also work on [CockroachDB and YugabyteDB](#cockroachdb-and-yugabytedb), with a few differences.
+
 Add the squash package to the project that contains your migrations:
 
 ```shell
@@ -132,6 +134,15 @@ public class Squash_3000( PostgresResourceRunner<Squash_3000> runner ) : Migrati
 The file belongs in `Resources/3001-Squash_3000/Squash_3000.sql`. A database that already has every version in `Replaces` records the squash without running it.
 
 You can delete the original migrations once every environment has applied the squash. See [Remove the originals](../squashing-migrations.html#5-remove-the-originals).
+
+## CockroachDB and YugabyteDB
+
+The command is the same, also `--provider postgres`. It sees which database it is connected to, and uses containers of that database.
+
+- **A squash fits one database and release.** One for CockroachDB 26.4 does not fit PostgreSQL, YugabyteDB, or CockroachDB 26.3.
+- **CockroachDB:** the containers run the version of your server. The schema comes from `SHOW CREATE`, because there is no `pg_dump`.
+- **YugabyteDB:** the containers run `yugabytedb/yugabyte:2025.2.9.1-b3`. For another release, name its image: `--provider-option image=yugabytedb/yugabyte:<tag>`. The command stops if the release does not match your server.
+- **The first run is slower,** because it downloads the image and starts up to four containers.
 
 ## See also
 
