@@ -50,13 +50,28 @@ public sealed class OpenSearchStatementParser
 
     // .Eof() anchors the top-level parser so that any unconsumed trailing
     // tokens are reported as a parse error rather than silently dropped.
-    // Without it, e.g. `CREATE INDEX users NO WAIT` would succeed as the
-    // prefix `CREATE INDEX users` with trailing garbage, defeating R-12's
-    // requirement that bare `NO WAIT` (without parens + justification)
-    // fail at parse time.
-    private static readonly Parser<StatementAst> ParlotParser = BuildParser().Eof();
+    private static readonly Parser<StatementAst> StrictParser = BuildParser( requireJustification: true ).Eof();
+    private static readonly Parser<StatementAst> LenientParser = BuildParser( requireJustification: false ).Eof();
 
-    private static Parser<StatementAst> BuildParser()
+    // What the logs show for an UNSAFE or NO WAIT that stands alone.
+    internal const string NoJustification = "no reason given";
+
+    private readonly Parser<StatementAst> _parser;
+
+    /// <summary>Creates a parser that requires a justification for <c>UNSAFE</c> and <c>NO WAIT</c>.</summary>
+    public OpenSearchStatementParser()
+        : this( requireJustification: true )
+    {
+    }
+
+    /// <param name="requireJustification">
+    /// Whether <c>UNSAFE</c> and <c>NO WAIT</c> must have a justification. See
+    /// <see cref="OpenSearchMigrationOptions.RequireUnsafeJustification"/>.
+    /// </param>
+    public OpenSearchStatementParser( bool requireJustification ) =>
+        _parser = requireJustification ? StrictParser : LenientParser;
+
+    private static Parser<StatementAst> BuildParser( bool requireJustification )
     {
         // keywords (case-insensitive)
 
@@ -185,7 +200,7 @@ public sealed class OpenSearchStatementParser
         var bodyRef = OneOf( siblingBodyRef, fileBodyRef );
 
         // Quoted-string parser shared by UNSAFE and NO WAIT modifiers.
-        // Both require a non-empty justification.
+        // An empty justification is an error in either mode.
         var quotedString = Between(
             Terms.Char( '"' ),
             Terms.Pattern( static c => c != '"' ),
@@ -198,24 +213,23 @@ public sealed class OpenSearchStatementParser
             return s;
         } );
 
+        // ("<reason>"), which can be left out unless RequireUnsafeJustification is on.
+        var justification = ZeroOrOneOrDefault( Between( Terms.Char( '(' ), quotedString, Terms.Char( ')' ) ) )
+            .Then( x => x ?? (requireJustification
+                ? throw new InvalidOperationException( "UNSAFE and NO WAIT need a justification, such as NO WAIT(\"<reason>\")." )
+                : NoJustification) );
+
         // R-18 / REINDEX UNSAFE("<reason>") modifier — opt out of the
-        // op_type:create safe-default. Bare `UNSAFE` (no parentheses) fails
-        // at parse time.
-        var unsafeWithJustification = unsafeKw
-            .SkipAnd( Terms.Char( '(' ) )
-            .SkipAnd( quotedString )
-            .AndSkip( Terms.Char( ')' ) );
+        // op_type:create safe-default.
+        var @unsafe = unsafeKw.SkipAnd( justification );
 
         // R-12 — NO WAIT("<reason>") modifier on mutating verbs. Same shape
-        // as UNSAFE: non-empty justification, bare `NO WAIT` fails. Author
-        // intent surfaces as the AST's NoWaitJustification; the dispatcher
-        // emits a structured WARN log on use under PerStatement and a
-        // DEBUG note under PerMigration.
-        var noWaitWithJustification = no
+        // as UNSAFE. Author intent surfaces as the AST's NoWaitJustification;
+        // the dispatcher emits a structured WARN log on use under PerStatement
+        // and a DEBUG note under PerMigration.
+        var noWait = no
             .AndSkip( wait )
-            .AndSkip( Terms.Char( '(' ) )
-            .SkipAnd( quotedString )
-            .AndSkip( Terms.Char( ')' ) );
+            .SkipAnd( justification );
 
         // CREATE INDEX <name> [IF NOT EXISTS] [WITH BODY $body] [NO WAIT("<reason>")]
         // IF NOT EXISTS comes BEFORE WITH BODY in canonical form
@@ -227,7 +241,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( identifier )
             .And( ZeroOrOneOrDefault( ifNotExists ) )
             .And( ZeroOrOneOrDefault( bodyRef ) )
-            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWait ) )
             .Then( static x => (StatementAst) new CreateIndexAst(
                 IndexName: x.Item1,
                 IfNotExists: x.Item2,
@@ -240,13 +254,13 @@ public sealed class OpenSearchStatementParser
         // (UNSAFE / NO WAIT modifiers shared from above.)
 
         var reindexCore = reindex
-            .SkipAnd( ZeroOrOneOrDefault( unsafeWithJustification ) )
+            .SkipAnd( ZeroOrOneOrDefault( @unsafe ) )
             .AndSkip( from )
             .And( identifier )
             .AndSkip( to )
             .And( identifier )
             .And( ZeroOrOneOrDefault( bodyRef ) )
-            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWait ) )
             .Then( static x =>
             {
                 var unsafeReason = x.Item1; // null if not present
@@ -299,7 +313,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( identifier )
             .And( ZeroOrOneOrDefault( closeFlag ) )
             .And( ZeroOrOneOrDefault( bodyRef ) )
-            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWait ) )
             .Then( static x => (StatementAst) new UpdateSettingsAst(
                 IndexName: x.Item1,
                 Close: x.Item2,
@@ -374,7 +388,7 @@ public sealed class OpenSearchStatementParser
             .And( identifier )           // old index
             .AndSkip( to )
             .And( identifier )           // new index
-            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWait ) )
             .Then( static x => (StatementAst) new AliasSwapAst(
                 Alias: x.Item1,
                 OldIndex: x.Item2,
@@ -490,7 +504,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( identifier )
             .AndSkip( to )
             .And( indexPattern )
-            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWait ) )
             .Then( static x => (StatementAst) new ApplyPolicyAst(
                 PolicyId: x.Item1,
                 IndexPattern: x.Item2,
@@ -523,7 +537,7 @@ public sealed class OpenSearchStatementParser
             .SkipAnd( from )
             .SkipAnd( index )
             .SkipAnd( indexPattern )
-            .And( ZeroOrOneOrDefault( noWaitWithJustification ) )
+            .And( ZeroOrOneOrDefault( noWait ) )
             .Then( static x => (StatementAst) new DetachPolicyAst(
                 IndexPattern: x.Item1,
                 NoWaitJustification: x.Item2
@@ -712,7 +726,7 @@ public sealed class OpenSearchStatementParser
 
         try
         {
-            if ( !ParlotParser.TryParse( statement, out var result, out var error ) )
+            if ( !_parser.TryParse( statement, out var result, out var error ) )
             {
                 var hint = error?.Message ?? "no recognized verb prefix";
                 throw new OpenSearchParseException(

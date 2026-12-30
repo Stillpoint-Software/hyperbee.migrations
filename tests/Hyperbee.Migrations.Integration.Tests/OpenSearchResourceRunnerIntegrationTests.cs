@@ -7,7 +7,11 @@ using Hyperbee.Migrations.Providers.OpenSearch.Internal.Dispatch;
 using Hyperbee.Migrations.Providers.OpenSearch.Internal.Grammar;
 using Hyperbee.Migrations.Providers.OpenSearch.Internal.Middleware;
 using Hyperbee.Migrations.Providers.OpenSearch.Resources;
+using Hyperbee.Migrations.Providers.Sqlite;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenSearch.Client;
 using OpenSearch.Net;
 
 namespace Hyperbee.Migrations.Integration.Tests;
@@ -153,6 +157,77 @@ public class OpenSearchResourceRunnerIntegrationTests
 
     [TestMethod]
     [TestCategory( "OpenSearch" )]
+    public async Task RunStatementsFromJsonAsync_ModifiersWithoutJustification_FollowTheOption()
+    {
+        var json = $$"""
+            {
+              "statements": [
+                { "statement": "CREATE INDEX {{_indexName}} NO WAIT" },
+                { "statement": "REINDEX UNSAFE FROM {{_indexName}} TO {{_indexName}}-copy NO WAIT" }
+              ]
+            }
+            """;
+
+        await Assert.ThrowsExactlyAsync<OpenSearchParseException>( () => RunnerFor( requireJustification: true ).RunStatementsFromJsonAsync( json ) );
+        Assert.IsFalse( await IndexExistsAsync() );
+
+        await RunnerFor( requireJustification: false ).RunStatementsFromJsonAsync( json );
+        Assert.IsTrue( await IndexExistsAsync() );
+
+        await OpenSearchTestContainer.LowLevelClient.Indices.DeleteAsync<StringResponse>( $"{_indexName}-copy" );
+
+        async Task<bool> IndexExistsAsync() =>
+            (await OpenSearchTestContainer.LowLevelClient.Indices.ExistsAsync<StringResponse>( _indexName )).HttpStatusCode == 200;
+
+        // The parser comes from the service collection, as it does for a migration.
+        static OpenSearchResourceRunner<DummyMigration> RunnerFor( bool requireJustification )
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton<IConfiguration>( new ConfigurationBuilder().Build() );
+            services.AddSingleton<IOpenSearchClient>( OpenSearchTestContainer.Client );
+            services.AddOpenSearchMigrations( x => x.RequireUnsafeJustification = requireJustification );
+
+            return services.BuildServiceProvider().GetRequiredService<OpenSearchResourceRunner<DummyMigration>>();
+        }
+    }
+
+    [TestMethod]
+    [TestCategory( "OpenSearch" )]
+    public async Task Script_RunsInAnApplicationThatAlsoHasAnotherProvider()
+    {
+        var slug = Guid.NewGuid().ToString( "n" );
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>( new ConfigurationBuilder().Build() );
+        services.AddSingleton<IOpenSearchClient>( OpenSearchTestContainer.Client );
+        services.AddSqliteConnection( "Data Source=:memory:" );
+        services.AddSqliteMigrations();
+        services.AddOpenSearchMigrations( opts =>
+        {
+            opts.LedgerIndex = $"ledger-{slug}";
+            opts.LockIndex = $"lock-{slug}";
+            opts.Profiles = [OpenSearchBesideSqlite.Profile];
+            opts.Assemblies = [typeof( OpenSearchBesideSqlite ).Assembly];
+        } );
+        await using var provider = services.BuildServiceProvider();
+
+        var indices = OpenSearchTestContainer.LowLevelClient.Indices;
+        try
+        {
+            await provider.GetRequiredService<OpenSearchMigrationRunner>().RunAsync();
+
+            Assert.AreEqual( 200, (await indices.ExistsAsync<StringResponse>( "beside-sqlite" )).HttpStatusCode );
+        }
+        finally
+        {
+            foreach ( var index in (string[]) ["beside-sqlite", $"ledger-{slug}", $"lock-{slug}"] )
+                await indices.DeleteAsync<StringResponse>( index );
+        }
+    }
+
+    [TestMethod]
+    [TestCategory( "OpenSearch" )]
     [TestCategory( "Phase1" )]
     public async Task RunStatementsFromJsonAsync_FailedStatement_ThrowsMigrationExceptionWithContext()
     {
@@ -195,5 +270,14 @@ public class OpenSearchResourceRunnerIntegrationTests
         StringAssert.Contains( ex.Message, "myBody" );
         StringAssert.Contains( ex.Message, "sibling property" );
     }
+}
+
+[Migration( 9302, null, null, true, Profile )]
+public class OpenSearchBesideSqlite( OpenSearchResourceRunner<OpenSearchBesideSqlite> runner ) : Migration
+{
+    public const string Profile = "opensearch-beside-sqlite";
+
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "statements.pql", cancellationToken );
 }
 #endif

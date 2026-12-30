@@ -25,7 +25,7 @@ public class CouchbaseMigrationContainer
         return image;
     }
 
-    public static async Task<IContainer> BuildMigrationsAsync( string connectionString, INetwork network, IFutureDockerImage image = null )
+    public static async Task<IContainer> BuildMigrationsAsync( string connectionString, INetwork network, IFutureDockerImage image = null, bool locking = true )
     {
         image ??= await BuildMigrationImageAsync();
 
@@ -36,7 +36,7 @@ public class CouchbaseMigrationContainer
             .WithEnvironment( "Couchbase__UserName", CouchbaseBuilder.DefaultUsername )
             .WithEnvironment( "Couchbase__Password", CouchbaseBuilder.DefaultPassword )
             .WithEnvironment( "Migrations__FromPaths__0", "./Hyperbee.Migrations.Couchbase.Samples.dll" )
-            .WithEnvironment( "Migrations__Lock__Enabled", "true" )
+            .WithEnvironment( "Migrations__Lock__Enabled", locking ? "true" : "false" )
             .WithEnvironment( "Migrations__ClusterReadyTimeout", "00:02:00" ) // 2 minute timeout for testing
             .WithCreateParameterModifier( p => p.HostConfig.LogConfig = new Docker.DotNet.Models.LogConfig
             {
