@@ -11,6 +11,15 @@ public class CouchbaseStatementParserTests
     // CREATE INDEX
 
     [TestMethod]
+    public void Should_refuse_an_unknown_bucket_setting()
+    {
+        var parser = new StatementParser();
+
+        Assert.ThrowsExactly<NotSupportedException>( () => parser.ParseStatement( """CREATE BUCKET `b` RAMQUOTA 100 WITH {"other":1}""" ) );
+        Assert.ThrowsExactly<NotSupportedException>( () => parser.ParseStatement( """CREATE BUCKET `b` WITH {"evictionPolicy":"other"}""" ) );
+    }
+
+    [TestMethod]
     public void Should_parse_create_index()
     {
         var result = _parser.ParseStatement( "CREATE INDEX idx_email ON bucket.scope.collection(email)" );

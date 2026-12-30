@@ -8,30 +8,11 @@ using NSubstitute;
 
 namespace Hyperbee.Migrations.Squash.Tests;
 
-// Phase 4 Task 4.6: CouchbaseSquashVerifier unit coverage.
-//
-// Structurally near-copy-paste from MongoDB Task 3.6 + OpenSearch Task 2.6
-// + Aerospike Task 1.6 -- fourth verifier of identical shape. Tests confirm
-// the pattern holds for the fourth provider.
-
 [TestClass]
 public class CouchbaseSquashVerifierTests
 {
-    private const string SnapshotBlob = """
-        [buckets]
-        {"myapp": {"bucketType": "membase", "ramQuotaMB": 256}}
-
-        [indexes]
-        {"myapp/_default/_default/idx_email": {"name": "idx_email", "keyspace_id": "myapp"}}
-        """;
-
-    private const string DivergentSnapshotBlob = """
-        [buckets]
-        {"myapp": {"bucketType": "membase", "ramQuotaMB": 256}}
-
-        [indexes]
-        {"myapp/_default/_default/idx_phone": {"name": "idx_phone", "keyspace_id": "myapp"}}
-        """;
+    private static readonly string[] Snapshot = ["create bucket", "create index idx_email"];
+    private static readonly string[] DivergentSnapshot = ["create bucket", "create index idx_phone"];
 
     private static CouchbaseTopologySignature SyntheticTopology() => new()
     {
@@ -46,7 +27,7 @@ public class CouchbaseSquashVerifierTests
         MemoryQuotaMB = 256
     };
 
-    private static CouchbaseSquashGenerationContext MakeContext( string captureBlob = SnapshotBlob )
+    private static CouchbaseSquashGenerationContext MakeContext( string[] statements = null )
     {
         var cluster = Substitute.For<ICluster>();
         var restApi = Substitute.For<ICouchbaseRestApiService>();
@@ -57,7 +38,7 @@ public class CouchbaseSquashVerifierTests
             cluster: cluster,
             restApi: restApi,
             bucketName: "myapp",
-            captureSnapshotAsync: ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( captureBlob ) ) );
+            captureSnapshotAsync: ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( statements ?? Snapshot ) ) );
     }
 
     private static SquashGenerationResult.Generated MakeGenerated(
@@ -66,7 +47,7 @@ public class CouchbaseSquashVerifierTests
     {
         return new SquashGenerationResult.Generated(
             Content: content,
-            Kind: ContentKind.CanonicalJson,
+            Kind: ContentKind.SqlText,
             Encoding: ContentEncoding.Utf8,
             Replaces: replaces ?? new long[] { 1000, 2000 },
             Diagnostics: Array.Empty<string>(),
@@ -74,16 +55,9 @@ public class CouchbaseSquashVerifierTests
     }
 
     [TestMethod]
-    public void Constructor_NullCanonicalizer_Throws()
-    {
-        Action act = () => new CouchbaseSquashVerifier( null );
-        act.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-    }
-
-    [TestMethod]
     public async Task VerifyAsync_MissingCaptureDelegate_ReturnsFailed()
     {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() );
+        var verifier = new CouchbaseSquashVerifier();
 
         var result = await verifier.VerifyAsync( MakeContext(), MakeGenerated() );
 
@@ -94,9 +68,9 @@ public class CouchbaseSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_NullGenerated_ReturnsFailed()
     {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
+        var verifier = new CouchbaseSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
         var result = await verifier.VerifyAsync( MakeContext(), generated: null );
@@ -108,9 +82,9 @@ public class CouchbaseSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_EmptyReplaces_ReturnsFailed()
     {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
+        var verifier = new CouchbaseSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
         var result = await verifier.VerifyAsync( MakeContext(), MakeGenerated( replaces: Array.Empty<long>() ) );
@@ -122,12 +96,12 @@ public class CouchbaseSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_MatchingSnapshots_ReturnsSuccess()
     {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
+        var verifier = new CouchbaseSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Success>();
         var success = (VerificationResult.Success) result;
@@ -138,12 +112,12 @@ public class CouchbaseSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_DivergentSnapshots_ReturnsFailedWithDiff()
     {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
+        var verifier = new CouchbaseSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( DivergentSnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( DivergentSnapshot ) )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Failed>();
         var failed = (VerificationResult.Failed) result;
@@ -154,47 +128,14 @@ public class CouchbaseSquashVerifierTests
     }
 
     [TestMethod]
-    public async Task VerifyAsync_EphemeralDifferenceOnly_ReturnsSuccess()
-    {
-        // Two captures whose ONLY difference is in ephemeral fields
-        // (id, docCount) must canonicalize identically -> Success. Critical
-        // for verification rounds where the A and B containers have
-        // different server-generated index ids and runtime stats.
-        const string blobA = """
-            [buckets]
-            {"myapp": {"bucketType": "membase", "docCount": 1, "ramQuotaMB": 256}}
-
-            [indexes]
-            {"myapp/_default/_default/idx_email": {"id": "id-aaa", "name": "idx_email", "keyspace_id": "myapp", "state": "online"}}
-            """;
-
-        const string blobB = """
-            [buckets]
-            {"myapp": {"bucketType": "membase", "docCount": 999999, "ramQuotaMB": 256}}
-
-            [indexes]
-            {"myapp/_default/_default/idx_email": {"id": "id-bbb", "name": "idx_email", "keyspace_id": "myapp", "state": "online"}}
-            """;
-
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
-        {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( blobB ) )
-        };
-
-        var result = await verifier.VerifyAsync( MakeContext( blobA ), MakeGenerated() );
-
-        result.Should().BeOfType<VerificationResult.Success>();
-    }
-
-    [TestMethod]
     public async Task VerifyAsync_CaptureThrows_ReturnsFailedWithCause()
     {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
+        var verifier = new CouchbaseSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => throw new InvalidOperationException( "container exploded" )
+            CaptureFromGeneratedAsync = ( _, _ ) => throw new InvalidOperationException( "container exploded" )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Failed>();
         var failed = (VerificationResult.Failed) result;
@@ -208,12 +149,12 @@ public class CouchbaseSquashVerifierTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
+        var verifier = new CouchbaseSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, ct ) =>
+            CaptureFromGeneratedAsync = ( _, ct ) =>
             {
                 ct.ThrowIfCancellationRequested();
-                return Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( Snapshot ) );
             }
         };
 
@@ -226,7 +167,7 @@ public class CouchbaseSquashVerifierTests
             captureSnapshotAsync: ( _, ct ) =>
             {
                 ct.ThrowIfCancellationRequested();
-                return Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( Snapshot ) );
             } );
 
         Func<Task> act = async () => await verifier.VerifyAsync( ctx, MakeGenerated(), cts.Token );
