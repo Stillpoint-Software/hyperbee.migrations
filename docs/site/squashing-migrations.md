@@ -123,14 +123,15 @@ The CLI, using Postgres as the example:
    mid-range members).
 2. Captures the operator's live topology signature (server major +
    extensions + locale + encoding).
-3. Spins an ephemeral `postgres:<major>-alpine` container matching the
-   topology, applies the migrations through the upper bound via the
-   `IMigrationHost` discovered in the migration assembly's reference
-   closure, and runs `pg_dump --schema-only`.
-4. Canonicalizes the dump (strips preamble, normalizes line endings,
-   refuses `CREATE INDEX CONCURRENTLY`).
-5. Captures `pg_sequences` last-values for a deterministic `setval(...)`
-   post-block.
+3. Builds two databases in ephemeral `postgres:<major>-alpine` containers,
+   through the `IMigrationHost` in your migration assembly: one with the
+   migrations before the range, and one that also has the range. Dumps both
+   with `pg_dump --schema-only`.
+4. Writes the statements that the range added, and a `setval(...)` for each
+   sequence that it moved. A range that alters or drops something from an
+   earlier migration is refused, and so is `CREATE INDEX CONCURRENTLY`.
+5. Applies the result to a new database and compares it with the original
+   migrations. If they differ, the command fails and writes nothing.
 6. Emits three artifacts in `--output`:
    - `<name>.sql` -- the canonical squash content.
    - `<name>.metadata.json` -- sidecar metadata with topology, fleet versions, overrides, generation timestamp.
@@ -277,7 +278,7 @@ verification round, ledger-record shape, recovery semantics -- is identical.
 | SQLite | `sqlite_schema`, read from a temp-file database | `SchemaSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | Aerospike | `info("namespaces;sets;sindex")` per namespace | `InfoSnapshotStrategy` | AQL statement form (`ContentKind.SqlText`) |
 | OpenSearch | `_index_template` / `_component_template` / `_index/<n>/_mapping` + ISM policy GET | `RestStateDiffStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
-| MongoDB | `listCollections` + per-collection `Indexes.List` admin commands | `IntrospectionSnapshotStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
+| MongoDB | `listCollections` + per-collection `Indexes.List` admin commands | `IntrospectionSnapshotStrategy` | `RUN COMMAND` statements (`ContentKind.SqlText`) |
 | Couchbase | `system:keyspaces` + `system:indexes` (N1QL) + `/pools/default/buckets/<name>` (REST) | `HybridStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 
 Every provider generates squashes, and each one implements the same single

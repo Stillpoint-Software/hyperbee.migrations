@@ -7,5 +7,6 @@ public enum MongoStatementType
     CreateIndex,
     CreateUniqueIndex,
     DropIndex,
-    Insert
+    Insert,
+    RunCommand
 }

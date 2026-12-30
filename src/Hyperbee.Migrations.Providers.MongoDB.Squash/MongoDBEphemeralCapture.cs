@@ -1,4 +1,4 @@
-﻿using Hyperbee.Migrations.Providers.MongoDB.Squash;
+﻿using Hyperbee.Migrations.Providers.MongoDB.Resources;
 using Hyperbee.Migrations.Squash;
 using MongoDB.Driver;
 
@@ -23,9 +23,26 @@ public sealed class MongoDBEphemeralCapture : IAsyncDisposable
         _provisioner = provisioner ?? new MongoDBEphemeralProvisioner();
     }
 
-    public async Task<SnapshotCaptureResult> CaptureAsync(
+    /// <summary>Applies the migrations through a version and reads the structure.</summary>
+    public Task<SnapshotCaptureResult> CaptureAsync(
         SnapshotCaptureRequest request,
-        string databaseName,
+        string image,
+        CancellationToken cancellationToken ) =>
+        BuildAsync( request.UpToVersion, script: null, image, cancellationToken );
+
+    /// <summary>
+    /// Applies the migrations before the squashed range, then the generated squash, which is what
+    /// a new database does, and reads the structure.
+    /// </summary>
+    public Task<SnapshotCaptureResult> CaptureFromGeneratedAsync(
+        SquashGenerationResult.Generated generated,
+        string image,
+        CancellationToken cancellationToken ) =>
+        BuildAsync( generated.Replaces[0] - 1, generated.Content, image, cancellationToken );
+
+    private async Task<SnapshotCaptureResult> BuildAsync(
+        long upToVersion,
+        string script,
         string image,
         CancellationToken cancellationToken )
     {
@@ -33,17 +50,18 @@ public sealed class MongoDBEphemeralCapture : IAsyncDisposable
         if ( !string.IsNullOrWhiteSpace( image ) )
             hints["image"] = image;
 
-        await using var rawFixture = await _provisioner.ProvisionAsync( hints, cancellationToken )
+        await using var fixture = await _provisioner.ProvisionAsync( hints, cancellationToken )
             .ConfigureAwait( false );
 
-        await _applyMigrations( rawFixture.ConnectionString, request.UpToVersion, cancellationToken )
+        await _applyMigrations( fixture.ConnectionString, upToVersion, cancellationToken )
             .ConfigureAwait( false );
 
-        var client = new MongoClient( rawFixture.ConnectionString );
-        var blob = await MongoDBSnapshotCapture.CaptureAsync( client, databaseName, cancellationToken )
-            .ConfigureAwait( false );
+        var client = new MongoClient( fixture.ConnectionString );
 
-        return new SnapshotCaptureResult( blob );
+        if ( script != null )
+            await MongoDBStatementExecutor.RunScriptAsync( client, script, cancellationToken ).ConfigureAwait( false );
+
+        return new SnapshotCaptureResult( await MongoDBSnapshotCapture.CaptureAsync( client, cancellationToken ).ConfigureAwait( false ) );
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

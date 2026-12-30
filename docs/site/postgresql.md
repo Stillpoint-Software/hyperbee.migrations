@@ -199,7 +199,30 @@ Two rules follow from the shared transaction:
 
 ## Squash support
 
-The Postgres provider is the squash-codegen reference implementation. It ships `PgDumpSnapshotStrategy` with `pg_dump --schema-only` as the capture mechanism. The canonical output is `.sql` text with the pg_dump preamble + psql directives stripped; the splitter (`PostgresStatementSplitter`) handles dollar-quoted strings; the classifier recognizes all 30+ Postgres DDL kinds plus refuses `CREATE INDEX CONCURRENTLY` (incompatible with squash transactionality).
+`hyperbee-migrations squash --provider postgres` turns a range of migrations into one `.sql` file. The file holds:
+
+- **Only what the range adds.** A new database runs the migrations before the range first, then the squash. When the range starts at your first migration, the file holds the whole schema.
+- **The schema, as `pg_dump --schema-only` writes it,** and the position of each sequence that the range moved.
+- **Not the migration ledger.** The runner creates that.
+
+Before anything is written, the squash is applied to a new database, and the result must match the original migrations exactly. If it does not, the command fails and shows the difference.
+
+Run the file as one command from the squash migration:
+
+```csharp
+[Migration( 3001, Replaces = new long[] { 1000, 2000, 3000 } )]
+public class Squash_3001( PostgresResourceRunner<Squash_3001> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.SqlFromAsync( "Squash_3001.sql", cancellationToken );
+}
+```
+
+What to watch for:
+
+- **Rows are not carried over.** When a new database needs rows that the range inserted, insert them in a `[DataMigration]` after the squash.
+- **Changing an earlier object is refused.** If the range alters or drops something that an earlier migration created, start the range at or before that migration.
+- **`CREATE INDEX CONCURRENTLY` and functions with a `BEGIN ATOMIC` body are refused.**
 
 The Roslyn-based `PostgresMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations using `NpgsqlCommand` writes outside the structural DDL surface.
 
