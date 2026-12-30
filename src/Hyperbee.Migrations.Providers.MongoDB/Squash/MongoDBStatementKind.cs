@@ -13,5 +13,6 @@ public enum MongoDBStatementKind : byte
     CreateIndex,
     CreateUniqueIndex,
     DropIndex,
-    Insert
+    Insert,
+    RunCommand
 }
