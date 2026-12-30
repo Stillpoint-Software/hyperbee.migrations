@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Migrations for the integration tests that need a [ResourceLocation] attribute. It applies to a
+       whole assembly, and would move the scripts of the migrations in the test project. -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch\Hyperbee.Migrations.Providers.OpenSearch.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\couchbase-seed\order.json"
+                      LogicalName="Hyperbee.Migrations.Integration.Fixtures._9301_CouchbaseSeedMigration.seed.sales.orders.order.json" />
+    <EmbeddedResource Include="Resources\couchbase-seed\users.json"
+                      LogicalName="Hyperbee.Migrations.Integration.Fixtures._9301_CouchbaseSeedMigration.seed._default.users.json" />
+    <EmbeddedResource Include="Resources\opensearch-beside-sqlite\statements.pql"
+                      LogicalName="Hyperbee.Migrations.Integration.Fixtures._9302_OpenSearchBesideSqlite.statements.pql" />
+  </ItemGroup>
+</Project>

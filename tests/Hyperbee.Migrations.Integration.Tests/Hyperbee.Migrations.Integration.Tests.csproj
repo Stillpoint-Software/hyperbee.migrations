@@ -45,6 +45,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Hyperbee.Migrations.Integration.Fixtures\Hyperbee.Migrations.Integration.Fixtures.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Postgres\Hyperbee.Migrations.Providers.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Sqlite\Hyperbee.Migrations.Providers.Sqlite.csproj" />
@@ -96,11 +97,5 @@
     <EmbeddedResource Include="Resources\sleep.sql"
                       LogicalName="Hyperbee.Migrations.Integration.Tests._9201_PostgresTimeoutMigration.sleep.sql" />
     <EmbeddedResource Include="SqlServer\Resources\*\*.*" />
-    <EmbeddedResource Include="Resources\couchbase-seed\order.json"
-                      LogicalName="Hyperbee.Migrations.Integration.Tests._9301_CouchbaseSeedMigration.seed.sales.orders.order.json" />
-    <EmbeddedResource Include="Resources\couchbase-seed\users.json"
-                      LogicalName="Hyperbee.Migrations.Integration.Tests._9301_CouchbaseSeedMigration.seed._default.users.json" />
-    <EmbeddedResource Include="Resources\opensearch-beside-sqlite\statements.pql"
-                      LogicalName="Hyperbee.Migrations.Integration.Tests._9302_OpenSearchBesideSqlite.statements.pql" />
   </ItemGroup>
 </Project>
