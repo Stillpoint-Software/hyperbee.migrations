@@ -23,8 +23,7 @@ public sealed record SquashRequest
     public required string ConnectionString { get; init; }
 
     /// <summary>
-    /// Subsumed migration descriptors, ordered by version. The provider
-    /// hands these to its <see cref="ISquashStrategy.GenerateAsync"/>.
+    /// Subsumed migration descriptors, ordered by version.
     /// </summary>
     public required IReadOnlyList<MigrationDescriptor> Descriptors { get; init; }
 

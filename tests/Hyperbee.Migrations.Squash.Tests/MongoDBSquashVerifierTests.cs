@@ -71,34 +71,10 @@ public class MongoDBSquashVerifierTests
     }
 
     [TestMethod]
-    public void ProviderId_IsMongoDB()
-    {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() );
-        verifier.ProviderId.Should().Be( "mongodb" );
-    }
-
-    [TestMethod]
     public void Constructor_NullCanonicalizer_Throws()
     {
         Action act = () => new MongoDBSquashVerifier( null );
         act.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-    }
-
-    [TestMethod]
-    public async Task VerifyAsync_WrongContextType_ReturnsFailed()
-    {
-        var verifier = new MongoDBSquashVerifier( new MongoDBSnapshotCanonicalizer() )
-        {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
-        };
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "aerospike" );
-
-        var result = await verifier.VerifyAsync( wrongContext, MakeGenerated() );
-
-        result.Should().BeOfType<VerificationResult.Failed>()
-            .Which.Detail.Should().Contain( "MongoDBSquashGenerationContext" );
     }
 
     [TestMethod]

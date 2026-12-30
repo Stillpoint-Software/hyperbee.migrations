@@ -71,34 +71,10 @@ public class AerospikeSquashVerifierTests
     }
 
     [TestMethod]
-    public void ProviderId_IsAerospike()
-    {
-        var verifier = new AerospikeSquashVerifier( new AerospikeSnapshotCanonicalizer() );
-        verifier.ProviderId.Should().Be( "aerospike" );
-    }
-
-    [TestMethod]
     public void Constructor_NullCanonicalizer_Throws()
     {
         Action act = () => new AerospikeSquashVerifier( null! );
         act.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-    }
-
-    [TestMethod]
-    public async Task VerifyAsync_WrongContextType_ReturnsFailed()
-    {
-        var verifier = new AerospikeSquashVerifier( new AerospikeSnapshotCanonicalizer() )
-        {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
-        };
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "postgres" );
-
-        var result = await verifier.VerifyAsync( wrongContext, MakeGenerated() );
-
-        result.Should().BeOfType<VerificationResult.Failed>()
-            .Which.Detail.Should().Contain( "AerospikeSquashGenerationContext" );
     }
 
     [TestMethod]

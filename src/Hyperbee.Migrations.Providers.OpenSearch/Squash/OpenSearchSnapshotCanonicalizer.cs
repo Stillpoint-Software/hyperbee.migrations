@@ -2,7 +2,6 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
 
@@ -66,10 +65,8 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
 /// will follow the same rule: structure canonicalized, content opaque.
 /// </para>
 /// </remarks>
-public sealed class OpenSearchSnapshotCanonicalizer : ISnapshotCanonicalizer
+public sealed class OpenSearchSnapshotCanonicalizer
 {
-    public string ProviderId => OpenSearchTopologySignature.ProviderIdValue;
-
     // Ephemerals stripped at every nesting level inside any JSON body.
     //
     // The catalog matches Phase 0 Appendix C plus a small set of additions

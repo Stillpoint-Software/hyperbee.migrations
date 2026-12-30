@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using System.Text;
 using Hyperbee.Migrations.Providers.Aerospike.Parsers;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 
@@ -55,10 +54,8 @@ namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 /// canonicalizer does not parse a <c>[udfs]</c> section.
 /// </para>
 /// </remarks>
-public sealed class AerospikeSnapshotCanonicalizer : ISnapshotCanonicalizer
+public sealed class AerospikeSnapshotCanonicalizer
 {
-    public string ProviderId => AerospikeTopologySignature.ProviderIdValue;
-
     public string Canonicalize( string snapshot )
     {
         ArgumentNullException.ThrowIfNull( snapshot );

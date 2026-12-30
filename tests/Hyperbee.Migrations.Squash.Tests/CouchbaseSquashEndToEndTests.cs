@@ -211,35 +211,6 @@ public class CouchbaseSquashEndToEndTests
     }
 
     [TestMethod]
-    public async Task GenerateAsync_WrongContextType_ReturnsFailed()
-    {
-        var strategy = new HybridStrategy(
-            new CouchbaseSnapshotCanonicalizer(),
-            new CouchbaseDataOpClassifier() );
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "mongodb" );
-
-        var result = await strategy.GenerateAsync(
-            context: wrongContext,
-            descriptors: MakeDescriptors( 1000 ),
-            options: new SquashGenerationOptions() );
-
-        result.Should().BeOfType<SquashGenerationResult.Failed>()
-            .Which.Detail.Should().Contain( "CouchbaseSquashGenerationContext" );
-    }
-
-    [TestMethod]
-    public void Strategy_ProviderId_IsCouchbase()
-    {
-        var strategy = new HybridStrategy(
-            new CouchbaseSnapshotCanonicalizer(),
-            new CouchbaseDataOpClassifier() );
-
-        strategy.ProviderId.Should().Be( "couchbase" );
-    }
-
-    [TestMethod]
     public void Strategy_NullDependencies_Throw()
     {
         Action nullCanon = () => new HybridStrategy( null, new CouchbaseDataOpClassifier() );
@@ -257,7 +228,7 @@ public class CouchbaseSquashEndToEndTests
             new CouchbaseDataOpClassifier(),
             logger: null );
 
-        strategy.ProviderId.Should().Be( "couchbase" );
+        strategy.Should().NotBeNull();
     }
 
     // ---- Context validation ------------------------------------------------
@@ -290,10 +261,9 @@ public class CouchbaseSquashEndToEndTests
     }
 
     [TestMethod]
-    public void Context_ProviderId_IsCouchbase()
+    public void Context_ExposesConstructorArguments()
     {
         var ctx = MakeContext();
-        ctx.ProviderId.Should().Be( "couchbase" );
         ctx.SquashName.Should().Be( "Squash_2000" );
         ctx.SquashVersion.Should().Be( 2000 );
         ctx.BucketName.Should().Be( "myapp" );

@@ -1,11 +1,10 @@
 ﻿using System.Text;
 using System.Text.RegularExpressions;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 
 /// <summary>
-/// Postgres-flavored <see cref="ISnapshotCanonicalizer"/>. Normalizes
+/// Postgres snapshot canonicalizer. Normalizes
 /// <c>pg_dump --schema-only</c> output into a deterministic byte form for
 /// the C12 generation determinism gate (per ADR-0019).
 /// </summary>
@@ -26,10 +25,8 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 ///         but operator-authored migrations might leak in).</item>
 /// </list>
 /// </remarks>
-public sealed class PostgresSnapshotCanonicalizer : ISnapshotCanonicalizer
+public sealed class PostgresSnapshotCanonicalizer
 {
-    public string ProviderId => PostgresTopologySignature.ProviderIdValue;
-
     private static readonly Regex SetPreambleLine = new(
         @"^\s*(SET|RESET)\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled );
 
