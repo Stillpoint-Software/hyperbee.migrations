@@ -80,6 +80,7 @@ Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, an
 | **MySQL, MariaDB** | `Hyperbee.Migrations.Providers.MySql`  | raw `.sql` files | lock table with expiry          |
 | **OpenSearch** | `Hyperbee.Migrations.Providers.OpenSearch` | OpenSearch DSL   | `op_type=create` + realtime GET |
 | **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | lock table with expiry          |
+| **CockroachDB**, **YugabyteDB** | `Hyperbee.Migrations.Providers.Postgres` | raw `.sql` files | lock table with expiry |
 | **SQLite**     | `Hyperbee.Migrations.Providers.Sqlite`     | raw `.sql` files | lock table with expiry          |
 
 Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 applications. The Aerospike, Couchbase and Postgres providers ship a **net8.0** build instead of netstandard2.1, because their database clients publish no netstandard build. Each package has its own version on NuGet.

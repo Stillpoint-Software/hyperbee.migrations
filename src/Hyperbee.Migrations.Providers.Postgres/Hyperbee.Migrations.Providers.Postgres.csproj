@@ -39,6 +39,9 @@
     <!-- ADR-0028: lets the integration tests drive PostgresMigrationTransaction
          directly to prove body + journal atomic rollback. -->
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Hyperbee.Migrations.Providers.Postgres.Squash</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>Hyperbee.Migrations.Integration.Tests</_Parameter1>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

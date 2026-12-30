@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Database migrations for .NET
-description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, MySQL, OpenSearch, PostgreSQL, or SQLite."
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, MySQL, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, or SQLite."
 nav_order: 1
 tableOfContents: false
 hero:
@@ -167,7 +167,7 @@ Manages indices, mappings, templates, aliases, and ISM policies, including on AW
 
 ### PostgreSQL
 
-Runs plain SQL files. If a script fails, the database is rolled back to where it was.
+Runs plain SQL files. If a script fails, the database is rolled back to where it was. Also runs on [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb).
 
 [Overview](postgresql.html) · [Resources](postgresql/resource-migrations.html) · [Squash](postgresql/squash.html) · [Reference](postgresql/reference.html)
 
