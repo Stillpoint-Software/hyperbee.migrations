@@ -310,7 +310,8 @@ public class PostgresSquashProviderIntegrationTests
     {
         public override async Task UpAsync( CancellationToken cancellationToken = default )
         {
-            await using var command = dataSource.CreateCommand( sql );
+            // The squash has LF line endings, and this file has CRLF in a checkout on Windows.
+            await using var command = dataSource.CreateCommand( sql.ReplaceLineEndings( "\n" ) );
             await command.ExecuteNonQueryAsync( cancellationToken );
         }
     }

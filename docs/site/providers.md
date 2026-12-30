@@ -20,6 +20,7 @@ A provider connects Hyperbee.Migrations to one database. It keeps the ledger and
 | [MongoDB](mongodb.html) | `Hyperbee.Migrations.Providers.MongoDB` | `MongoDBMigrationRunner` |
 | [OpenSearch](opensearch.html) | `Hyperbee.Migrations.Providers.OpenSearch` | `OpenSearchMigrationRunner` |
 | [PostgreSQL](postgresql.html) | `Hyperbee.Migrations.Providers.Postgres` | `PostgresMigrationRunner` |
+| [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb) | `Hyperbee.Migrations.Providers.Postgres` | `PostgresMigrationRunner` |
 | [SQLite](sqlite.html) | `Hyperbee.Migrations.Providers.Sqlite` | `SqliteMigrationRunner` |
 
 Each package brings the core library with it. For OpenSearch on AWS, also add `Hyperbee.Migrations.Providers.OpenSearch.Aws`.
@@ -33,6 +34,7 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 | MongoDB | [Its own statements](mongodb/statements.html) | Yes | Changes stay |
 | OpenSearch | [Its own statements](opensearch/statements.html) | No | Changes stay |
 | PostgreSQL | SQL | No | A resource migration is rolled back |
+| [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb) | SQL | No | Changes stay |
 | SQLite | SQL | No | A resource migration is rolled back |
 
 - **Changes stay** means that the next run stops with `MigrationInterruptedException`, so that nothing is applied twice by accident. See [Troubleshooting](troubleshooting.html#symptom-migrationinterruptedexception).

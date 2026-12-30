@@ -32,6 +32,12 @@ public sealed record PostgresTopologySignature : ITopologySignature
     public int SchemaVersion => 1;
     public string ProviderId => ProviderIdValue;
 
+    /// <summary><c>postgres</c>, <c>cockroachdb</c> or <c>yugabytedb</c>.</summary>
+    public string Engine { get; init; } = PostgresEngine.Postgres;
+
+    /// <summary>The version of CockroachDB or YugabyteDB. Empty for PostgreSQL.</summary>
+    public string EngineVersion { get; init; } = "";
+
     public int ServerMajor { get; init; }
     public int ServerMinor { get; init; }
     public IReadOnlyList<string> Extensions { get; init; } = Array.Empty<string>();
@@ -41,6 +47,8 @@ public sealed record PostgresTopologySignature : ITopologySignature
 
     public IReadOnlyDictionary<string, string> Properties => new Dictionary<string, string>
     {
+        ["engine"] = Engine,
+        ["engine_version"] = EngineVersion,
         ["server_major"] = ServerMajor.ToString( System.Globalization.CultureInfo.InvariantCulture ),
         ["server_minor"] = ServerMinor.ToString( System.Globalization.CultureInfo.InvariantCulture ),
         ["extensions"] = string.Join( ",", Extensions.OrderBy( x => x, StringComparer.Ordinal ) ),
@@ -54,6 +62,12 @@ public sealed record PostgresTopologySignature : ITopologySignature
         if ( other is not PostgresTopologySignature pg )
         {
             reason = $"signature is `{other?.ProviderId ?? "<null>"}`, not `{ProviderIdValue}`";
+            return false;
+        }
+
+        if ( pg.Engine != Engine || PostgresEngine.Series( pg.EngineVersion ) != PostgresEngine.Series( EngineVersion ) )
+        {
+            reason = $"engine differs (this={Engine} {EngineVersion}, other={pg.Engine} {pg.EngineVersion})";
             return false;
         }
 
@@ -112,6 +126,9 @@ public sealed record PostgresTopologySignature : ITopologySignature
         if ( connection.State != System.Data.ConnectionState.Open )
             await connection.OpenAsync( cancellationToken ).ConfigureAwait( false );
 
+        var engine = PostgresEngine.Parse( await ScalarStringAsync(
+            connection, "SELECT version()", cancellationToken ).ConfigureAwait( false ) );
+
         // server_version_num: e.g., 160013 -> major=16, minor=13
         var versionNum = await ScalarLongAsync(
             connection, "SHOW server_version_num", cancellationToken ).ConfigureAwait( false );
@@ -134,6 +151,8 @@ public sealed record PostgresTopologySignature : ITopologySignature
 
         return new PostgresTopologySignature
         {
+            Engine = engine.Name,
+            EngineVersion = engine.Version,
             ServerMajor = serverMajor,
             ServerMinor = serverMinor,
             Extensions = extensions,

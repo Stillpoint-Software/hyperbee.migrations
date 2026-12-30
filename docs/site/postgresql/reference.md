@@ -124,6 +124,8 @@ The id of a record is `record.{version}.{class-name}` in lower case. If you rena
 
 ## When a migration fails
 
+This section is about PostgreSQL. CockroachDB and YugabyteDB do not roll a failed migration back. See [CockroachDB and YugabyteDB](../postgresql.html#cockroachdb-and-yugabytedb).
+
 A migration that runs its scripts through `PostgresResourceRunner<T>` shares one transaction with its ledger record. If a script fails, or the run is canceled, everything in that migration rolls back, tables included. The next run starts the migration from the beginning.
 
 This doesn't cover:

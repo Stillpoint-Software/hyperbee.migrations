@@ -53,6 +53,8 @@ the floor as a soft guarantee and validate against their own fixtures.
 | MongoDB    | `mongo:6.0`                             | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
 | OpenSearch | `opensearchproject/opensearch:2.18.0`   | 2.0               | AWS Managed OpenSearch is supported via the AWS extension package using SigV4 auth. The bootstrap probes `_plugins/_ism` vs `_opendistro/_ism` for AWS domain compatibility. |
 | PostgreSQL | `postgres:15.1`                         | 14                | The configured role needs `CREATE` on the target schema during `InitializeAsync` so the runner can create its ledger table.                                        |
+| CockroachDB | `cockroachdb/cockroach:v26.4.3`      | 25.4              | Uses the PostgreSQL provider. Failed migrations are not rolled back. See [PostgreSQL](postgresql.html#cockroachdb-and-yugabytedb).                                 |
+| YugabyteDB | `yugabytedb/yugabyte:2025.2.9.1-b3`     | 2025.2            | Uses the PostgreSQL provider. Failed migrations are not rolled back. See [PostgreSQL](postgresql.html#cockroachdb-and-yugabytedb).                                 |
 | SQLite     | 3.53.4 and 3.54.0, bundled              | 3.24              | There is no server: `Microsoft.Data.Sqlite` brings the engine. 3.24 is the first version with `ON CONFLICT DO UPDATE`, and matters only if you replace the bundled engine. |
 
 ## Client SDK package versions

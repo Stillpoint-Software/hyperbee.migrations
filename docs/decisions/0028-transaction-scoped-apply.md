@@ -18,6 +18,7 @@ transaction (three of them physically cannot wrap a DDL-heavy migration):
 | Aerospike  | Tier 1 | No multi-record transactions in this client usage. |
 | OpenSearch | Tier 1 | No transactions in the engine. |
 | SQLite     | **Tier 2 (fail-clean)** | `SqliteRecordStore : ITransactionalRecordStore`; one `SqliteConnection`+`SqliteTransaction` enrolled by the resource runner and the record store. The transaction is **deferred**: SQLite has a single write lock, and an immediate transaction would block a code migration that writes on its own connection. Such a body is not enrolled, as with Postgres. |
+| CockroachDB, YugabyteDB | Tier 1 | They use the Postgres provider, whose `BeginTransactionAsync` returns null when `version()` names either one. By default CockroachDB commits the open transaction before each DDL statement, and YugabyteDB commits each DDL statement by itself, so a rollback would leave tables behind with nothing to record it. |
 
 Tier-1 (ADR-0027) is the universal, tested safety net for every provider; Tier-2 is
 a fail-clean *upgrade* layered on top only where the engine can honor it. The runner

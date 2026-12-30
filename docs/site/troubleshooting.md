@@ -141,7 +141,7 @@ Hyperbee.Migrations.MigrationInterruptedException: Migration [3000] SeedData (`r
 
 **Cause:** An earlier run started this migration but did not finish it. The migration threw an exception, or the process stopped. The runner does not repeat it, because the part that already ran could be applied twice.
 
-PostgreSQL and SQLite run a migration and its ledger row in one transaction, so they roll back instead. On those two, this happens only for squash migrations.
+PostgreSQL and SQLite run a migration and its ledger row in one transaction, so they roll back instead. On those two, this happens only for squash migrations. CockroachDB and YugabyteDB use the PostgreSQL provider but [do not roll back](postgresql.html#cockroachdb-and-yugabytedb).
 
 **Recovery:**
 
@@ -158,7 +158,7 @@ If a migration is always safe to repeat, add the `[StructuralOnly]` attribute to
 **Cause:** This is by design. The runner records a migration as applied only **after** `UpAsync` returns.
 
 - **PostgreSQL and SQLite** roll the migration back, and the next run starts it again.
-- **The other providers** leave an in-progress mark, and the next run stops with [`MigrationInterruptedException`](#symptom-migrationinterruptedexception), unless the migration has the `[StructuralOnly]` attribute.
+- **The other providers, and CockroachDB and YugabyteDB** (which use the PostgreSQL provider), leave an in-progress mark, and the next run stops with [`MigrationInterruptedException`](#symptom-migrationinterruptedexception), unless the migration has the `[StructuralOnly]` attribute.
 
 In both cases, a migration can run more than once:
 
