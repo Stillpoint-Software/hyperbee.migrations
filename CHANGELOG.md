@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An app did not start after the originals of a squash were deleted.** The runner threw
+  `MigrationLoadException` for every replaced version that had no class. `Replaces` now takes the
+  versions as written, and the runner finds the deleted ones in the ledger. A custom
+  `IMigrationRecordStore` must implement `ReadRecordIdsAsync`, and a custom `IMigrationConventions`
+  must implement `GetVersion`, before the originals are deleted. Both throw until then.
+- **`ReplacesRange` failed when the versions in the range had gaps.** A range now stands for the
+  migrations in the assembly between its ends. To delete the originals, list them in `Replaces`.
+
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
   without end.** With a wrong start method the migration never ran. With a wrong stop method it
   ran again on every pass. `[Migration( 1000, "development" )]` triggered this, because it sets a

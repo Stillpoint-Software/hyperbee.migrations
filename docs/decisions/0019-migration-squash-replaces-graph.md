@@ -48,7 +48,7 @@ at generation time, additive at the ledger.
    `.statements` script form per ADR-0022, or `.sql` for Postgres).
 7. Run the generation-time fleet readiness gate (below).
 8. If readiness is green, emit:
-   - `Squash_M.cs` -- a class declaring `[Migration(M, ReplacesRange = "N-M")]`
+   - `Squash_M.cs` -- a class declaring `[Migration(S, Replaces = [...])]`, S > M,
      with an `UpAsync` body that applies the diff resource.
    - the resource bytes,
    - `Squash_M.summary.md` (the human-review artifact, below).
@@ -94,6 +94,13 @@ else:                           throw MidRangeSquashException(version, missing)
   `recover from-mid-range` subcommand (below) or backup-restore. This
   path should not occur when the generation-time gate was honored; it is
   a loud defense-in-depth refusal, never silent stranding.
+
+Amended 2026-12-30: the originals are deleted after a squash, so `Replaces` need not name
+migrations in the assembly. A deleted one has no class to compute its row id from. The runner
+reads the ids in the ledger (`ReadRecordIdsAsync`) and takes the version from each
+(`IMigrationConventions.GetVersion`). `ReplacesRange` still resolves against the assembly, and
+raises `MigrationLoadException` when it finds nothing: after the originals are deleted, a gap in
+the numbering and a missing migration look the same.
 
 `Replaces` is recorded as authored (not transitively expanded);
 transitivity is a runtime resolution concern, so re-squashing a prior

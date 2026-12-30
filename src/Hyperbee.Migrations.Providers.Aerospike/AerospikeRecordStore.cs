@@ -343,6 +343,51 @@ internal class AerospikeRecordStore : IMigrationRecordStore
         return found;
     }
 
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        // The server keeps a digest of the key and not the id, so read the id from its bin.
+        var statement = new Statement
+        {
+            Namespace = _options.Namespace,
+            SetName = _options.MigrationSet,
+            BinNames = new[] { "Name" }
+        };
+
+        var completion = new TaskCompletionSource<bool>( TaskCreationOptions.RunContinuationsAsynchronously );
+        var listener = new RecordIdListener( completion );
+
+        await using ( cancellationToken.Register( () => completion.TrySetCanceled( cancellationToken ) ) )
+        {
+            try
+            {
+                _client.Query( new QueryPolicy(), listener, statement );
+            }
+            catch ( AerospikeException ex )
+            {
+                completion.TrySetException( ex );
+            }
+
+            await completion.Task.ConfigureAwait( false );
+        }
+
+        return new HashSet<string>( listener.Ids, StringComparer.Ordinal );
+    }
+
+    private sealed class RecordIdListener( TaskCompletionSource<bool> completion ) : RecordSequenceListener
+    {
+        public System.Collections.Concurrent.ConcurrentBag<string> Ids { get; } = new();
+
+        public void OnRecord( Key key, Record record )
+        {
+            if ( record?.GetString( "Name" ) is { } id )
+                Ids.Add( id );
+        }
+
+        public void OnSuccess() => completion.TrySetResult( true );
+
+        public void OnFailure( AerospikeException ex ) => completion.TrySetException( ex );
+    }
+
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )

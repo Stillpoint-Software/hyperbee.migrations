@@ -310,11 +310,11 @@ Before anything is written, the squash is applied to a second empty database, an
 Embed the generated file, and run it like any other script:
 
 ```csharp
-[Migration( 3001, ReplacesRange = "1000-3000" )]
-public class Squash_3000( SqliteResourceRunner<Squash_3000> runner ) : Migration
+[Migration( 3001, Replaces = new long[] { 1000, 2000, 3000 } )]
+public class Squash_3001( SqliteResourceRunner<Squash_3001> runner ) : Migration
 {
     public override Task UpAsync( CancellationToken cancellationToken = default )
-        => runner.SqlFromAsync( "Squash_3000.sql", cancellationToken );
+        => runner.SqlFromAsync( "Squash_3001.sql", cancellationToken );
 }
 ```
 

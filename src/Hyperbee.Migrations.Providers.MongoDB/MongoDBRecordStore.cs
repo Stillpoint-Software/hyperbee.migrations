@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace Hyperbee.Migrations.Providers.MongoDB;
@@ -229,6 +230,30 @@ internal class MongoDBRecordStore : IMigrationRecordStore
                 found.Add( doc.Id );
         }
         return found;
+    }
+
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        var ids = new HashSet<string>( StringComparer.Ordinal );
+        var collection = _client.GetDatabase( _options.DatabaseName )
+            .GetCollection<BsonDocument>( _options.CollectionName )
+            .WithReadConcern( ReadConcern.Majority )
+            .WithReadPreference( ReadPreference.Primary );
+
+        using var cursor = await collection
+            .Find( Builders<BsonDocument>.Filter.Empty )
+            .Project( Builders<BsonDocument>.Projection.Include( "_id" ) )
+            .ToCursorAsync( cancellationToken )
+            .ConfigureAwait( false );
+
+        while ( await cursor.MoveNextAsync( cancellationToken ).ConfigureAwait( false ) )
+        {
+            // the lock can be in the same collection, with a number for its id
+            foreach ( var row in cursor.Current.Where( row => row["_id"].IsString ) )
+                ids.Add( row["_id"].AsString );
+        }
+
+        return ids;
     }
 
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
