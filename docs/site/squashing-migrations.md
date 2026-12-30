@@ -149,21 +149,31 @@ The `<name>.sql` file is the body of a new `[Migration]` class. Wire it
 into your assembly:
 
 ```csharp
-[Migration( 1500, ReplacesRange = "1000-1500" )]
-public class Squash_1500 : Migration
+[Migration( 1501, Replaces = new long[] { 1000, 1200, 1500 } )]
+public class Squash_1501 : Migration
 {
     public override async Task UpAsync( CancellationToken ct = default )
     {
         // The squash body runs only on fresh installs; mature environments
         // auto-mark this migration via the Replaces graph.
-        var sql = ResourceHelper.GetResource<Squash_1500>( "Squash_1500.sql" );
+        var sql = ResourceHelper.GetResource<Squash_1501>( "Squash_1501.sql" );
         // execute against your NpgsqlDataSource
     }
 }
 ```
 
-Embed `Squash_1500.sql` as a resource in your project's csproj
-(`<EmbeddedResource Include="Migrations\Squash_1500.sql" />`).
+Embed `Squash_1501.sql` as a resource in your project's csproj
+(`<EmbeddedResource Include="Migrations\Squash_1501.sql" />`).
+
+- **Version:** use a new one, above every version it replaces and below the
+  next migration that you keep. A squash cannot replace its own version.
+- **`Replaces`:** list every version from the "Replaces" line of
+  `<name>.summary.md`. The runner needs the exact list, because after step 5
+  the original classes are gone.
+- **`ReplacesRange = "1000-1500"`:** a shorter form for a squash whose
+  originals stay in the assembly. It stands for the migrations between its
+  ends, and gaps in the numbering are fine. If it finds none, the runner stops
+  with `MigrationLoadException` before it runs anything.
 
 ### 5. Remove the original migration source files
 
@@ -177,9 +187,17 @@ subsumed source files instead of deleting them. Recovery if you need the
 originals back: they remain in version-control history (see "Recovering
 from squash exceptions" below).
 
-The ledger row for the squash carries `Kind=Squash, Replaces=[1000..1500]`,
-so mature environments running the v3 runner against a populated ledger
-auto-mark the squash without needing the original source files.
+Until you delete them, a new database runs the originals and only records the
+squash. After you delete them, the runner decides from the ledger:
+
+| The ledger has | What the runner does |
+|---|---|
+| none of the replaced versions | runs the squash |
+| all of them | records the squash and does not run it |
+| only some of them | stops with `MidRangeSquashException` |
+
+The runner finds a deleted migration by the version in its ledger id. With
+your own `IMigrationConventions`, implement `GetVersion` so that it can.
 
 ## Reviewing a squash PR
 
@@ -266,10 +284,8 @@ verification round, ledger-record shape, recovery semantics -- is identical.
 | MongoDB | `listCollections` + per-collection `Indexes.List` admin commands | `IntrospectionSnapshotStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 | Couchbase | `system:keyspaces` + `system:indexes` (N1QL) + `/pools/default/buckets/<name>` (REST) | `HybridStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 
-Shipping codegen for every provider is deliberate: the abstraction is
-validated by every provider's implementation, not just one. The CLI needs only
-`ISquashProvider`. DynamoDB implements just that. The other six also implement the
-five interfaces of ADR-0019.
+Every provider generates squashes, and each one implements the same single
+interface, `ISquashProvider`.
 
 ### Ephemeral database provisioning
 

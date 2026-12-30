@@ -291,6 +291,9 @@ internal class DynamoDBRecordStore : IMigrationRecordStore
         return found;
     }
 
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default ) =>
+        new HashSet<string>( (await ScanAsync( new ScanRequest { ProjectionExpression = Field.Id }, cancellationToken ).ConfigureAwait( false )).Select( item => item[Field.Id].S ), StringComparer.Ordinal );
+
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )
@@ -301,31 +304,35 @@ internal class DynamoDBRecordStore : IMigrationRecordStore
         // Transitive squash satisfaction (ADR-0019 A6): a version that a Squash row replaces
         // counts as applied, although it has no row of its own.
         var wanted = new HashSet<long>( versions );
-        var covered = new HashSet<long>();
 
         if ( wanted.Count == 0 )
-            return covered;
+            return wanted;
 
-        var request = new ScanRequest
+        var squashes = await ScanAsync( new ScanRequest
         {
-            TableName = _options.TableName,
-            ConsistentRead = true,
             FilterExpression = "#kind = :squash",
             ExpressionAttributeNames = new Dictionary<string, string> { ["#kind"] = Field.Kind },
             ExpressionAttributeValues = new Dictionary<string, AttributeValue> { [":squash"] = Number( (byte) MigrationRecordKind.Squash ) }
-        };
+        }, cancellationToken ).ConfigureAwait( false );
+
+        wanted.IntersectWith( squashes.SelectMany( Replaces ) );
+        return wanted;
+    }
+
+    private async Task<List<Dictionary<string, AttributeValue>>> ScanAsync( ScanRequest request, CancellationToken cancellationToken )
+    {
+        request.TableName = _options.TableName;
+        request.ConsistentRead = true;
+        var items = new List<Dictionary<string, AttributeValue>>();
 
         do
         {
             var page = await _client.ScanAsync( request, cancellationToken ).ConfigureAwait( false );
-
-            foreach ( var item in page.Items ?? [] )
-                covered.UnionWith( Replaces( item ).Where( wanted.Contains ) );
-
+            items.AddRange( page.Items ?? [] );
             request.ExclusiveStartKey = page.LastEvaluatedKey;
         } while ( request.ExclusiveStartKey is { Count: > 0 } );
 
-        return covered;
+        return items;
     }
 
     private static Dictionary<string, AttributeValue> Key( string id ) => new() { [Field.Id] = new( id ) };

@@ -21,6 +21,10 @@
 /// to the right <see cref="ISquashProvider"/>.
 /// </para>
 /// <para>
+/// This is the only interface a provider implements for squash. How it splits
+/// the work behind it is its own choice (ADR-0033).
+/// </para>
+/// <para>
 /// <see cref="ScanSource"/> exposes the Roslyn-based source scanner that
 /// enforces the <c>[DataMigration]</c> / <c>[StructuralOnly]</c> annotation
 /// requirement (per ADR-0019 amendment A5). The shape is provider-specific

@@ -33,10 +33,8 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// policy-only.
 /// </para>
 /// </remarks>
-public sealed class MongoDBSquashVerifier : ISquashVerifier
+public sealed class MongoDBSquashVerifier
 {
-    public string ProviderId => MongoDBTopologySignature.ProviderIdValue;
-
     private readonly MongoDBSnapshotCanonicalizer _canonicalizer;
 
     /// <summary>
@@ -54,13 +52,13 @@ public sealed class MongoDBSquashVerifier : ISquashVerifier
     }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        MongoDBSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not MongoDBSquashGenerationContext moContext )
+        if ( context == null )
             return new VerificationResult.Failed(
-                Detail: $"MongoDBSquashVerifier requires MongoDBSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`).",
+                "MongoDBSquashVerifier requires a MongoDBSquashGenerationContext.",
                 DiffSummary: "" );
 
         if ( CaptureFromGeneratedAsync == null )
@@ -89,7 +87,7 @@ public sealed class MongoDBSquashVerifier : ISquashVerifier
 
             // Capture A: re-apply the historical migration range up to the
             // squash's upper bound against a fresh ephemeral cluster.
-            var snapshotA = await moContext.CaptureSnapshotAsync(
+            var snapshotA = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "verifier-snapshot-A",
                     UpToVersion: upperBound,

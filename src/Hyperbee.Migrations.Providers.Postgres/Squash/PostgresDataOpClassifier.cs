@@ -4,7 +4,7 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 
 /// <summary>
-/// Postgres-flavored <see cref="IDataOpClassifier"/>. Classifies a single SQL
+/// Postgres data-op classifier. Classifies a single SQL
 /// statement as a data op (DML), structural op (DDL), or unclassified
 /// (default-deny per ADR-0019 A8).
 /// </summary>
@@ -28,7 +28,7 @@ namespace Hyperbee.Migrations.Providers.Postgres.Squash;
 /// name(s) so the squash CLI can surface a clear diagnostic.
 /// </para>
 /// </remarks>
-public sealed class PostgresDataOpClassifier : IDataOpClassifier
+public sealed class PostgresDataOpClassifier
 {
     private const RegexOptions Opts = RegexOptions.IgnoreCase | RegexOptions.Compiled;
 

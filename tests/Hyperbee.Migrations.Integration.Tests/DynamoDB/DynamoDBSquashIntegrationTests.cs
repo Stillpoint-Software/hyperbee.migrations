@@ -59,33 +59,47 @@ public class DynamoDBSquashIntegrationTests
         StringAssert.Contains( result.Content, "DROP TABLE scratch;" );
     }
 
-    // As a new environment does it. The run stops at the squash, because the runner still wants the
-    // originals in the assembly and would go on to them.
+    // On a new environment, once the originals are deleted from the project.
     [TestMethod]
-    [DataRow( 1000, 500, DisplayName = "from the start" )]
-    [DataRow( 2000, 1500, DisplayName = "a later range" )]
-    public async Task The_runner_applies_a_squash_instead_of_the_originals( int from, int version )
+    [DataRow( 1000, DisplayName = "from the start" )]
+    [DataRow( 2000, DisplayName = "a later range" )]
+    public async Task The_runner_applies_a_squash_in_place_of_the_originals( int from )
     {
         Type[] originals = [typeof( CreateOrders ), typeof( ChangeOrders )];
         var squash = SquashProject.Compile(
-            await GenerateAsync( from, 2000, originals ), version, DynamoDBFixture.Profile,
+            await GenerateAsync( from, 2000, originals ), 2001, DynamoDBFixture.Profile,
             "squash.pql", typeof( DynamoDBResourceRunner<> ), "StatementsFromAsync( \"squash.pql\", cancellationToken )" );
 
-        Assert.AreEqual( await TablesAfterAsync( 0, originals ), await TablesAfterAsync( version, [squash, .. originals] ) );
+        Assert.AreEqual( await TablesAfterAsync( originals ), await TablesAfterAsync( [.. originals.Take( from / 1000 - 1 ), squash] ) );
     }
 
     // The traffic has the settings that DynamoDB Local forgets.
-    private static async Task<string> TablesAfterAsync( long toVersion, params Type[] migrations )
+    private static async Task<string> TablesAfterAsync( params Type[] migrations )
     {
         var connection = await DynamoDBTestDatabase.CreateAsync();
         using var client = DynamoDBClientFactory.Create( connection );
         using var traffic = ScratchTraffic.Watch( client.Config.ServiceURL );
         await using var services = Services( connection, null, migrations, "ledger" );
-        services.GetRequiredService<DynamoDBMigrationOptions>().ToVersion = toVersion;
 
         await services.GetRequiredService<DynamoDBMigrationRunner>().RunAsync();
 
         return DynamoDBSquashScript.Render( await DynamoDBSnapshot.ReadAsync( client, traffic.Requests, "ledger", default ) );
+    }
+
+    [TestMethod]
+    public async Task The_ledger_decides_when_the_originals_are_deleted()
+    {
+        var connection = await DynamoDBTestDatabase.CreateAsync();
+
+        await DeletedOriginals.VerifyAsync<DynamoDBMigrationRunner>( ( services, name, configure ) =>
+        {
+            services.AddSingleton<IAmazonDynamoDB>( _ => DynamoDBClientFactory.Create( connection ) );
+            services.AddDynamoDBMigrations( options =>
+            {
+                options.TableName = name;
+                configure( options );
+            } );
+        } );
     }
 
     [TestMethod]
@@ -107,8 +121,8 @@ public class DynamoDBSquashIntegrationTests
 
         Assert.AreEqual( 2, result.Diagnostics.Count( line => line.StartsWith( "[Data]" ) ) );
 
-        var squash = SquashProject.Compile( result, 500, DynamoDBFixture.Profile, "squash.pql", typeof( DynamoDBResourceRunner<> ), "StatementsFromAsync( \"squash.pql\", cancellationToken )" );
-        var tables = await TablesAfterAsync( 500, [squash, .. sample] );
+        var squash = SquashProject.Compile( result, 3001, DynamoDBFixture.Profile, "squash.pql", typeof( DynamoDBResourceRunner<> ), "StatementsFromAsync( \"squash.pql\", cancellationToken )" );
+        var tables = await TablesAfterAsync( squash );
 
         StringAssert.Contains( tables, "by_email" );
         StringAssert.Contains( tables, "sample_products" );

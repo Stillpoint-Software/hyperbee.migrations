@@ -189,35 +189,6 @@ public class OpenSearchSquashEndToEndTests
     }
 
     [TestMethod]
-    public async Task GenerateAsync_WrongContextType_ReturnsFailed()
-    {
-        var strategy = new RestStateDiffStrategy(
-            new OpenSearchSnapshotCanonicalizer(),
-            new OpenSearchDataOpClassifier() );
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "aerospike" );
-
-        var result = await strategy.GenerateAsync(
-            context: wrongContext,
-            descriptors: MakeDescriptors( 1000 ),
-            options: new SquashGenerationOptions() );
-
-        result.Should().BeOfType<SquashGenerationResult.Failed>()
-            .Which.Detail.Should().Contain( "OpenSearchSquashGenerationContext" );
-    }
-
-    [TestMethod]
-    public void Strategy_ProviderId_IsOpenSearch()
-    {
-        var strategy = new RestStateDiffStrategy(
-            new OpenSearchSnapshotCanonicalizer(),
-            new OpenSearchDataOpClassifier() );
-
-        strategy.ProviderId.Should().Be( "opensearch" );
-    }
-
-    [TestMethod]
     public void Strategy_NullDependencies_Throw()
     {
         Action nullCanon = () => new RestStateDiffStrategy( null!, new OpenSearchDataOpClassifier() );
@@ -238,7 +209,7 @@ public class OpenSearchSquashEndToEndTests
             new OpenSearchDataOpClassifier(),
             logger: null );
 
-        strategy.ProviderId.Should().Be( "opensearch" );
+        strategy.Should().NotBeNull();
     }
 
     // ---- Context validation ------------------------------------------------
@@ -264,10 +235,9 @@ public class OpenSearchSquashEndToEndTests
     }
 
     [TestMethod]
-    public void Context_ProviderId_IsOpenSearch()
+    public void Context_ExposesConstructorArguments()
     {
         var ctx = MakeContext();
-        ctx.ProviderId.Should().Be( "opensearch" );
         ctx.SquashName.Should().Be( "Squash_2000" );
         ctx.SquashVersion.Should().Be( 2000 );
     }

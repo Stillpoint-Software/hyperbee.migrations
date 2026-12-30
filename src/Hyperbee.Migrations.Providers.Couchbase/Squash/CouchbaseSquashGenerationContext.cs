@@ -1,6 +1,5 @@
 ﻿using Couchbase;
 using Hyperbee.Migrations.Providers.Couchbase.Services;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
@@ -27,9 +26,8 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 /// section-headered blob.
 /// </para>
 /// </remarks>
-public sealed class CouchbaseSquashGenerationContext : ISquashGenerationContext
+public sealed class CouchbaseSquashGenerationContext
 {
-    public string ProviderId => CouchbaseTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 

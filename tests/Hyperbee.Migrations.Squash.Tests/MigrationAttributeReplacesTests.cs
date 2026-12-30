@@ -26,21 +26,21 @@ public class MigrationAttributeReplacesTests
     public void ReplacesRangeParser_SinglePoint()
     {
         var set = ReplacesRangeParser.Parse( "1700" );
-        set.Should().BeEquivalentTo( new[] { 1700L } );
+        set.Should().Equal( (1700L, 1700L) );
     }
 
     [TestMethod]
     public void ReplacesRangeParser_InclusiveRange()
     {
         var set = ReplacesRangeParser.Parse( "1000-1003" );
-        set.Should().BeEquivalentTo( new[] { 1000L, 1001L, 1002L, 1003L } );
+        set.Should().Equal( (1000L, 1003L) );
     }
 
     [TestMethod]
     public void ReplacesRangeParser_MixedExpression()
     {
         var set = ReplacesRangeParser.Parse( "1000-1002, 1300, 1400-1401" );
-        set.Should().BeEquivalentTo( new[] { 1000L, 1001L, 1002L, 1300L, 1400L, 1401L } );
+        set.Should().Equal( (1000L, 1002L), (1300L, 1300L), (1400L, 1401L) );
     }
 
     [TestMethod]
@@ -85,7 +85,7 @@ public class MigrationAttributeReplacesTests
     }
 
     [TestMethod]
-    public void Discovery_NonExistentReplaces_RaisesMigrationLoadException()
+    public void Discovery_RangeThatHoldsNoMigration_RaisesMigrationLoadException()
     {
         var options = new MigrationOptions( BareActivator() );
         options.Assemblies.Add( typeof( MigrationAttributeReplacesTests ).Assembly );
@@ -99,7 +99,7 @@ public class MigrationAttributeReplacesTests
 
         var act = () => runner.RunAsync().GetAwaiter().GetResult();
         act.Should().Throw<MigrationLoadException>()
-            .WithMessage( "*9999*do not correspond*" );
+            .WithMessage( "*9000-9999*list their versions*" );
     }
 
     [TestMethod]
@@ -217,8 +217,8 @@ public class SquashGood : Migration
     public override Task UpAsync( CancellationToken ct = default ) => Task.CompletedTask;
 }
 
-[Migration( 3000L, null, null, true, "phase2-bad-version", Replaces = new[] { 9999L } )]
-public class SquashWithMissingReplaces : Migration
+[Migration( 3000L, null, null, true, "phase2-bad-version", ReplacesRange = "9000-9999" )]
+public class SquashWithEmptyRange : Migration
 {
     public override Task UpAsync( CancellationToken ct = default ) => Task.CompletedTask;
 }
