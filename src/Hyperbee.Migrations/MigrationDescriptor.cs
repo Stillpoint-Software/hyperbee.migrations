@@ -10,9 +10,8 @@
 /// <remarks>
 /// <para>
 /// <see cref="ResolvedReplaces"/> is the union of <see cref="MigrationAttribute.Replaces"/>
-/// and the parsed <see cref="MigrationAttribute.ReplacesRange"/>, intersected
-/// with the assembly's discovered version set. Empty for regular (non-squash)
-/// migrations.
+/// and the versions that <see cref="MigrationAttribute.ReplacesRange"/> finds in the assembly.
+/// Empty for regular (non-squash) migrations.
 /// </para>
 /// </remarks>
 public sealed record MigrationDescriptor(

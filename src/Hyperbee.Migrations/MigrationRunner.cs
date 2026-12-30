@@ -360,13 +360,27 @@ public class MigrationRunner
         IReadOnlyList<long> resolvedReplaces,
         IReadOnlyDictionary<long, string> recordIdByVersion,
         CancellationToken cancellationToken,
-        string environmentName = null )
+        string environmentName = null,
+        IMigrationConventions conventions = null )
     {
         // Direct satisfaction: Migration_<v> rows present in the ledger.
-        var replacedRecordIds = resolvedReplaces.Select( v => recordIdByVersion[v] ).ToArray();
+        var replacedRecordIds = resolvedReplaces.Where( recordIdByVersion.ContainsKey ).Select( v => recordIdByVersion[v] ).ToArray();
         var directlyApplied = await store
             .IntersectWithAppliedAsync( replacedRecordIds, cancellationToken )
             .ConfigureAwait( false );
+
+        // An original that was deleted from the assembly has no class to make its id from, so
+        // look for its version in the ids that the ledger holds.
+        var deletedButApplied = new HashSet<long>();
+        if ( replacedRecordIds.Length < resolvedReplaces.Count )
+        {
+            conventions ??= new DefaultMigrationConventions();
+            foreach ( var id in await store.ReadRecordIdsAsync( cancellationToken ).ConfigureAwait( false ) )
+            {
+                if ( conventions.GetVersion( id ) is { } applied )
+                    deletedButApplied.Add( applied );
+            }
+        }
 
         // Transitive satisfaction: prior Squash row's Replaces array covers the version.
         var transitivelyCovered = await store
@@ -376,7 +390,11 @@ public class MigrationRunner
         var satisfied = new HashSet<long>();
         foreach ( var v in resolvedReplaces )
         {
-            if ( directlyApplied.Contains( recordIdByVersion[v] ) || transitivelyCovered.Contains( v ) )
+            var applied = recordIdByVersion.TryGetValue( v, out var id )
+                ? directlyApplied.Contains( id )
+                : deletedButApplied.Contains( v );
+
+            if ( applied || transitivelyCovered.Contains( v ) )
                 satisfied.Add( v );
         }
 
@@ -448,7 +466,8 @@ public class MigrationRunner
             squash.ResolvedReplaces,
             recordIdByVersion,
             cancellationToken,
-            _options.EnvironmentName );
+            _options.EnvironmentName,
+            _options.Conventions );
 
     // Writes a squash row through the v3 record-bearing overload with
     // WritePrecondition.MustNotExist so concurrent runners reconciling the same
@@ -487,8 +506,7 @@ public class MigrationRunner
     private static IEnumerable<MigrationDescriptor> DiscoverMigrations( MigrationOptions options )
     {
         // raw discovery — collect all migration types with their attributes (no Replaces
-        // resolution yet; we need the full version set first so ReplacesRange can resolve
-        // and Replaces can be validated against it).
+        // resolution yet; we need the full version set first so ReplacesRange can resolve).
         var raw = options.Assemblies
             .SelectMany( assembly => assembly.GetTypes() )
             .Where( type => typeof( Migration ).IsAssignableFrom( type ) && !type.IsAbstract )
@@ -508,9 +526,8 @@ public class MigrationRunner
                     $"Migration number conflict detected for version number `{attr.Version}`.", attr.Version );
         }
 
-        // resolve Replaces for each migration: union of explicit Replaces[] and
-        // ReplacesRange-expanded set, intersected with the assembly's discovered
-        // version set (per ADR-0019 Phase 2 semantics).
+        // resolve Replaces for each migration: the explicit Replaces[], and the versions
+        // that ReplacesRange finds in the assembly (per ADR-0019).
         var assemblyVersions = seen; // alias — `seen` now holds every version
 
         var descriptors = new List<MigrationDescriptor>( raw.Count );
@@ -531,31 +548,39 @@ public class MigrationRunner
         HashSet<long> assemblyVersions )
     {
         var explicitSet = attribute.Replaces ?? Array.Empty<long>();
-        var rangeSet = Helper.ReplacesRangeParser.Parse( attribute.ReplacesRange );
+        var ranges = Helper.ReplacesRangeParser.Parse( attribute.ReplacesRange );
 
-        if ( explicitSet.Length == 0 && rangeSet.Count == 0 )
+        if ( explicitSet.Length == 0 && ranges.Count == 0 )
             return Array.Empty<long>();
 
         // self-reference check
         var selfVersion = attribute.Version;
-        if ( explicitSet.Contains( selfVersion ) || rangeSet.Contains( selfVersion ) )
+        if ( explicitSet.Contains( selfVersion ) || ranges.Any( range => range.Start <= selfVersion && selfVersion <= range.End ) )
             throw new MigrationLoadException(
                 $"Migration `{migrationType.Name}` (version {selfVersion}) self-references its own version " +
                 $"in Replaces / ReplacesRange. A squash cannot replace itself (ADR-0019)." );
 
-        // union + dedupe
+        // A listed version need not be in the assembly: deleting the originals is the point of
+        // a squash. A range cannot name what was deleted, and guessing could run the squash
+        // on a database that already has those migrations.
         var merged = new SortedSet<long>( explicitSet );
-        foreach ( var v in rangeSet )
-            merged.Add( v );
+        foreach ( var (start, end) in ranges )
+        {
+            if ( start == end )
+            {
+                merged.Add( start );
+                continue;
+            }
 
-        // every named version must correspond to a discovered migration
-        var missing = merged.Where( v => !assemblyVersions.Contains( v ) ).ToArray();
-        if ( missing.Length > 0 )
-            throw new MigrationLoadException(
-                $"Migration `{migrationType.Name}` (version {selfVersion}) names version(s) " +
-                $"[{string.Join( ", ", missing )}] in Replaces / ReplacesRange that do not correspond " +
-                $"to any discovered [Migration] type. A squash's Replaces set must be a subset of " +
-                $"the assembly's actual migration versions (ADR-0019)." );
+            var found = assemblyVersions.Where( v => start <= v && v <= end ).ToArray();
+            if ( found.Length == 0 )
+                throw new MigrationLoadException(
+                    $"Migration `{migrationType.Name}` (version {selfVersion}) has the range {start}-{end} in ReplacesRange, " +
+                    "and no migration in the assembly is in it. If the originals were deleted, list their versions " +
+                    "in Replaces; the summary file of the squash has them (ADR-0019)." );
+
+            merged.UnionWith( found );
+        }
 
         return merged.ToArray();
     }
