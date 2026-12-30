@@ -114,7 +114,7 @@ public static class ServiceCollectionExtensions
 
         // Resource runner (ADR-0002). Generic over the migration type for resource
         // path resolution. Transient because each migration instance gets its own logger.
-        services.AddTransient( typeof( OpenSearchResourceRunner<> ) );
+        services.AddTransient( typeof( OpenSearchResourceRunner<> ), typeof( RegisteredOpenSearchResourceRunner<> ) );
 
         return services;
     }

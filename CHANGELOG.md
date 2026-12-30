@@ -78,6 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stopped because it had no lock name. It now runs without a lock.
 - **`RequireUnsafeJustification` on OpenSearch had no effect.** `UNSAFE` and `NO WAIT` always needed a
   reason. They now need one only when the option is on, which `WithProductionDefaults()` does.
+- **OpenSearch scripts failed in an application with several providers** with `Multiple migration
+  providers ... are registered`. `OpenSearchResourceRunner` now works beside other providers.
 - **`CREATE INDEX` on Couchbase was skipped when another collection in the bucket had an index with
   the same name.**
 - **The migration runner could not read a generated OpenSearch squash,** for the same reason. It is now

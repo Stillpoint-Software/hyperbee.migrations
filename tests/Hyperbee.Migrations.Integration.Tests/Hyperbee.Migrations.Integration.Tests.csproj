@@ -95,5 +95,7 @@
                       LogicalName="Hyperbee.Migrations.Integration.Tests._9301_CouchbaseSeedMigration.seed.sales.orders.order.json" />
     <EmbeddedResource Include="Resources\couchbase-seed\users.json"
                       LogicalName="Hyperbee.Migrations.Integration.Tests._9301_CouchbaseSeedMigration.seed._default.users.json" />
+    <EmbeddedResource Include="Resources\opensearch-beside-sqlite\statements.pql"
+                      LogicalName="Hyperbee.Migrations.Integration.Tests._9302_OpenSearchBesideSqlite.statements.pql" />
   </ItemGroup>
 </Project>
