@@ -54,6 +54,7 @@
   <Project Path="src/Hyperbee.Migrations.Providers.OpenSearch.Aws/Hyperbee.Migrations.Providers.OpenSearch.Aws.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.MongoDB/Hyperbee.Migrations.Providers.MongoDB.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.MongoDB.Squash/Hyperbee.Migrations.Providers.MongoDB.Squash.csproj" />
+  <Project Path="src/Hyperbee.Migrations.Providers.MySql.Squash/Hyperbee.Migrations.Providers.MySql.Squash.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.MySql/Hyperbee.Migrations.Providers.MySql.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Postgres/Hyperbee.Migrations.Providers.Postgres.csproj" />
   <Project Path="src/Hyperbee.Migrations.Providers.Postgres.Squash/Hyperbee.Migrations.Providers.Postgres.Squash.csproj" />

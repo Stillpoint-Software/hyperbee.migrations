@@ -18,6 +18,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Hyperbee.Migrations.Providers.MySql\Hyperbee.Migrations.Providers.MySql.csproj" />
+    <!-- ADR-0024: Squash reference enables hyperbee-migrations
+         squash (provider mysql) discovery for this assembly. -->
+    <ProjectReference Include="..\..\..\src\Hyperbee.Migrations.Providers.MySql.Squash\Hyperbee.Migrations.Providers.MySql.Squash.csproj" />
     <ProjectReference Include="..\..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
   </ItemGroup>
 

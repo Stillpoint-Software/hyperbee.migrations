@@ -50,7 +50,7 @@ The runner executes every `.sql` file in the folder `Resources/1000-CreateUsers/
 
 - **A failed migration is not rolled back.** MySQL and MariaDB commit each DDL statement by itself. The next run stops with `MigrationInterruptedException` until you have repaired the database, so keep each migration small.
 - **Leave `DELIMITER` out of scripts.** It belongs to the `mysql` command-line client. Stored procedures work without it.
-- **There is no squash package yet.** The `hyperbee-migrations squash` command does not support MySQL.
+- **To collapse old migrations into one**, also reference `Hyperbee.Migrations.Providers.MySql.Squash` and run `hyperbee-migrations squash --provider mysql`.
 
 ## Documentation
 

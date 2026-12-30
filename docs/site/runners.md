@@ -154,5 +154,5 @@ hyperbee-migrations recover from-mid-range \
     --reason "detailed prose describing why"
 ```
 
-The squash verb supports every provider except MySQL. See
+The squash verb supports every provider. See
 [Squashing migrations](squashing-migrations.html) for the full workflow.

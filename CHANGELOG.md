@@ -15,8 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by itself, so a failed migration is not rolled back: the next run stops with
   `MigrationInterruptedException` (ADR-0027). Targets `net11.0;net10.0;netstandard2.1`.
 - A standalone runner and a sample project for MySQL.
-- This provider has no squash package yet, so `hyperbee-migrations squash` does not support it
-  (ADR-0019, ADR-0025).
+- **`Hyperbee.Migrations.Providers.MySql.Squash`**, which adds MySQL and MariaDB to
+  `hyperbee-migrations squash`. The script is verified on an empty database before the CLI writes it.
 
 ### Changed
 

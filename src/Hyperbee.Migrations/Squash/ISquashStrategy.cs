@@ -9,8 +9,9 @@
 /// <c>Replaces</c> auto-mark on mature environments.
 /// </summary>
 /// <remarks>
-/// Every first-party provider except MySQL ships a real
-/// <see cref="ISquashStrategy"/> (ADR-0019).
+/// Postgres, Aerospike, Couchbase, MongoDB, OpenSearch and SQLite ship a real
+/// <see cref="ISquashStrategy"/>. MySQL ships its codegen as an
+/// <see cref="ISquashProvider"/> alone.
 /// <see cref="NullSquashStrategy"/> is a retained public extension point
 /// (ADR-0025) for future / third-party providers whose codegen is not
 /// yet implemented -- calls return

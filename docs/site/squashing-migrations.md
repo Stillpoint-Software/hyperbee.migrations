@@ -15,9 +15,9 @@ fast-applying migration.
 the migration ledger has accumulated many entries, a squash compresses a
 contiguous range into one synthetic migration whose body recreates the
 equivalent end state. Mature environments auto-mark the squash without
-running its body; fresh installs run it once. **Every provider except
-MySQL ships squash codegen** (Aerospike, Couchbase, MongoDB, OpenSearch,
-Postgres, SQLite). On MySQL you write the squash script yourself.
+running its body; fresh installs run it once. **Every provider
+ships squash codegen** (Aerospike, Couchbase, MongoDB, MySQL, OpenSearch,
+Postgres, SQLite).
 
 ---
 
@@ -139,6 +139,9 @@ For SQLite, steps 3 to 5 use temp files instead of a container and read
 `sqlite_schema` instead of running `pg_dump`. See
 [SQLite](sqlite.html#squash-support).
 
+For MySQL, steps 3 to 5 read `SHOW CREATE` statements. See
+[MySQL](mysql.html#squash-support).
+
 ### 4. Author the squash migration class
 
 The `<name>.sql` file is the body of a new `[Migration]` class. Wire it
@@ -244,11 +247,9 @@ migration was manually marked applied. Three documented recovery paths:
 
 ## Provider coverage
 
-Six of the seven providers ship squash codegen. MySQL does not yet: the CLI
-cannot generate a squash for it, but the runner applies one you write by hand.
-See [MySQL](mysql.html#squash-support). Each other provider's strategy
+Every provider ships squash codegen. Each provider's strategy
 canonicalizes the snapshot in its own way (pg_dump for Postgres;
-`sqlite_schema` for SQLite; index +
+`sqlite_schema` for SQLite; `SHOW CREATE` for MySQL; index +
 mapping + template + ISM-policy diff for OpenSearch; collection +
 secondary-index diff for Couchbase / MongoDB; namespace + set + secondary-
 index diff for Aerospike), but the orchestration -- fleet readiness gate,
@@ -258,13 +259,15 @@ verification round, ledger-record shape, recovery semantics -- is identical.
 |---|---|---|---|
 | Postgres | `pg_dump --schema-only` against an ephemeral container | `PgDumpSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | SQLite | `sqlite_schema`, read from a temp-file database | `SchemaSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
+| MySQL | `SHOW CREATE` for each object | `MySqlSquashProvider` | `.sql` text (`ContentKind.SqlText`) |
 | Aerospike | `info("namespaces;sets;sindex")` per namespace | `InfoSnapshotStrategy` | AQL statement form (`ContentKind.SqlText`) |
 | OpenSearch | `_index_template` / `_component_template` / `_index/<n>/_mapping` + ISM policy GET | `RestStateDiffStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 | MongoDB | `listCollections` + per-collection `Indexes.List` admin commands | `IntrospectionSnapshotStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 | Couchbase | `system:keyspaces` + `system:indexes` (N1QL) + `/pools/default/buckets/<name>` (REST) | `HybridStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 
-The strategy abstraction is validated by six implementations, not just one. The
-5-interface contract held intact across all of them without modification.
+The abstraction is validated by every provider's implementation, not just one. The
+CLI needs only `ISquashProvider`. MySQL implements just that. The other six also
+implement the five interfaces of ADR-0019.
 
 ### Ephemeral database provisioning
 

@@ -13,7 +13,7 @@ namespace Hyperbee.Migrations.Integration.Tests.MySql;
 // The registration an application writes, the real runner and store, and a real server. Each
 // test has a database of its own. Each engine is a subclass, because MySQL and MariaDB share
 // a protocol and not an implementation.
-public abstract class MySqlIntegrationTests
+public abstract partial class MySqlIntegrationTests
 {
     protected abstract string ServerConnectionString { get; }
 
@@ -98,6 +98,21 @@ public abstract class MySqlIntegrationTests
 
         Assert.AreEqual( MySqlErrorCode.CommandTimeoutExpired, failure.ErrorCode );
         Assert.AreEqual( 0, await TableCountAsync( "after_the_timeout" ), "the rest of the script must not run" );
+    }
+
+    [TestMethod]
+    public async Task A_run_that_is_canceled_during_a_script_returns_and_stops_the_next_run()
+    {
+        using var shutdown = new CancellationTokenSource( TimeSpan.FromSeconds( 3 ) );
+
+        await RunAsync( null, shutdown.Token, typeof( CanceledScript ) );
+
+        Assert.IsTrue( shutdown.IsCancellationRequested );
+        Assert.AreEqual( 0, await TableCountAsync( "after_the_cancellation" ), "the rest of the script must not run" );
+        Assert.AreEqual( 0, await LockCountAsync() );
+        Assert.AreEqual( 0, _log.Count( x => x.Contains( "Error executing" ) ), "a shutdown is not a script error" );
+
+        await Assert.ThrowsAsync<MigrationInterruptedException>( () => RunAsync( typeof( CanceledScript ) ) );
     }
 
     [TestMethod]

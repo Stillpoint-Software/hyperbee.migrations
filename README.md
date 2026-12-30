@@ -97,7 +97,7 @@ To set up a provider, see [Getting started](https://stillpoint-software.github.i
 ## Squash old migrations
 
 A squash collapses a range of old migrations into one. Environments that already ran the range record the squash without running it. New
-environments run only the squash. Each provider except MySQL has a `.Squash` package, such as `Hyperbee.Migrations.Providers.Postgres.Squash`, and the
+environments run only the squash. Each provider has a `.Squash` package, such as `Hyperbee.Migrations.Providers.Postgres.Squash`, and the
 `hyperbee-migrations` CLI in [`runners/`](runners/Hyperbee.Migrations.Cli/) generates the script. The CLI is built from this repository. It is not a NuGet
 tool.
 

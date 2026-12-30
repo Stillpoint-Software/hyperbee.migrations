@@ -183,9 +183,14 @@ choices are specific to it:
   SQLite's default would create an empty file, which the fleet gate would read
   as an environment with nothing applied.
 
-MySQL is an exception to the rule. Its first release has no codegen, so the
-CLI cannot squash it. The runtime half is complete: `Replaces`, auto-mark and
-`IntersectWithSquashedAsync` work, so a hand-written squash applies as usual.
+MySQL, added later, follows the same rule, for MariaDB too. It implements
+`ISquashProvider` and none of the finer interfaces:
+
+- The body is the A->B delta of what `SHOW CREATE` returns. A changed table becomes
+  `ALTER TABLE` statements that keep the rows from before the range.
+- Accounts, privileges and the character set of the database are refused, because they
+  do not belong to the schema.
+- Verification runs inside `GenerateAsync` on every squash.
 
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper

@@ -11,8 +11,6 @@ The `Hyperbee.Migrations.Providers.MySql` package provides MySQL and MariaDB sup
 
 > **A failed migration is not rolled back.** MySQL and MariaDB commit each DDL statement by itself. See [When a migration fails](#when-a-migration-fails).
 
-> **There is no squash package for this provider yet.** `hyperbee-migrations squash` cannot generate a squash for MySQL. A squash you write by hand works. See [Squash support](#squash-support).
-
 ## Installation
 
 ```shell
@@ -166,6 +164,8 @@ public class SeedData( MySqlDataSource dataSource ) : Migration
 
 MySQL and MariaDB commit before and after every DDL statement, so a migration cannot be rolled back as a whole. Everything that ran before the error stays. To keep that from going unnoticed, the runner marks a migration as in progress before it starts, and clears the mark when it is done. If the mark is still there, the next run stops with `MigrationInterruptedException`.
 
+A canceled run leaves the mark too. If the script is in a `SLEEP()` at that moment, MySQL ends the `SLEEP()` without an error and the script goes on.
+
 To recover, compare the database with the script, finish or undo the work by hand, and follow [Troubleshooting](troubleshooting.html#symptom-migrationinterruptedexception).
 
 These habits make it easy:
@@ -224,18 +224,26 @@ Every run needs `CREATE`, `REFERENCES`, `SELECT`, `INSERT`, `UPDATE` and `DELETE
 
 ## Squash support
 
-The provider has no `.Squash` package, so the `squash` command of the CLI does not support it. You can still write a squash yourself:
+Reference `Hyperbee.Migrations.Providers.MySql.Squash` from the migration project, then run the CLI. See [Squashing Migrations](squashing-migrations.html).
 
-```csharp
-[Migration( 3001, ReplacesRange = "1000-3000" )]
-public class Squash_3000( MySqlResourceRunner<Squash_3000> runner ) : Migration
-{
-    public override Task UpAsync( CancellationToken cancellationToken = default )
-        => runner.SqlFromAsync( "Squash_3000.sql", cancellationToken );
-}
+```shell
+hyperbee-migrations squash --provider mysql \
+    --connection "Server=...;Database=...;..." \
+    --range 1000-3000 --name Squash_3000 \
+    --assembly ./bin/Release/net10.0/MyApp.Migrations.dll \
+    --scan-source ./Migrations --fleet-manifest ./fleet.yml \
+    --output ./Resources/Squash_3000
 ```
 
-A database that already has every replaced version records the squash without running it. Nothing checks that your script matches the original migrations, so compare the two schemas before you release it. See [Squashing Migrations](squashing-migrations.html).
+The CLI builds the schema in MySQL or MariaDB containers, so it needs Docker. It writes a `.sql` script with the difference between the schema before the range and after it. It then runs that script on another empty database, and refuses the squash if the two schemas differ.
+
+- **The containers run the live server's engine and version**, such as `mysql:8.4`. Choose another image with `--provider-option image=mariadb:11.8`. A squash for MySQL does not fit MariaDB, nor the other way around.
+- **Connect to the connection string that your `IMigrationHost` receives**, with `new MySqlDataSource( context.ConnectionString )`. If the project connects to another database, the squash stops before a migration runs. It cannot see a connection that a migration opens itself.
+- **Rows are not carried.** The summary names each table that the range added rows to. If a new environment needs them, write them in a `[DataMigration]` after the squash. The next automatic value of a table is carried only if the table has no rows.
+- **A renamed column is dropped and added.** The summary warns you if a table has rows from before the range that lose a column this way.
+- **Accounts, privileges, and the character set of the database are refused.** Create or change them outside the migrations, or leave that migration out of the range.
+
+A ledger with another name needs `table-name` in the `topology:` of the fleet manifest.
 
 ## Production deployment
 

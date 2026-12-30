@@ -45,6 +45,13 @@ public class SlowScript( MySqlResourceRunner<SlowScript> runner ) : Migration
         runner.AllSqlFromAsync( TimeSpan.FromMilliseconds( 500 ), cancellationToken );
 }
 
+[Migration( 4500, null, null, true, MySqlFixture.Profile )]
+public class CanceledScript( MySqlResourceRunner<CanceledScript> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default ) =>
+        runner.AllSqlFromAsync( TimeSpan.Zero, cancellationToken );
+}
+
 [Migration( 5000, null, null, true, MySqlFixture.Profile, Replaces = new long[] { 1000, 2000 } )]
 public class SquashedWidgets : Migration
 {

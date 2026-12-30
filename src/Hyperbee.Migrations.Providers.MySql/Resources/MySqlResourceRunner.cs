@@ -87,7 +87,7 @@ public class MySqlResourceRunner<TMigration>
             {
                 await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
             }
-            catch ( Exception ex )
+            catch ( Exception ex ) when ( !cancellationToken.IsCancellationRequested )
             {
                 _logger.LogError( ex, "Error executing [{resource}]", resource );
                 throw;

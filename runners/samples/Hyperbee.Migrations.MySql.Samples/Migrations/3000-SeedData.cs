@@ -5,6 +5,7 @@ namespace Hyperbee.Migrations.MySql.Samples.Migrations;
 
 // Each insert checks for its row first, which makes a second run harmless.
 [Migration( 3000 )]
+[DataMigration]
 public class SeedData( MySqlDataSource dataSource, ILogger<SeedData> logger ) : Migration
 {
     public override async Task UpAsync( CancellationToken cancellationToken = default )
