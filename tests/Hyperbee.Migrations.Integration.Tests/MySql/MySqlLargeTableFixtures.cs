@@ -1,4 +1,4 @@
-using Hyperbee.Migrations.Providers.MySql.Resources;
+﻿using Hyperbee.Migrations.Providers.MySql.Resources;
 using MySqlConnector;
 
 namespace Hyperbee.Migrations.Integration.Tests.MySql.Resources;

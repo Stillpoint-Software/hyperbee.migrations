@@ -19,7 +19,7 @@ Configure via `appsettings.json`, environment variables or command-line argument
 | `Migrations:ReplacesName` | Table for the versions a squash replaces | `migration_ledger_replaces` |
 | `Migrations:Lock:Enabled` | Take the lock before running | `true` |
 | `Migrations:Lock:Name` | Table for the lock | `migration_ledger_lock` |
-| `Migrations:Lock:MaxLifetime` | Seconds before another runner may take over the lock | `3600` |
+| `Migrations:Lock:MaxLifetime` | Seconds that the lock of a dead runner blocks the next one | `3600` |
 | `Migrations:FromPaths` | Assembly file paths to load migrations from | the sample |
 | `Migrations:FromAssemblies` | Assembly names to load migrations from | |
 

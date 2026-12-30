@@ -67,7 +67,17 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
         if ( previousReleaseOn < lockedOn )
             _logger.LogWarning( "{action} Lock expired on {releaseOn}, taking it over", nameof( CreateLockAsync ), previousReleaseOn );
 
-        return new Disposable( () =>
+        return new RenewingLock( _options.LockMaxLifetime, RenewAsync, Release, _logger );
+
+        async Task<bool> RenewAsync( CancellationToken cancellationToken )
+        {
+            await using var command = _dataSource.CreateCommand( RenewMigrationLock() );
+            command.Parameters.AddWithValue( "maxLifetime", NpgsqlDbType.Interval, _options.LockMaxLifetime );
+            command.Parameters.AddWithValue( "lockedOn", NpgsqlDbType.Timestamp, lockedOn.Value );
+            return await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false ) == 1;
+        }
+
+        void Release()
         {
             _logger.LogInformation( "{action} disposing lock", nameof( CreateLockAsync ) );
 
@@ -82,7 +92,7 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
                 _logger.LogCritical( ex, "{action} unable to remove database lock", nameof( CreateLockAsync ) );
                 throw;
             }
-        } );
+        }
     }
 
     public async Task<bool> ExistsAsync( string recordId )
@@ -345,15 +355,5 @@ internal class PostgresRecordStore : IMigrationRecordStore, ITransactionalRecord
     // row its successor now holds.
     private string ReleaseMigrationLock() => $"DELETE FROM {LockTableName} WHERE id = 1 AND locked_on = @lockedOn";
 
-    private sealed class Disposable( Action dispose ) : IDisposable
-    {
-        private int _disposed;
-        private Action Disposer { get; } = dispose;
-
-        public void Dispose()
-        {
-            if ( Interlocked.CompareExchange( ref _disposed, 1, 0 ) == 0 )
-                Disposer.Invoke();
-        }
-    }
+    private string RenewMigrationLock() => $"UPDATE {LockTableName} SET release_on = NOW() + @maxLifetime WHERE id = 1 AND locked_on = @lockedOn";
 }

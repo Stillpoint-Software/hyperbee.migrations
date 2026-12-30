@@ -31,7 +31,6 @@ services.AddSingleton( _ => new MySqlDataSource( connectionString ) );
 services.AddMySqlMigrations( options =>
 {
     options.Assemblies.Add( typeof( CreateInitialSchema ).Assembly );
-    options.LockMaxLifetime = TimeSpan.FromMinutes( 15 );
 } );
 ```
 
@@ -52,7 +51,7 @@ The connection string must name a database, and that database must exist. The pr
 | ReplacesName | string | "migration_ledger_replaces" | Table holding the versions each squash replaces. |
 | LockName | string | "migration_ledger_lock" | Table holding the single lock row. |
 | LockingEnabled | bool | true | Take the lock before running. Turn off only for tests that own their database. |
-| LockMaxLifetime | TimeSpan | 1 hour | How long a lock stays valid before another runner may take it over. |
+| LockMaxLifetime | TimeSpan | 1 hour | How long the lock of a dead runner blocks the next one. A running migration renews it. |
 
 Names may contain up to 50 letters, digits and underscores.
 
@@ -190,94 +189,22 @@ public class AddCustomerNotes( MySqlResourceRunner<AddCustomerNotes> runner ) : 
 }
 ```
 
-## Changing a large table
+## Long-running migrations
 
-On a table with many millions of rows, one `UPDATE` can hold its locks for hours, and a failure loses all of its work. Split the change into three migrations. This example replaces `first_name` and `last_name` with `full_name` while the application keeps writing.
+A migration may change a large table in small batches, each in a transaction of its own, for as long as it needs.
 
-**1. Add the new column**, and triggers that fill it when the application writes:
-
-```sql
-ALTER TABLE person ADD COLUMN full_name varchar(200) NULL;
-
-CREATE TRIGGER person_insert BEFORE INSERT ON person FOR EACH ROW
-    SET NEW.full_name = CONCAT(NEW.first_name, ' ', NEW.last_name);
-
-CREATE TRIGGER person_update BEFORE UPDATE ON person FOR EACH ROW
-    SET NEW.full_name = CONCAT(NEW.first_name, ' ', NEW.last_name);
-```
-
-**2. Copy the existing rows in batches.** The runner calls `UpAsync` until `StopAsync` returns true, and each batch commits by itself:
-
-```csharp
-[Migration( 8000 )]
-public class BackfillFullName( MySqlDataSource dataSource ) : Migration, IContinuousMigration
-{
-    private const int BatchSize = 5000;
-
-    private long _position;
-    private long? _lastId;
-
-    public async Task<bool> StartAsync( CancellationToken cancellationToken = default )
-    {
-        if ( _lastId == null )
-        {
-            await using var connection = await dataSource.OpenConnectionAsync( cancellationToken );
-            await using var command = new MySqlCommand( "SELECT COALESCE(MAX(id), 0) FROM person", connection );
-            _lastId = Convert.ToInt64( await command.ExecuteScalarAsync( cancellationToken ) );
-        }
-
-        return true;
-    }
-
-    public override async Task UpAsync( CancellationToken cancellationToken = default )
-    {
-        await using var connection = await dataSource.OpenConnectionAsync( cancellationToken );
-        await using var command = new MySqlCommand(
-            """
-            UPDATE person SET full_name = CONCAT(first_name, ' ', last_name)
-            WHERE id > @position AND id <= @position + @size AND full_name IS NULL
-            """, connection );
-        command.Parameters.AddWithValue( "@position", _position );
-        command.Parameters.AddWithValue( "@size", BatchSize );
-
-        await command.ExecuteNonQueryAsync( cancellationToken );
-        _position += BatchSize;
-    }
-
-    public Task<bool> StopAsync( CancellationToken cancellationToken = default )
-        => Task.FromResult( _position >= _lastId );
-}
-```
-
-**3. Drop the old columns**, in a later release, when no running version of the application uses them:
-
-```sql
-ALTER TABLE person MODIFY COLUMN full_name varchar(200) NOT NULL;
-
-DROP TRIGGER person_insert;
-DROP TRIGGER person_update;
-
-ALTER TABLE person DROP COLUMN first_name, DROP COLUMN last_name;
-```
-
-The first statement fails while any row is not copied, and then nothing has been dropped.
-
-Before you run it on real data:
-
-- **Raise `LockMaxLifetime` above the time the copy needs.** If the lock expires, a second runner stops with `MigrationInterruptedException`. It does not start a second copy.
-- **To continue a copy that was stopped, set `ForceResume = true` for one run.** Finished batches stay, and `full_name IS NULL` skips them.
+- **No other runner starts in that time.** The lock is renewed until the migrations finish.
+- **To continue a migration that was stopped, set `ForceResume = true` for one run.** Committed batches stay, so write the migration to skip rows that are done.
 - **A canceled run does not throw.** `RunAsync` logs an error and returns, so check the ledger if your deployment depends on the result.
-- **Walk the primary key, as above.** A loop over `WHERE full_name IS NULL LIMIT 5000` reads all finished rows again for each batch.
-- **Try it on a copy of production.** How long each `ALTER TABLE` takes, and whether it blocks writes, depends on the change and the server version. Add `ALGORITHM=INPLACE, LOCK=NONE` to make the server refuse instead of blocking.
 
 ## Locking semantics
 
 The lock is a single row with an owner and an expiry time, read against the server's clock.
 
 - **Taking the lock is one statement.** Two runners that both find it free, or expired, cannot both win.
-- **Each lock has an owner.** A runner that outlived its lock cannot release the lock of the runner that replaced it.
+- **Each lock has an owner.** A runner that could not renew its lock cannot release the lock of the runner that replaced it.
 - **A runner that cannot get the lock skips its run.** It logs a warning and returns.
-- **The lock is not renewed.** Set `LockMaxLifetime` longer than your longest run, or a second runner can start before the first finishes.
+- **The lock is held until the migrations finish**, however long they take. If the runner dies, the lock expires after `LockMaxLifetime`.
 
 To release a lock left by a crashed runner without waiting, confirm that no runner is active, then run `UPDATE migration_ledger_lock SET owner = NULL;`.
 

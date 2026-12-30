@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 
@@ -57,8 +57,8 @@ internal class MySqlRecordStore : IMigrationRecordStore
     {
         _logger.LogDebug( "Running {action}", nameof( CreateLockAsync ) );
 
-        // Release is scoped to this token, so a runner that outlives its lock cannot delete
-        // the row of the runner that took over.
+        // Renewal and release are scoped to this token, so a runner that lost its lock cannot
+        // touch the row of the runner that took over.
         var owner = Guid.NewGuid().ToString( "N" );
         bool acquired;
 
@@ -97,7 +97,16 @@ internal class MySqlRecordStore : IMigrationRecordStore
         if ( !acquired )
             throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
 
-        return new Disposable( () => ReleaseLock( owner ) );
+        return new RenewingLock( _options.LockMaxLifetime, stop => RenewLockAsync( owner, stop ), () => ReleaseLock( owner ), _logger );
+    }
+
+    private async Task<bool> RenewLockAsync( string owner, CancellationToken cancellationToken )
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
+        await using var command = new MySqlCommand( $"UPDATE `{_lock}` SET release_on = UTC_TIMESTAMP(6) + INTERVAL @lifetime MICROSECOND WHERE id = 1 AND owner = @owner", connection );
+        command.Parameters.AddWithValue( "@owner", owner );
+        command.Parameters.AddWithValue( "@lifetime", _options.LockMaxLifetime.Ticks / 10 );
+        return await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false ) > 0;
     }
 
     private void ReleaseLock( string owner )
@@ -219,7 +228,7 @@ internal class MySqlRecordStore : IMigrationRecordStore
                 await delete.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
             }
 
-            foreach ( var version in ( record.Replaces ?? [] ).Distinct() )
+            foreach ( var version in (record.Replaces ?? []).Distinct() )
             {
                 await using var insert = new MySqlCommand( $"INSERT INTO `{_replaces}` (record_id, version) VALUES (@id, @version)", connection, transaction );
                 insert.Parameters.AddWithValue( "@id", record.Id );
@@ -356,15 +365,4 @@ internal class MySqlRecordStore : IMigrationRecordStore
 
          INSERT IGNORE INTO `{_lock}` (id) VALUES (1);
          """;
-
-    private sealed class Disposable( Action dispose ) : IDisposable
-    {
-        private int _disposed;
-
-        public void Dispose()
-        {
-            if ( Interlocked.Exchange( ref _disposed, 1 ) == 0 )
-                dispose();
-        }
-    }
 }

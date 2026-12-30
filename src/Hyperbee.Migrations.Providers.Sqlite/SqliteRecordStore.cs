@@ -17,6 +17,7 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
     private readonly SqliteConnectionFactory _connectionFactory;
     private readonly SqliteMigrationOptions _options;
     private readonly ILogger<SqliteRecordStore> _logger;
+    private volatile string _lockOwner;
 
     public SqliteRecordStore(
         SqliteConnectionFactory connectionFactory,
@@ -236,8 +237,19 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
         if ( rows == 0 )
             throw new MigrationLockUnavailableException( $"The lock `{_options.LockName}` is unavailable." );
 
-        return new Disposable( () =>
+        _lockOwner = owner;
+        return new RenewingLock( _options.LockMaxLifetime, RenewAsync, Release, _logger );
+
+        async Task<bool> RenewAsync( CancellationToken cancellationToken )
         {
+            await using var connection = await _connectionFactory.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
+            await using var command = connection.CreateCommand();
+            return await RenewMigrationLockAsync( command, owner, cancellationToken ).ConfigureAwait( false );
+        }
+
+        void Release()
+        {
+            _lockOwner = null;
             _logger.LogInformation( "{action} disposing lock", nameof( CreateLockAsync ) );
 
             try
@@ -253,7 +265,15 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
                 _logger.LogCritical( ex, "{action} unable to remove database lock", nameof( CreateLockAsync ) );
                 throw;
             }
-        } );
+        }
+    }
+
+    private async Task<bool> RenewMigrationLockAsync( SqliteCommand command, string owner, CancellationToken cancellationToken )
+    {
+        command.CommandText = $"UPDATE \"{LockTableName}\" SET release_on = @releaseOn WHERE id = 1 AND owner = @owner";
+        command.Parameters.AddWithValue( "@releaseOn", FormatTimestamp( DateTimeOffset.UtcNow + _options.LockMaxLifetime ) );
+        command.Parameters.AddWithValue( "@owner", owner );
+        return await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false ) == 1;
     }
 
     // IDisposable is synchronous and SqliteConnectionFactory only opens
@@ -438,6 +458,16 @@ internal class SqliteRecordStore : IMigrationRecordStore, ITransactionalRecordSt
         if ( precondition == WritePrecondition.None || rows == 1 )
         {
             await WriteReplacesAsync( session, record, cancellationToken ).ConfigureAwait( false );
+
+            // SQLite allows one writer, so the lock cannot be renewed while a migration's
+            // transaction is open. Renewing it in that transaction means that the commit
+            // never exposes an expired lock to a waiting runner.
+            if ( _lockOwner is { } owner )
+            {
+                await using var renew = session.CreateCommand( string.Empty );
+                await RenewMigrationLockAsync( renew, owner, cancellationToken ).ConfigureAwait( false );
+            }
+
             await session.CompleteAsync().ConfigureAwait( false );
             return WriteOutcome.Created;
         }

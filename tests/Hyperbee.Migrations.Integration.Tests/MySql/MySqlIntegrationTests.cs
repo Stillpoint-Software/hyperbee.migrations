@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Hyperbee.Migrations.Integration.Tests.MySql.Resources;
 using Hyperbee.Migrations.Providers.MySql;
 using Microsoft.Extensions.Configuration;
@@ -179,23 +179,24 @@ public abstract class MySqlIntegrationTests
     }
 
     [TestMethod]
-    public async Task A_backfill_that_outlives_its_lock_is_not_started_twice()
+    public async Task No_other_runner_starts_while_a_backfill_outlasts_the_lock()
     {
         await CreatePeopleAsync();
-        Exception second = null;
+        var batchesDuringSecondRun = 0;
         _backfill.AfterBatch = async batch =>
         {
             if ( batch != 3 )
                 return;
 
-            await Task.Delay( 1500 );
-            second = await Assert.ThrowsAsync<MigrationInterruptedException>( () => RunAsync( typeof( AddFullName ), typeof( BackfillFullName ) ) );
+            await Task.Delay( 2500 );
+            await RunAsync( typeof( AddFullName ), typeof( BackfillFullName ) );
+            batchesDuringSecondRun = _backfill.Batches - batch;
         };
 
         await RunAsync( options => options.LockMaxLifetime = TimeSpan.FromSeconds( 1 ), typeof( AddFullName ), typeof( BackfillFullName ) );
 
-        Assert.IsNotNull( second );
-        Assert.AreEqual( 1, _log.Count( x => x.Contains( "Lock expired" ) ), "the second runner did get the lock" );
+        Assert.AreEqual( 0, batchesDuringSecondRun );
+        Assert.AreEqual( 0, _log.Count( x => x.Contains( "Lock expired" ) ), "the first runner kept the lock" );
         Assert.AreEqual( AllBatches, _backfill.Batches );
         Assert.AreEqual( People, _backfill.Rows );
     }

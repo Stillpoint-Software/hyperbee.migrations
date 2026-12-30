@@ -19,7 +19,7 @@ public class AerospikeRecordStoreLockTests
     //    on a TaskCompletionSource the test awaits.
 
     private static AerospikeMigrationOptions Options(
-        TimeSpan? expire = null, TimeSpan? renew = null, TimeSpan? maxLifetime = null )
+        TimeSpan? expire = null, TimeSpan? renew = null )
     {
         return new AerospikeMigrationOptions
         {
@@ -27,8 +27,7 @@ public class AerospikeRecordStoreLockTests
             MigrationSet = "SchemaMigrations",
             LockName = "migration_lock",
             LockExpireInterval = expire ?? TimeSpan.FromSeconds( 60 ),
-            LockRenewInterval = renew ?? TimeSpan.FromSeconds( 30 ),
-            LockMaxLifetime = maxLifetime ?? TimeSpan.FromMinutes( 10 )
+            LockRenewInterval = renew ?? TimeSpan.FromSeconds( 30 )
         };
     }
 
@@ -102,7 +101,7 @@ public class AerospikeRecordStoreLockTests
 
         var time = new FakeTimeProvider( DateTimeOffset.UtcNow );
         var store = CreateStore( client,
-            Options( expire: TimeSpan.FromSeconds( 60 ), renew: TimeSpan.FromSeconds( 30 ), maxLifetime: TimeSpan.FromHours( 1 ) ),
+            Options( expire: TimeSpan.FromSeconds( 60 ), renew: TimeSpan.FromSeconds( 30 ) ),
             time );
 
         using var handle = await store.CreateLockAsync();
@@ -121,43 +120,6 @@ public class AerospikeRecordStoreLockTests
             Arg.Is<WritePolicy>( p => p.expiration == 60 ),
             Arg.Any<CancellationToken>(),
             Arg.Is<Key>( k => k.userKey.ToString() == "migration_lock" ) );
-    }
-
-    [TestMethod]
-    public async Task RenewLoop_stops_when_max_lifetime_reached()
-    {
-        var client = Substitute.For<IAsyncClient>();
-
-        var touched = new TaskCompletionSource();
-        client
-            .Touch( Arg.Any<WritePolicy>(), Arg.Any<CancellationToken>(), Arg.Any<Key>() )
-            .Returns( _ =>
-            {
-                touched.TrySetResult();
-                return Task.CompletedTask;
-            } );
-
-        var time = new FakeTimeProvider( DateTimeOffset.UtcNow );
-        var store = CreateStore( client,
-            Options( expire: TimeSpan.FromSeconds( 60 ), renew: TimeSpan.FromSeconds( 30 ), maxLifetime: TimeSpan.FromMinutes( 1 ) ),
-            time );
-
-        using var handle = await store.CreateLockAsync();
-
-        // First renewal still inside the window
-        time.Advance( TimeSpan.FromSeconds( 30 ) );
-        await touched.Task.WaitAsync( TimeSpan.FromSeconds( 5 ) );
-        Assert.AreEqual( 1, TouchCallCount( client ) );
-
-        // Advance past LockMaxLifetime — next iteration should *not* call Touch.
-        // Loop wakes, sees deadline exceeded, returns.
-        time.Advance( TimeSpan.FromSeconds( 30 ) ); // total 60s — at deadline
-        time.Advance( TimeSpan.FromSeconds( 30 ) ); // wake the next interval; should bail without touching
-
-        // Give the loop a chance to run to completion.
-        for ( var i = 0; i < 10; i++ ) await Task.Yield();
-
-        Assert.AreEqual( 1, TouchCallCount( client ) );
     }
 
     private static int TouchCallCount( IAsyncClient client ) =>

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using MySqlConnector;
 
 namespace Hyperbee.Migrations.MySql.Samples.Migrations;

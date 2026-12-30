@@ -1,4 +1,4 @@
-using Hyperbee.Migrations.Resources;
+﻿using Hyperbee.Migrations.Resources;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 

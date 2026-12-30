@@ -28,8 +28,7 @@ public class OpenSearchRecordStoreLockTuningTests
         var options = new OpenSearchMigrationOptions
         {
             LockRenewInterval = TimeSpan.FromSeconds( 30 ),
-            LockStaleAfter = TimeSpan.FromSeconds( 60 ),
-            LockMaxLifetime = TimeSpan.FromHours( 1 )
+            LockStaleAfter = TimeSpan.FromSeconds( 60 )
         };
 
         var act = () => BuildStore( options );
@@ -43,8 +42,7 @@ public class OpenSearchRecordStoreLockTuningTests
         var options = new OpenSearchMigrationOptions
         {
             LockRenewInterval = TimeSpan.Zero,
-            LockStaleAfter = TimeSpan.FromSeconds( 60 ),
-            LockMaxLifetime = TimeSpan.FromHours( 1 )
+            LockStaleAfter = TimeSpan.FromSeconds( 60 )
         };
 
         var act = () => BuildStore( options );
@@ -60,7 +58,6 @@ public class OpenSearchRecordStoreLockTuningTests
         {
             LockRenewInterval = TimeSpan.FromSeconds( 30 ),
             LockStaleAfter = TimeSpan.FromSeconds( 30 ), // equal — not strictly greater
-            LockMaxLifetime = TimeSpan.FromHours( 1 )
         };
 
         var act = () => BuildStore( options );
@@ -76,29 +73,12 @@ public class OpenSearchRecordStoreLockTuningTests
         {
             LockRenewInterval = TimeSpan.FromSeconds( 30 ),
             LockStaleAfter = TimeSpan.FromSeconds( 45 ), // > renew but < 2x renew
-            LockMaxLifetime = TimeSpan.FromHours( 1 )
         };
 
         var act = () => BuildStore( options );
 
         act.Should().Throw<OpenSearchProviderException>()
             .WithMessage( "*at least*2 * LockRenewInterval*" );
-    }
-
-    [TestMethod]
-    public void Ctor_MaxLifetimeNotGreaterThanStaleAfter_Throws()
-    {
-        var options = new OpenSearchMigrationOptions
-        {
-            LockRenewInterval = TimeSpan.FromSeconds( 30 ),
-            LockStaleAfter = TimeSpan.FromSeconds( 60 ),
-            LockMaxLifetime = TimeSpan.FromSeconds( 60 ) // equal — not greater
-        };
-
-        var act = () => BuildStore( options );
-
-        act.Should().Throw<OpenSearchProviderException>()
-            .WithMessage( "*LockMaxLifetime*greater than*LockStaleAfter*" );
     }
 
     [TestMethod]
@@ -117,13 +97,12 @@ public class OpenSearchRecordStoreLockTuningTests
     public void Ctor_ProductionDefaultsLikeTuning_PassValidation()
     {
         // Verify a representative production-style tuning passes (long renew, longer
-        // stale-after, hour-scale max-lifetime). This catches accidental tightening
+        // stale-after). This catches accidental tightening
         // of the validator that would break production setups.
         var options = new OpenSearchMigrationOptions
         {
             LockRenewInterval = TimeSpan.FromSeconds( 60 ),
-            LockStaleAfter = TimeSpan.FromMinutes( 5 ),
-            LockMaxLifetime = TimeSpan.FromHours( 4 )
+            LockStaleAfter = TimeSpan.FromMinutes( 5 )
         };
 
         var act = () => BuildStore( options );

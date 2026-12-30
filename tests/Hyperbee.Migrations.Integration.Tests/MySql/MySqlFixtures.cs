@@ -1,4 +1,4 @@
-using Hyperbee.Migrations.Providers.MySql.Resources;
+﻿using Hyperbee.Migrations.Providers.MySql.Resources;
 
 // The namespace matches the Resources folder on purpose: ResourceHelper looks a script up
 // as {migration namespace}.{version}-{name}.*, which is then exactly the logical name that
