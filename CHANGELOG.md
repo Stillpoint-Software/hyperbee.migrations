@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **OpenSearch.Aws no longer sets its own `AWSSDK.Core` version.** It takes the one that
+  `AWSSDK.SecurityToken` asks for, so the AWS packages line up.
 - **`LockMaxLifetime` no longer has an effect on Aerospike, Couchbase and OpenSearch**, and is
   marked obsolete there. It used to end the lock with the migration still running. The
   matching `Migrations:Lock:MaxLifetime` setting of the Aerospike and Couchbase runners is
@@ -17,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Aerospike: `YamlDotNet` is now at least 18.1.2**, which fixes a high-severity vulnerability
+  ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)). `Aerospike.Client`
+  brings it in.
 - **Aerospike: a runner that lost its lock could renew and delete the lock of the runner that
   replaced it.** The lock record now names its owner, and a lost lock is logged as critical.
 - **A second runner could start while a long migration was still running.** Every provider let
