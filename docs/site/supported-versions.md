@@ -94,7 +94,9 @@ version they need.
   needs. A provider's major version never trails the major of the core
   package it references.
 - Patch and minor versions add behavior without breaking source
-  compatibility.
+  compatibility. Version 4.2 (5.1 for Postgres) is an exception: upgrade
+  all Hyperbee.Migrations packages together, because earlier provider
+  packages don't work with it.
 - The client SDK versions above are published as **minimums**, not caps:
   NuGet resolves the highest version anything in the consuming app asks
   for. When a client SDK ships a new major version whose types appear in

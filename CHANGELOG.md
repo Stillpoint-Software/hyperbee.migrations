@@ -23,9 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Add{Provider}Migrations` no longer registers squash classes.** Create them with `new` if you
   used them directly. They no longer have a `ProviderId`, and their methods take the provider's own
   context type.
-- **Every package moves to 5.0, and the two Postgres packages to 6.0.** Upgrade them together: a 4.x
-  provider does not work with `Hyperbee.Migrations` 5.0. Squash output, the CLI and the ledger do
-  not change, so a project that only runs migrations or squashes them needs no code change.
+- **Upgrade all Hyperbee.Migrations packages together:** to 4.2, and to 5.1 for the two Postgres
+  packages. An earlier provider package does not work with `Hyperbee.Migrations` 4.2, and NuGet does
+  not warn about it. A project that only runs migrations needs no code change.
 
 ### Changed
 

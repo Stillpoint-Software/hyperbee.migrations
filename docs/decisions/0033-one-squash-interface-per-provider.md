@@ -24,7 +24,7 @@ Nothing used them as abstractions. The CLI never resolved the bundle, and each p
 - `Add{Provider}Migrations` no longer registers squash classes.
 - A provider that cannot squash yet returns `SquashGenerationResult.Failed` from `ISquashProvider.GenerateAsync`, or ships no squash package.
 
-This breaks public API in core and in every provider, so every package takes a new major version in the same change (ADR-0032 Rule 4).
+This breaks public API in core and in every provider. Every package takes a new minor version in the same change: 4.2, and 5.1 for the two Postgres packages. This is a recorded exception to ADR-0032 Rule 4, which asks for a new major version.
 
 ## Consequences
 
@@ -34,7 +34,7 @@ This breaks public API in core and in every provider, so every package takes a n
 
 **Negative:**
 - Code that used the removed types, or resolved a squash class from the container, must change. Create the class with `new` instead.
-- A 4.x provider does not work with core 5.0. Upgrade the packages together.
+- A provider package from before this change does not work with core 4.2, and NuGet does not prevent the combination. Upgrade the packages together.
 
 **Neutral:**
 - The squash output, the CLI and the migration ledger do not change.
