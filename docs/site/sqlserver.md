@@ -257,6 +257,7 @@ The CLI builds the schema in SQL Server containers, so it needs Docker. It write
 - **The containers run the newest image of the live server's major version**, and SQL Server 2025 for Azure SQL. Choose another with `--provider-option image=mcr.microsoft.com/mssql/server:<tag>`. SQL Server 2016 has no image, so 2017 stands in for it.
 - **Connect to the connection string that your `IMigrationHost` receives**, with `AddSqlServerConnection( context.ConnectionString )`. If the project connects to another database, the squash stops before a migration runs. It cannot see a connection that a migration opens itself.
 - **Rows are not carried.** The summary names each table that the range added rows to. If a new environment needs them, write them in a `[DataMigration]` after the squash.
+- **A renamed column is dropped and added.** The summary warns you if a table has rows from before the range that lose a column this way.
 - **Logins and settings of the database are refused**, such as `CREATE LOGIN` and filegroups. Create them outside the migrations, or leave that migration out of the range.
 - **Constraints that you did not name are found by their columns or definition**, because SQL Server gives them another name in every database.
 

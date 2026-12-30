@@ -60,7 +60,10 @@ public class SqlServerSquashIntegrationTests
     [TestMethod]
     public async Task A_later_range_finds_the_constraints_that_the_server_named()
     {
-        var script = Generated( await GenerateAsync( 2000, 2000, Store ) ).Content;
+        var generated = Generated( await GenerateAsync( 2000, 2000, Store ) );
+        var script = generated.Content;
+
+        Assert.Contains( "[Data] store.orders: rows from before the range lose old", string.Join( "\n", generated.Diagnostics ) );
 
         Assert.AreEqual( 5, script.Split( "DECLARE @drop" ).Length - 1 );
 
@@ -74,7 +77,7 @@ public class SqlServerSquashIntegrationTests
         await target.ExecuteAsync( "INSERT store.tally (id, note) VALUES (7, N'kept')" );
         await ApplyAsync( target, script );
 
-        Assert.AreEqual( 1, await target.ScalarAsync<int>( "SELECT COUNT(*) FROM store.orders WHERE total IS NULL" ) );
+        Assert.AreEqual( 2, await target.ScalarAsync<int>( "SELECT COUNT(*) FROM store.orders WHERE total IS NULL" ) );
         Assert.AreEqual( 7, await target.ScalarAsync<int>( "SELECT id FROM store.tally WHERE note = N'kept'" ) );
         Assert.AreEqual( 0, await target.ScalarAsync<int>( "SELECT COUNT(COL_LENGTH('store.orders', 'old')) + COUNT(OBJECT_ID('store.lines'))" ) );
     }
@@ -196,6 +199,7 @@ public abstract class SqlMigration( SqlServerConnectionFactory connections, para
 public class CreateStore( SqlServerConnectionFactory connections ) : SqlMigration( connections,
     "CREATE SCHEMA store",
     "CREATE TABLE store.orders (id int PRIMARY KEY, code int NOT NULL UNIQUE, status nvarchar(20) NOT NULL DEFAULT N'it''s new', old int DEFAULT 3 CHECK (old > 1), CONSTRAINT named CHECK (id > 0))",
+    "INSERT store.orders (id, code) VALUES (9, 9)",
     "CREATE TABLE store.lines (id int, order_id int REFERENCES store.orders (id))",
     "CREATE TABLE store.stock (id int NOT NULL, amount int)",
     "CREATE TABLE store.tally (id int NOT NULL PRIMARY KEY, note nvarchar(10))",

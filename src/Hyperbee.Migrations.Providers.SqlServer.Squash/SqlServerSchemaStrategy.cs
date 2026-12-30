@@ -72,12 +72,18 @@ public sealed class SqlServerSchemaStrategy : ISquashStrategy
 
         foreach ( var (table, rows) in after.RowCounts )
         {
-            var added = rows - before.RowCounts.GetValueOrDefault( table );
+            var earlier = before.RowCounts.GetValueOrDefault( table );
+            var added = rows - earlier;
 
             if ( added > 0 )
                 yield return
                     $"[Data] {table}: the squashed migrations added {added} row(s) that the squash does not carry. " +
                     "If a new environment needs them, write them in a [DataMigration] after the squash.";
+
+            if ( earlier > 0 && before.Columns[table].Except( after.Columns[table] ).ToArray() is { Length: > 0 } dropped )
+                yield return
+                    $"[Data] {table}: rows from before the range lose {string.Join( ", ", dropped )}. " +
+                    "If the range moved those values to another column first, add that step to the script.";
         }
     }
 }

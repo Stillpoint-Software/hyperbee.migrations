@@ -34,17 +34,23 @@ public sealed class SqlServerSchemaSnapshot
 
     public IReadOnlyDictionary<string, long> RowCounts { get; }
 
-    private SqlServerSchemaSnapshot( byte[] package, IReadOnlyDictionary<string, (string Type, string Signature)> generatedNames, IReadOnlyDictionary<string, long> rowCounts )
+    /// <summary>The columns of each table.</summary>
+    public ILookup<string, string> Columns { get; }
+
+    private SqlServerSchemaSnapshot( byte[] package, IReadOnlyDictionary<string, (string Type, string Signature)> generatedNames, IReadOnlyDictionary<string, long> rowCounts,
+        ILookup<string, string> columns )
     {
         _package = package;
         _generatedNames = generatedNames;
         RowCounts = rowCounts;
+        Columns = columns;
     }
 
     public static async Task<SqlServerSchemaSnapshot> ReadAsync( string connectionString, CancellationToken cancellationToken )
     {
         var generatedNames = new Dictionary<string, (string Type, string Signature)>( StringComparer.Ordinal );
         var rowCounts = new SortedDictionary<string, long>( StringComparer.Ordinal );
+        var columns = new List<(string Table, string Column)>();
 
         await using ( var connection = new SqlConnection( connectionString ) )
         {
@@ -79,6 +85,14 @@ public sealed class SqlServerSchemaSnapshot
                 while ( await reader.ReadAsync( cancellationToken ).ConfigureAwait( false ) )
                     rowCounts[reader.GetString( 0 )] = reader.GetInt64( 1 );
             }
+
+            await using ( var command = new SqlCommand(
+                "SELECT SCHEMA_NAME(t.schema_id) + '.' + t.name, c.name FROM sys.tables AS t JOIN sys.columns AS c ON c.object_id = t.object_id", connection ) )
+            await using ( var reader = await command.ExecuteReaderAsync( cancellationToken ).ConfigureAwait( false ) )
+            {
+                while ( await reader.ReadAsync( cancellationToken ).ConfigureAwait( false ) )
+                    columns.Add( (reader.GetString( 0 ), reader.GetString( 1 )) );
+            }
         }
 
         // The squash is verified by running it, so DacFx need not resolve every reference, such
@@ -98,7 +112,7 @@ public sealed class SqlServerSchemaSnapshot
             () => new DacServices( connectionString ).Extract( package, database, "squash", new Version( 1, 0 ), null, null, options, cancellationToken ),
             cancellationToken ).ConfigureAwait( false );
 
-        return new SqlServerSchemaSnapshot( package.ToArray(), generatedNames, rowCounts );
+        return new SqlServerSchemaSnapshot( package.ToArray(), generatedNames, rowCounts, columns.ToLookup( column => column.Table, column => column.Column ) );
     }
 
     /// <summary>The script that turns one schema into the other, as DacFx writes it for sqlcmd.</summary>
