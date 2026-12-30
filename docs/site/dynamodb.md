@@ -2,71 +2,59 @@
 layout: default
 title: DynamoDB Provider
 nav_label: DynamoDB
-description: "Set up the DynamoDB provider: client registration, options, table and PartiQL scripts, failed migrations, locking, and squash."
+description: "Run versioned Amazon DynamoDB migrations from .NET: install the package, register the client, create tables and indexes, seed items, and write C# migrations."
 section: Providers
 nav_order: 2
 ---
 
 # DynamoDB Provider
 
-The `Hyperbee.Migrations.Providers.DynamoDB` package provides Amazon DynamoDB support for Hyperbee Migrations, built on `AWSSDK.DynamoDBv2`. Migrations are `.pql` scripts that create and change tables and items, or code migrations that use the AWS client. For cross-cutting concepts like profiles, cron, and journaling, see [Concepts](concepts.html).
+The DynamoDB provider creates and changes tables from short scripts, writes items from JSON files, and runs C# code that uses the AWS client. **A failed migration is not rolled back**, because DynamoDB can't undo a table change. The runner stops the next run instead. See [When a migration fails](dynamodb/reference.html#when-a-migration-fails).
 
-> **A failed migration is not rolled back.** DynamoDB cannot undo a table change. See [When a migration fails](#when-a-migration-fails).
-
-## Installation
+## Install
 
 ```shell
 dotnet add package Hyperbee.Migrations.Providers.DynamoDB
 ```
 
-## Configuration
+The package brings `AWSSDK.DynamoDBv2` with it.
+
+## Register
 
 Register an `IAmazonDynamoDB`, then the migrations:
 
 ```csharp
-services.AddSingleton<IAmazonDynamoDB>( _ => new AmazonDynamoDBClient() );
+// Program.cs
+using Amazon.DynamoDBv2;
+using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.DynamoDB;
+using Hyperbee.Migrations.Resources;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
-services.AddDynamoDBMigrations( options =>
-{
-    options.TableName = "myapp_migrations";
-    options.Assemblies.Add( typeof( CreateUsers ).Assembly );
-} );
+[assembly: ResourceLocation( "MyApp.Resources" )]
+
+var builder = Host.CreateApplicationBuilder( args );
+
+builder.Services.AddSingleton<IAmazonDynamoDB>( _ => new AmazonDynamoDBClient() );
+
+builder.Services.AddDynamoDBMigrations( options => options.TableName = "myapp_migrations" );
+
+using var host = builder.Build();
+
+await host.Services.GetRequiredService<DynamoDBMigrationRunner>().RunAsync();
 ```
 
-Then resolve the runner and run it:
+- Without a host, add `IConfiguration` and logging to the container yourself.
+- It finds migrations in the assembly that calls it. To use another assembly, add it with `options.Assemblies.Add( typeof( CreateUsers ).Assembly )`.
+- `RunAsync` applies the migrations that this database doesn't have yet, in version order. In a web application, call it before `app.Run()`.
+- `DynamoDBMigrationRunner` also works when the application [uses more than one provider](multi-provider-hosts.html).
+- **Give each application its own `TableName`.** Table names are shared by everything in an AWS account and region. Two applications with the same ledger table would share a lock and read each other's records.
+- To try it without AWS, start DynamoDB Local with `docker run -p 8000:8000 amazon/dynamodb-local`, and register `DynamoDBClientFactory.Create( "ServiceUrl=http://localhost:8000;AccessKey=local;SecretKey=local" )` as the client.
 
-```csharp
-var runner = app.Services.GetRequiredService<DynamoDBMigrationRunner>();
-await runner.RunAsync( cancellationToken );
-```
+## Write a resource migration
 
-### Provider options
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| TableName | string | "migration_ledger" | Table holding one item per applied migration, and the lock. |
-| LockName | string | "ledger_lock" | Key of the lock item in that table. |
-| LockingEnabled | bool | true | Take the lock before running. Turn off only for tests that own their database. |
-| LockMaxLifetime | TimeSpan | 1 hour | How long the lock of a dead runner blocks the next one. A running migration renews it. |
-
-**Give each application its own `TableName`.** Table names are shared by everything in an AWS account and region. Two applications with the same ledger table would share a lock and read each other's records.
-
-### Connection strings
-
-The standalone runner and the squash CLI take a connection string. `DynamoDBClientFactory.Create` turns the same string into a client in your own code. Every key is optional:
-
-| Key | Meaning |
-|-----|---------|
-| `Region` | AWS region, such as `us-east-1` |
-| `ServiceUrl` | Address to use instead of AWS, such as `http://localhost:8000` for DynamoDB Local |
-| `Profile` | Named profile from your AWS configuration files |
-| `AccessKey`, `SecretKey` | Fixed credentials. DynamoDB Local accepts any value |
-
-Whatever you leave out comes from the usual AWS places, such as environment variables or the role of the machine.
-
-## Resource layout
-
-A migration's resources live in a folder named `{version}-{ClassName}`:
+A resource migration runs files that are embedded in your assembly. Put them in a folder named `Resources/{version}-{ClassName}`:
 
 ```
 Resources/
@@ -76,61 +64,34 @@ Resources/
       admin.json
 ```
 
-Mark each file `EmbeddedResource` in the project file, and tell the resource runner where the folder is, once per assembly:
+`Resources/1000-CreateUsers/statements.pql`:
 
-```csharp
-using Hyperbee.Migrations.Resources;
-
-[assembly: ResourceLocation( "Acme.App.Migrations.Resources" )]
-```
-
-## Statement format
-
-DynamoDB has a language for items (PartiQL) but none for tables. A table statement therefore names the operation and the table, and carries the parameters of the matching AWS API call as JSON:
-
-```
--- CreateTable
+```sql
 CREATE TABLE users {
   "AttributeDefinitions": [{ "AttributeName": "id", "AttributeType": "S" }],
   "KeySchema": [{ "AttributeName": "id", "KeyType": "HASH" }],
   "BillingMode": "PAY_PER_REQUEST"
 };
-
--- UpdateTable
-UPDATE TABLE users {
-  "AttributeDefinitions": [{ "AttributeName": "email", "AttributeType": "S" }],
-  "GlobalSecondaryIndexUpdates": [{
-    "Create": {
-      "IndexName": "by_email",
-      "KeySchema": [{ "AttributeName": "email", "KeyType": "HASH" }],
-      "Projection": { "ProjectionType": "ALL" }
-    }
-  }]
-};
-
--- UpdateTimeToLive
-UPDATE TIME TO LIVE users { "AttributeName": "expires_on", "Enabled": true };
-
--- DeleteTable
-DROP TABLE old_users;
-
--- PartiQL
-INSERT INTO "users" VALUE { 'id': '1', 'email': 'admin@example.com' };
-UPDATE "users" SET email = 'root@example.com' WHERE id = '1';
-DELETE FROM "users" WHERE id = '1';
 ```
 
-- **The parameters are the ones in the [AWS API reference](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_CreateTable.html).** A misspelled one stops the migration.
-- **Each table statement waits until DynamoDB has finished it.** Building an index on a large table can take hours. There is no time limit unless you pass one.
-- **A table statement whose work is done is passed over**: a table or index that already exists or is already gone, or a time to live that is already set. `CREATE TABLE` does not compare the existing table with yours.
-- **PartiQL statements are sent as they are.** An `INSERT` fails if the item exists.
-- **DynamoDB makes one index change at a time**, so write one `UPDATE TABLE` for each index you add or remove.
+`Resources/1000-CreateUsers/users/admin.json`:
 
-## Resource migration example
+```json
+{
+  "id": "admin",
+  "name": "Admin",
+  "email": "admin@example.com"
+}
+```
 
-`StatementsFromAsync` runs the scripts you name, in that order. `DocumentsFromAsync` writes every `.json` file in a folder to the table of the same name, one item per file, and replaces an item with the same key.
+The folder names the table.
+
+The migration class runs the files:
 
 ```csharp
+using Hyperbee.Migrations;
+using Hyperbee.Migrations.Providers.DynamoDB.Resources;
+
 [Migration( 1000 )]
 public class CreateUsers( DynamoDBResourceRunner<CreateUsers> runner ) : Migration
 {
@@ -142,38 +103,53 @@ public class CreateUsers( DynamoDBResourceRunner<CreateUsers> runner ) : Migrati
 }
 ```
 
-## Code migration example
+Embed the files in the project file:
 
-Inject `IAmazonDynamoDB` when the work needs control flow:
+```xml
+<ItemGroup>
+  <EmbeddedResource Include="Resources\**\*.pql" />
+  <EmbeddedResource Include="Resources\**\*.json" />
+</ItemGroup>
+```
+
+The `ResourceLocation` attribute in the registration example names the folder: the project's root namespace, plus `Resources`.
+
+## Write a code migration
+
+Inject `IAmazonDynamoDB`, or any other registered service, for everything that the scripts don't cover, such as logic around commands:
 
 ```csharp
+using Amazon.DynamoDBv2;
+using Amazon.DynamoDBv2.Model;
+using Hyperbee.Migrations;
+
 [Migration( 2000 )]
 [DataMigration]
-public class SeedUsers( IAmazonDynamoDB client ) : Migration
+public class AddAdminStatus( IAmazonDynamoDB client ) : Migration
 {
     public override Task UpAsync( CancellationToken cancellationToken = default )
-        => client.PutItemAsync( "users", new Dictionary<string, AttributeValue>
+        => client.UpdateItemAsync( new UpdateItemRequest
         {
-            ["id"] = new( "1" ),
-            ["email"] = new( "admin@example.com" )
+            TableName = "users",
+            Key = new() { ["id"] = new( "admin" ) },
+            UpdateExpression = "SET #status = if_not_exists(#status, :status)",
+            ExpressionAttributeNames = new() { ["#status"] = "status" },
+            ExpressionAttributeValues = new() { [":status"] = new( "active" ) }
         }, cancellationToken );
 }
 ```
 
-## When a migration fails
+Make the work safe to repeat, as `if_not_exists` does here.
 
-Everything that ran before the error stays. To keep that from going unnoticed, the runner marks a migration as in progress before it starts, and clears the mark when it is done. If the mark is still there, the next run stops with `MigrationInterruptedException`.
+### Change a large table in batches
 
-To recover, finish or undo the work by hand and follow [Troubleshooting](troubleshooting.html#symptom-migrationinterruptedexception).
-
-- **Change one thing per migration.** Then a failure leaves little to repair.
-- **Mark a script that has only table statements `[StructuralOnly]`.** The next run then starts an interrupted migration again, and the statements that are done are passed over.
-
-## Long-running migrations
-
-A migration may change a large table in small batches for as long as it needs. This one gives every item a `full_name`, one page of a scan at a time:
+A migration may change a large table in small batches for as long as it needs. This one gives every item a `full_name`, one page of a scan at a time. It expects every item to have a `first_name` and a `last_name`:
 
 ```csharp
+using Amazon.DynamoDBv2;
+using Amazon.DynamoDBv2.Model;
+using Hyperbee.Migrations;
+
 [Migration( 3000 )]
 [DataMigration]
 public class BackfillFullName( IAmazonDynamoDB client ) : Migration, IContinuousMigration
@@ -222,61 +198,25 @@ public class BackfillFullName( IAmazonDynamoDB client ) : Migration, IContinuous
 
 - **First release an application that writes both the old attributes and the new one.** An item that an older version changes during the copy would keep no `full_name`, or an old one.
 - **No other runner starts in that time.** The lock is renewed until the migrations finish.
-- **To continue a migration that was stopped, set `ForceResume = true` for one run.** Finished items stay, so write the migration to skip them, as this one does.
-- **A canceled run does not throw.** `RunAsync` logs an error and returns, so check the ledger if your deployment depends on the result.
+- **To continue a migration that was stopped, set `ForceResume = true` for one run.** Finished items stay, so write the migration to skip them.
+- **A canceled run doesn't throw.** `RunAsync` logs an error and returns, so check the ledger if your deployment depends on the result.
 
-## Locking semantics
+## Run it
 
-The lock is one item with an owner and an expiry time in the ledger table.
+Start the application. The first run creates the table, writes the item, and records both versions. The next run finds the records and does nothing.
 
-- **Taking the lock is one conditional write.** Two runners that both find it free, or expired, cannot both win.
-- **Each lock has an owner.** A runner that could not renew its lock cannot release the lock of the runner that replaced it.
-- **A runner that cannot get the lock skips its run.** It logs a warning and returns.
-- **The lock is held until the migrations finish**, however long they take. If the runner dies, the lock expires after `LockMaxLifetime`.
-- **Expiry uses the clocks of the runners**, because DynamoDB has none to compare with. Machines whose clocks differ by more than half of `LockMaxLifetime` could take a lock that is still in use, so do not set it to a few seconds.
-
-To release a lock left by a crashed runner without waiting, confirm that no runner is active, then delete the item with the key `ledger_lock` from the ledger table.
-
-## Ledger layout
-
-`InitializeAsync` creates the ledger table if it does not exist, with on-demand billing. Its partition key is `record_id`. A migration's item has `run_on`, `kind`, and where they apply `checksum` and `replaces`. The lock item has `owner`, `locked_on` and `release_on`.
-
-A run needs these permissions on the ledger table: `DescribeTable`, `CreateTable`, `GetItem`, `BatchGetItem`, `Scan`, `PutItem`, `UpdateItem` and `DeleteItem`. If you create the table yourself, `CreateTable` is not needed. Your migrations need whatever their own statements require. Table statements also use `DescribeTable`, and `UPDATE TIME TO LIVE` uses `DescribeTimeToLive`.
-
-## Squash support
-
-Reference `Hyperbee.Migrations.Providers.DynamoDB.Squash` from the migration project, then run the CLI. See [Squashing Migrations](squashing-migrations.html).
+To see what has run:
 
 ```shell
-hyperbee-migrations squash --provider dynamodb \
-    --connection "Region=us-east-1" \
-    --range 1000-3000 --name Squash_3000 \
-    --assembly ./bin/Release/net10.0/Acme.App.Migrations.dll \
-    --scan-source ./ --fleet-manifest ./fleet.yml --output ./Resources
+aws dynamodb scan --table-name myapp_migrations --projection-expression "record_id, run_on"
 ```
 
-The CLI builds the tables in DynamoDB Local containers, so it needs Docker. It writes a `.pql` script with the difference between the tables before the range and after it, runs that script on another empty database, and refuses the squash if the tables do not match.
+To run migrations as a separate deployment step, use the [standalone runner](dynamodb/reference.html#standalone-runner).
 
-- **Create the client from the connection string that your `IMigrationHost` receives**, with `DynamoDBClientFactory.Create( context.ConnectionString )`. A call to any other address is stopped before it is sent, so a squash cannot reach your AWS account.
-- **Items are not carried.** The summary names each table that the range added items to. If a new environment needs them, write them in a `[DataMigration]` after the squash.
-- **Some changes are refused**, because DynamoDB cannot make them in place: a different key schema, a different time to live attribute, or different tags or local indexes on a table that an earlier migration created. Start the range at or before the migration that creates the table.
-- **Migrations that use features DynamoDB Local lacks cannot be squashed**, such as global table replicas, point-in-time recovery, or tags set by a separate call. Leave them out of the range.
-- **Encryption, table class, warm throughput, tags and resource policies come from the requests** that your migrations send, because DynamoDB Local does not store them.
+## Next steps
 
-If the ledger table is not `migration_ledger`, name it in the fleet manifest:
-
-```yaml
-fleet:
-  - name: production
-    connection: "Region=us-east-1"
-    topology:
-      table-name: myapp_migrations
-```
-
-## Production deployment
-
-Run migrations inside the application, before it starts serving requests, or as a separate step with the standalone runner, [`runners/Hyperbee.MigrationRunner.DynamoDB`](https://github.com/Stillpoint-Software/hyperbee.migrations/tree/main/runners/Hyperbee.MigrationRunner.DynamoDB). It exits with code 1 if a migration fails, so a deployment script can stop. See [Runners](runners.html).
-
-## Samples
-
-[`runners/samples/Hyperbee.Migrations.DynamoDB.Samples`](https://github.com/Stillpoint-Software/hyperbee.migrations/tree/main/runners/samples/Hyperbee.Migrations.DynamoDB.Samples) is a complete migration project: a script that creates tables, a script that adds an index and a time to live, and a code migration that seeds items.
+- [DynamoDB resource migrations](dynamodb/resource-migrations.html): folders, scripts, seed documents, and undo scripts.
+- [DynamoDB statements](dynamodb/statements.html): every statement that a script can contain.
+- [Squash DynamoDB migrations](dynamodb/squash.html): replace a long history with one migration.
+- [DynamoDB reference](dynamodb/reference.html): options, configuration keys, locking, the ledger, and failures.
+- [Concepts](concepts.html): versions, profiles, journaling, and cron schedules, which work the same for every provider.

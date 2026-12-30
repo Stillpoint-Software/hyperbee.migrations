@@ -142,7 +142,7 @@ Creates buckets, scopes, collections, and indexes with SQL++ scripts, and loads 
 
 Creates and changes tables with the JSON of the AWS API, and changes items with PartiQL.
 
-[Overview](dynamodb.html)
+[Overview](dynamodb.html) · [Resources](dynamodb/resource-migrations.html) · [Statements](dynamodb/statements.html) · [Squash](dynamodb/squash.html) · [Reference](dynamodb/reference.html)
 
 </div>
 <div>

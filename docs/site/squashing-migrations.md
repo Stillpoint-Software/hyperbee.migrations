@@ -49,7 +49,7 @@ Use a squash when **one of the following is true**:
 
 This section uses Postgres as the example. For the package, the command, and the
 manifest settings of your database, see its page: [Aerospike](aerospike/squash.html),
-[Couchbase](couchbase/squash.html), [DynamoDB](dynamodb.html#squash-support), [MongoDB](mongodb/squash.html),
+[Couchbase](couchbase/squash.html), [DynamoDB](dynamodb/squash.html), [MongoDB](mongodb/squash.html),
 [OpenSearch](opensearch/squash.html), [PostgreSQL](postgresql/squash.html), or
 [SQLite](sqlite/squash.html).
 
@@ -148,7 +148,7 @@ For SQLite, steps 3 to 5 use temp files instead of a container and read
 [Squash SQLite migrations](sqlite/squash.html).
 
 For DynamoDB, the containers run DynamoDB Local and the file is `<name>.pql`. See
-[DynamoDB](dynamodb.html#squash-support).
+[DynamoDB](dynamodb/squash.html).
 
 ### 4. Author the squash migration class
 

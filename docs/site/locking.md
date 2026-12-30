@@ -59,6 +59,6 @@ options.LockingEnabled = false;
 | LockRenewInterval   | Yes       | Yes       | No       | No      | Yes        | No         | No     |
 | LockStaleAfter      | No        | No        | No       | No      | Yes        | No         | No     |
 
-For the defaults, see the reference page for [Aerospike](aerospike/reference.html), [Couchbase](couchbase/reference.html), [DynamoDB](dynamodb.html),
+For the defaults, see the reference page for [Aerospike](aerospike/reference.html), [Couchbase](couchbase/reference.html), [DynamoDB](dynamodb/reference.html),
 [MongoDB](mongodb/reference.html), [OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), or
 [SQLite](sqlite/reference.html).

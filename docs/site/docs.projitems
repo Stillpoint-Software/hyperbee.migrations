@@ -50,6 +50,10 @@
     <None Include="$(MSBuildThisFileDirectory)resource-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)runners.md" />
     <None Include="$(MSBuildThisFileDirectory)dynamodb.md" />
+    <None Include="$(MSBuildThisFileDirectory)dynamodb\reference.md" />
+    <None Include="$(MSBuildThisFileDirectory)dynamodb\resource-migrations.md" />
+    <None Include="$(MSBuildThisFileDirectory)dynamodb\squash.md" />
+    <None Include="$(MSBuildThisFileDirectory)dynamodb\statements.md" />
     <None Include="$(MSBuildThisFileDirectory)sqlite.md" />
     <None Include="$(MSBuildThisFileDirectory)sqlite\reference.md" />
     <None Include="$(MSBuildThisFileDirectory)sqlite\resource-migrations.md" />

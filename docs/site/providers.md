@@ -31,7 +31,7 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 |----------|---------|---------------------------|----------------------|
 | Aerospike | [Its own statements](aerospike/statements.html) | Yes | Changes stay |
 | Couchbase | [SQL++ and its own statements](couchbase/statements.html) | Yes | Changes stay |
-| DynamoDB | [Its own statements and PartiQL](dynamodb.html#statement-format) | Yes | Changes stay |
+| DynamoDB | [Its own statements and PartiQL](dynamodb/statements.html) | Yes | Changes stay |
 | MongoDB | [Its own statements](mongodb/statements.html) | Yes | Changes stay |
 | OpenSearch | [Its own statements](opensearch/statements.html) | No | Changes stay |
 | PostgreSQL | SQL | No | A resource migration is rolled back |
@@ -42,7 +42,7 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 
 ## Pages for each provider
 
-DynamoDB has one page with everything. Every other provider has the same pages:
+Every provider has the same pages:
 
 - **Introduction:** install the package, register it, write a first migration, and run it.
 - **Resource migrations:** folders, scripts, seed documents, and undo scripts.
