@@ -16,7 +16,20 @@ Each provider implements distributed locking using its database's native primiti
 - **Couchbase:** `RequestMutexAsync()` from Couchbase.Extensions.Locks with auto-renewal
 - **Aerospike:** Record with `WritePolicy.expiration` (TTL); `CREATE_ONLY` prevents overwrites
 
-All return `IDisposable` for cleanup. All have configurable `LockMaxLifetime` (default 1 hour).
+All return `IDisposable` for cleanup.
+
+### Amendment (2026-12-29): the lock is held until the run ends
+
+A migration that changes a large table in batches can run for days. Every provider used to
+let go of the lock at `LockMaxLifetime` (default 1 hour) with the migration still running,
+so a second runner could start. Now every provider renews its lock until the run ends.
+The expiry only frees the lock of a runner that died:
+
+- **MongoDB, Postgres, SQLite:** `LockMaxLifetime` after the last renewal.
+- **Aerospike, Couchbase:** `LockExpireInterval` after the last renewal.
+- **OpenSearch:** `LockStaleAfter` after the last renewal.
+
+A hung migration therefore holds the lock until its process is stopped.
 
 ## Rationale
 
@@ -27,6 +40,6 @@ All return `IDisposable` for cleanup. All have configurable `LockMaxLifetime` (d
 
 ## Consequences
 
-- Lock behavior varies slightly per provider (Couchbase auto-renews, others expire on timeout)
+- Lock behavior varies slightly per provider (renewal interval and expiry)
 - Clock skew can affect expiry-based locks (MongoDB, Postgres)
 - Lock granularity is per-migration-set, not per-migration

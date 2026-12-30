@@ -21,9 +21,7 @@ public class AerospikeMigrationOptions : MigrationOptions
     // to avoid expiry between renewals.
     public TimeSpan LockRenewInterval { get; set; }
 
-    // Hard ceiling on total lock lifetime. Once a runner has held the lock for
-    // this long, renewals stop and the lock is allowed to expire. Protects
-    // against a buggy migration that loops forever.
+    [Obsolete( "The lock is held until the migrations finish. This setting has no effect." )]
     public TimeSpan LockMaxLifetime { get; set; }
 
     public AerospikeMigrationOptions()
@@ -40,7 +38,6 @@ public class AerospikeMigrationOptions : MigrationOptions
 
         LockExpireInterval = TimeSpan.FromSeconds( 60 );
         LockRenewInterval = TimeSpan.FromSeconds( 30 );
-        LockMaxLifetime = TimeSpan.FromHours( 1 );
     }
 
     public void Deconstruct( out string @namespace, out string migrationSet, out string lockName )

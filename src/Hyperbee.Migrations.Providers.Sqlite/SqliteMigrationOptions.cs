@@ -41,7 +41,8 @@ public class SqliteMigrationOptions : MigrationOptions
     public string ReplacesName { get; set; }
 
     /// <summary>
-    /// How long a lock row stays valid before another runner may take it over.
+    /// How long the lock outlives a runner that stopped without releasing it. The lock is
+    /// renewed while migrations run, so it does not limit how long they may take.
     /// Takeover is a single statement guarded on the stored expiry, so exactly one
     /// of several runners that all find the row expired acquires it.
     /// </summary>

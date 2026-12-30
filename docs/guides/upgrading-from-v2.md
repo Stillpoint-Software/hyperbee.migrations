@@ -269,8 +269,8 @@ worth a one-time read.
   holds the provider's distributed lock for the duration of `RunAsync`,
   scaled with the count of pending migrations. A 1000-migration cold-start
   serializes the fleet for that duration. Squash periodically to bound it.
-- **M-3 -- MongoDB lock has no fencing token.** A GC pause longer than
-  `LockMaxLifetime` allows a second runner to claim and race. Pre-existing
+- **M-3 -- MongoDB lock has no fencing token.** A pause of the whole process longer
+  than `LockMaxLifetime` allows a second runner to claim and race. Pre-existing
   v2 behavior; not a v3 regression. Set `LockMaxLifetime` >> any expected
   GC pause (default 1h covers ordinary cases).
 - **M-4 -- Aerospike `IntersectWithSquashedAsync` is a full-namespace
