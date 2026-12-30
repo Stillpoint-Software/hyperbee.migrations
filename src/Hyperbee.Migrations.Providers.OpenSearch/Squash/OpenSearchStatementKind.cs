@@ -36,5 +36,7 @@ public enum OpenSearchStatementKind : byte
     DropPolicy,
     DetachPolicy,
     Composite,
-    WhenVersion
+    WhenVersion,
+    CreatePipeline,
+    DropPipeline
 }

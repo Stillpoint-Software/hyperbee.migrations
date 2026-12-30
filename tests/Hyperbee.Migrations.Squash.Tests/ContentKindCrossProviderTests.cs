@@ -21,7 +21,7 @@ public class ContentKindCrossProviderTests
     [TestMethod]
     [DataRow( "postgres", ContentKind.SqlText )]
     [DataRow( "aerospike", ContentKind.SqlText )]
-    [DataRow( "opensearch", ContentKind.CanonicalJson )]
+    [DataRow( "opensearch", ContentKind.SqlText )]
     [DataRow( "mongodb", ContentKind.SqlText )]
     [DataRow( "couchbase", ContentKind.SqlText )]
     public void ProviderEmits_ExpectedContentKind( string providerId, ContentKind expected )
@@ -64,7 +64,7 @@ public class ContentKindCrossProviderTests
     {
         "postgres" => ContentKind.SqlText,
         "aerospike" => ContentKind.SqlText,
-        "opensearch" => ContentKind.CanonicalJson,
+        "opensearch" => ContentKind.SqlText,
         "mongodb" => ContentKind.SqlText,
         "couchbase" => ContentKind.SqlText,
         _ => throw new ArgumentOutOfRangeException( nameof( providerId ), providerId, "Unknown provider" )

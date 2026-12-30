@@ -7,30 +7,13 @@ using OpenSearch.Client;
 
 namespace Hyperbee.Migrations.Squash.Tests;
 
-// Phase 2 Task 2.6: OpenSearchSquashVerifier unit coverage.
-//
-// Exercises the A4 byte-equality round logic with synthetic capture
-// delegates. Real Testcontainers + apply-and-snapshot round-trip lives in
-// the Phase 2 integration suite.
+// The verifier only compares; the integration tests give it real clusters.
 
 [TestClass]
 public class OpenSearchSquashVerifierTests
 {
-    private const string SnapshotBlob = """
-        [alias]
-        {"users-current": {"aliases": {"users-v1": {}}}}
-
-        [index_template]
-        {"users-template": {"index_patterns": ["users-*"]}}
-        """;
-
-    private const string DivergentSnapshotBlob = """
-        [alias]
-        {"users-current": {"aliases": {"users-v2": {}}}}
-
-        [index_template]
-        {"users-template": {"index_patterns": ["users-*"]}}
-        """;
+    private static readonly string[] Snapshot = ["create users", "create index idx_email"];
+    private static readonly string[] DivergentSnapshot = ["create users", "create index idx_phone"];
 
     private static OpenSearchTopologySignature SyntheticTopology() => new()
     {
@@ -43,7 +26,7 @@ public class OpenSearchSquashVerifierTests
         IsmPathPrefix = "_plugins/_ism"
     };
 
-    private static OpenSearchSquashGenerationContext MakeContext( string captureBlob = SnapshotBlob )
+    private static OpenSearchSquashGenerationContext MakeContext( string[] statements = null )
     {
         var client = Substitute.For<IOpenSearchClient>();
 
@@ -51,7 +34,7 @@ public class OpenSearchSquashVerifierTests
             squashName: "Squash_2000",
             squashVersion: 2000,
             client: client,
-            captureSnapshotAsync: ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( captureBlob ) ) );
+            captureSnapshotAsync: ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( statements ?? Snapshot ) ) );
     }
 
     private static SquashGenerationResult.Generated MakeGenerated(
@@ -60,7 +43,7 @@ public class OpenSearchSquashVerifierTests
     {
         return new SquashGenerationResult.Generated(
             Content: content,
-            Kind: ContentKind.CanonicalJson,
+            Kind: ContentKind.SqlText,
             Encoding: ContentEncoding.Utf8,
             Replaces: replaces ?? new long[] { 1000, 2000 },
             Diagnostics: Array.Empty<string>(),
@@ -68,17 +51,9 @@ public class OpenSearchSquashVerifierTests
     }
 
     [TestMethod]
-    public void Constructor_NullCanonicalizer_Throws()
-    {
-        Action act = () => new OpenSearchSquashVerifier( null! );
-        act.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-    }
-
-    [TestMethod]
     public async Task VerifyAsync_MissingCaptureDelegate_ReturnsFailed()
     {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() );
-        // CaptureFromGeneratedAsync not wired.
+        var verifier = new OpenSearchSquashVerifier();
 
         var result = await verifier.VerifyAsync( MakeContext(), MakeGenerated() );
 
@@ -89,12 +64,12 @@ public class OpenSearchSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_NullGenerated_ReturnsFailed()
     {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
+        var verifier = new OpenSearchSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext(), generated: null! );
+        var result = await verifier.VerifyAsync( MakeContext(), generated: null );
 
         result.Should().BeOfType<VerificationResult.Failed>()
             .Which.Detail.Should().Contain( "non-null Generated" );
@@ -103,9 +78,9 @@ public class OpenSearchSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_EmptyReplaces_ReturnsFailed()
     {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
+        var verifier = new OpenSearchSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
         var result = await verifier.VerifyAsync( MakeContext(), MakeGenerated( replaces: Array.Empty<long>() ) );
@@ -117,13 +92,12 @@ public class OpenSearchSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_MatchingSnapshots_ReturnsSuccess()
     {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
+        var verifier = new OpenSearchSquashVerifier()
         {
-            // Both A and B return the same blob -> canonical match.
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( Snapshot ) )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Success>();
         var success = (VerificationResult.Success) result;
@@ -134,60 +108,30 @@ public class OpenSearchSquashVerifierTests
     [TestMethod]
     public async Task VerifyAsync_DivergentSnapshots_ReturnsFailedWithDiff()
     {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
+        var verifier = new OpenSearchSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( DivergentSnapshotBlob ) )
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult( DivergentSnapshot ) )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Failed>();
         var failed = (VerificationResult.Failed) result;
         failed.Detail.Should().Contain( "verification failed" );
         failed.DiffSummary.Should().NotBeNullOrWhiteSpace();
-        failed.DiffSummary.Should().Contain( "snapshot A" );
-        failed.DiffSummary.Should().Contain( "snapshot B" );
-        // The divergent snapshots differ on the aliases target index.
-        failed.DiffSummary.Should().Contain( "users-v1" ).And.Contain( "users-v2" );
-    }
-
-    [TestMethod]
-    public async Task VerifyAsync_EphemeralDifferenceOnly_ReturnsSuccess()
-    {
-        // The canonicalizer strips ephemerals, so two captures whose ONLY
-        // difference is in the ephemeral fields (creation_date, uuid, etc.)
-        // should canonicalize identically and verify as Success. This is
-        // the load-bearing property that lets the verifier run without
-        // synchronizing clock sources between the A and B containers.
-        const string blobA = """
-            [index_template]
-            {"t1": {"creation_date": "1700000000", "version": 1, "index_patterns": ["x-*"]}}
-            """;
-
-        const string blobB = """
-            [index_template]
-            {"t1": {"creation_date": "1800000000", "version": 2, "index_patterns": ["x-*"]}}
-            """;
-
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
-        {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( blobB ) )
-        };
-
-        var result = await verifier.VerifyAsync( MakeContext( blobA ), MakeGenerated() );
-
-        result.Should().BeOfType<VerificationResult.Success>();
+        failed.DiffSummary.Should().Contain( "snapshot A" ).And.Contain( "snapshot B" );
+        failed.DiffSummary.Should().Contain( "idx_email" ).And.Contain( "idx_phone" );
     }
 
     [TestMethod]
     public async Task VerifyAsync_CaptureThrows_ReturnsFailedWithCause()
     {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
+        var verifier = new OpenSearchSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => throw new InvalidOperationException( "container exploded" )
+            CaptureFromGeneratedAsync = ( _, _ ) => throw new InvalidOperationException( "container exploded" )
         };
 
-        var result = await verifier.VerifyAsync( MakeContext( SnapshotBlob ), MakeGenerated() );
+        var result = await verifier.VerifyAsync( MakeContext( Snapshot ), MakeGenerated() );
 
         result.Should().BeOfType<VerificationResult.Failed>();
         var failed = (VerificationResult.Failed) result;
@@ -201,12 +145,12 @@ public class OpenSearchSquashVerifierTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
+        var verifier = new OpenSearchSquashVerifier()
         {
-            CaptureFromGeneratedAsync = ( _, _, ct ) =>
+            CaptureFromGeneratedAsync = ( _, ct ) =>
             {
                 ct.ThrowIfCancellationRequested();
-                return Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( Snapshot ) );
             }
         };
 
@@ -217,7 +161,7 @@ public class OpenSearchSquashVerifierTests
             captureSnapshotAsync: ( _, ct ) =>
             {
                 ct.ThrowIfCancellationRequested();
-                return Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) );
+                return Task.FromResult( new SnapshotCaptureResult( Snapshot ) );
             } );
 
         Func<Task> act = async () => await verifier.VerifyAsync( ctx, MakeGenerated(), cts.Token );

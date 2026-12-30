@@ -8,19 +8,8 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
 /// handle plus a delegate-injected snapshot capture mechanism.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Snapshot capture is parameterized so the runtime library does not need a
-/// hard Testcontainers dependency. The CLI tool and integration test suite
-/// wire concrete capture functions; production wires a Testcontainers
-/// OpenSearch instance against which the migration range is applied before
-/// the REST probes that populate the snapshot blob.
-/// </para>
-/// <para>
-/// The capture function receives the migration metadata it needs (label +
-/// upper-bound version + required topology axes per ADR-0019 A10) and returns
-/// the section-headered snapshot blob ready for
-/// <see cref="OpenSearchSnapshotCanonicalizer"/>.
-/// </para>
+/// The capture is a delegate so that this library does not depend on Testcontainers. It starts a new
+/// cluster, applies the migrations up to a version, and reads it with <see cref="OpenSearchSnapshotCapture"/>.
 /// </remarks>
 public sealed class OpenSearchSquashGenerationContext
 {
@@ -66,10 +55,5 @@ public sealed record SnapshotCaptureRequest(
     long UpToVersion,
     OpenSearchTopologySignature RequiredTopology );
 
-/// <summary>
-/// Result of a single snapshot capture. <see cref="SnapshotBlob"/> is the
-/// section-headered blob produced by the capture function; the canonicalizer
-/// normalizes it downstream.
-/// </summary>
-public sealed record SnapshotCaptureResult(
-    string SnapshotBlob );
+/// <summary>The structure of a cluster, as statements the resource runner can run.</summary>
+public sealed record SnapshotCaptureResult( IReadOnlyList<string> Statements );

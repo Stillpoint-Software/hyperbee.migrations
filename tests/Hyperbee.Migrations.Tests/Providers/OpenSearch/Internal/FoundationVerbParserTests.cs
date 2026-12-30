@@ -382,6 +382,26 @@ public class FoundationVerbParserTests
     }
 
     [TestMethod]
+    public void CreatePipeline_WithBody_Parses()
+    {
+        var p = _parser.Parse( "CREATE PIPELINE stamp WITH BODY $body" ).Should().BeOfType<CreatePipelineAst>().Subject;
+
+        p.PipelineId.Should().Be( "stamp" );
+        p.Body.Should().BeOfType<BodyRef>().Which.Name.Should().Be( "body" );
+    }
+
+    [TestMethod]
+    [DataRow( "DROP PIPELINE stamp", false )]
+    [DataRow( "drop pipeline stamp if exists", true )]
+    public void DropPipeline_Parses( string statement, bool ifExists )
+    {
+        var p = _parser.Parse( statement ).Should().BeOfType<DropPipelineAst>().Subject;
+
+        p.PipelineId.Should().Be( "stamp" );
+        p.IfExists.Should().Be( ifExists );
+    }
+
+    [TestMethod]
     public void CreatePolicy_WithBody_Parses()
     {
         var ast = _parser.Parse( "CREATE POLICY hot-warm-cold WITH BODY $body" );
