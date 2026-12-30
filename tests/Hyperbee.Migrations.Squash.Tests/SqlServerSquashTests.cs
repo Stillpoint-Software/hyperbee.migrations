@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using Hyperbee.Migrations.Providers.SqlServer.Resources;
 using Hyperbee.Migrations.Providers.SqlServer.Squash;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -61,7 +62,10 @@ public class SqlServerSquashTests
             GO
             """;
 
-        new SqlServerSnapshotCanonicalizer().Canonicalize( script ).ReplaceLineEndings( "\n" ).Should().Be(
+        var squash = new SqlServerSnapshotCanonicalizer().Canonicalize( script );
+
+        SqlServerBatchSplitter.Split( squash ).Should().HaveCount( 3, "the resource runner must find each batch" );
+        squash.ReplaceLineEndings( "\n" ).Should().Be(
             "CREATE TABLE [dbo].[it's] (\n    [id] INT NOT NULL\n);\nGO\n\nSET QUOTED_IDENTIFIER OFF;\nGO\n\n/* mine */ CREATE PROCEDURE dbo.p AS PRINT N'x';\n" );
     }
 

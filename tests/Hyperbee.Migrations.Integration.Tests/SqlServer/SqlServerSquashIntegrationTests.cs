@@ -82,6 +82,36 @@ public class SqlServerSquashIntegrationTests
         Assert.AreEqual( 0, await target.ScalarAsync<int>( "SELECT COUNT(COL_LENGTH('store.orders', 'old')) + COUNT(OBJECT_ID('store.lines'))" ) );
     }
 
+    // As a new environment does it. The run stops at the squash, because the runner still wants the
+    // originals in the assembly and would go on to them.
+    [TestMethod]
+    [DataRow( 1000, 500, DisplayName = "from the start" )]
+    [DataRow( 2000, 1500, DisplayName = "a later range" )]
+    public async Task The_runner_applies_a_squash_instead_of_the_originals( int from, int version )
+    {
+        var squash = SquashProject.Compile(
+            Generated( await GenerateAsync( from, 2000, Store ) ), version, SqlServerTestDatabase.Profile,
+            "squash.sql", typeof( SqlServerResourceRunner<> ), "AllSqlFromAsync( cancellationToken )" );
+
+        var original = await SqlServerTestDatabase.CreateAsync();
+        await RunAsync( original, 0, Store );
+
+        var squashed = await SqlServerTestDatabase.CreateAsync();
+        await RunAsync( squashed, version, [squash, .. Store] );
+
+        var difference = SqlServerSchemaSnapshot.Difference(
+            await SqlServerSchemaSnapshot.ReadAsync( squashed.ConnectionString, default ),
+            await SqlServerSchemaSnapshot.ReadAsync( original.ConnectionString, default ) );
+
+        Assert.AreEqual( "", new SqlServerSnapshotCanonicalizer().Canonicalize( difference ) );
+    }
+
+    private static async Task RunAsync( SqlServerTestDatabase database, long toVersion, params Type[] migrations )
+    {
+        await using var services = database.Host( options => options.ToVersion = toVersion, migrations: migrations );
+        await services.GetRequiredService<SqlServerMigrationRunner>().RunAsync();
+    }
+
     [TestMethod]
     public async Task A_range_that_changes_nothing_gives_a_script_without_statements()
     {
