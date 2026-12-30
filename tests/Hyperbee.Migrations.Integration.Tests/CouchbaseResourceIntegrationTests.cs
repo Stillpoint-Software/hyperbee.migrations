@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using Couchbase;
 using Couchbase.Extensions.DependencyInjection;
+using Hyperbee.Migrations.Integration.Fixtures;
 using Hyperbee.Migrations.Integration.Tests.Container.Couchbase;
 using Hyperbee.Migrations.Providers.Couchbase.Resources;
 using Hyperbee.Migrations.Providers.Couchbase.Services;
@@ -134,13 +135,6 @@ public class CouchbaseResourceIntegrationTests
         // The container owns the cluster.
         public void Dispose() { }
     }
-}
-
-// Names the embedded documents. The profile keeps it out of the tests that run every migration here.
-[Migration( 9301, null, null, true, "couchbase-seed-fixture" )]
-public class CouchbaseSeedMigration : Migration
-{
-    public override Task UpAsync( CancellationToken cancellationToken = default ) => Task.CompletedTask;
 }
 
 #endif

@@ -1,6 +1,7 @@
 ﻿//#define INTEGRATIONS
 #nullable enable
 using Hyperbee.Migrations;
+using Hyperbee.Migrations.Integration.Fixtures;
 using Hyperbee.Migrations.Integration.Tests.Container.OpenSearch;
 using Hyperbee.Migrations.Providers.OpenSearch;
 using Hyperbee.Migrations.Providers.OpenSearch.Internal.Dispatch;
@@ -270,14 +271,5 @@ public class OpenSearchResourceRunnerIntegrationTests
         StringAssert.Contains( ex.Message, "myBody" );
         StringAssert.Contains( ex.Message, "sibling property" );
     }
-}
-
-[Migration( 9302, null, null, true, Profile )]
-public class OpenSearchBesideSqlite( OpenSearchResourceRunner<OpenSearchBesideSqlite> runner ) : Migration
-{
-    public const string Profile = "opensearch-beside-sqlite";
-
-    public override Task UpAsync( CancellationToken cancellationToken = default )
-        => runner.StatementsFromAsync( "statements.pql", cancellationToken );
 }
 #endif
