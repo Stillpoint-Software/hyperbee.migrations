@@ -95,8 +95,12 @@ Migrations are discovered from multiple sources, and all sources are merged:
 | `-v` | `--collection` | MongoDB | Collection name |
 | `-s` | `--schema` | Postgres | Schema name |
 | `-t` | `--table` | Postgres, SQLite | Table name |
+| `-u` | `--user` | OpenSearch | Username |
+| | `--password` | OpenSearch | Password |
+| | `--auth-mode` | OpenSearch | How to sign in |
+| | `--ledger`, `--lock` | OpenSearch | Ledger index and lock index |
 
-**Note:** The `-s` flag has different meanings per provider.
+**Note:** The `-s` flag has different meanings per provider. The OpenSearch runner has more flags than this table shows. For the settings file and flags of each runner, see the reference page of [your provider](providers.html).
 
 ### Exit Codes
 
@@ -125,7 +129,7 @@ squash migrations. It is independent from the per-provider runner
 containers above.
 
 > The CLI is not published as a NuGet tool. Build it from the [repository](https://github.com/Stillpoint-Software/hyperbee.migrations):
-> `dotnet run --project runners/Hyperbee.Migrations.Cli -- squash ...`. The examples on this page write that as
+> `dotnet run -f net11.0 --project runners/Hyperbee.Migrations.Cli -- squash ...`. The examples on this page write that as
 > `hyperbee-migrations squash ...`.
 
 ```bash

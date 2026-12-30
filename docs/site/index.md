@@ -75,9 +75,69 @@ structured, version-controlled way to evolve database schemas and data across ev
 environment, from local dev boxes to production clusters. You describe changes in C# classes
 or embedded resource files, which are discovered, ordered, and run automatically.
 
+## Choose your database
+
+The migration classes are the same everywhere. Each provider has its own guide and reference. To see how they differ, [compare the providers](providers.html).
+
+<div class="hb-cards">
+<div>
+
+### Aerospike
+
+Creates secondary indexes with short AQL-style scripts and loads records from JSON files.
+
+[Overview](aerospike.html) · [Resources](aerospike/resource-migrations.html) · [Statements](aerospike/statements.html) · [Squash](aerospike/squash.html) · [Reference](aerospike/reference.html)
+
+</div>
+<div>
+
+### Couchbase
+
+Creates buckets, scopes, collections, and indexes with SQL++ scripts, and loads documents from JSON files.
+
+[Overview](couchbase.html) · [Resources](couchbase/resource-migrations.html) · [Statements](couchbase/statements.html) · [Squash](couchbase/squash.html) · [Reference](couchbase/reference.html)
+
+</div>
+<div>
+
+### MongoDB
+
+Creates collections and indexes from short scripts, and loads documents from JSON files.
+
+[Overview](mongodb.html) · [Resources](mongodb/resource-migrations.html) · [Statements](mongodb/statements.html) · [Squash](mongodb/squash.html) · [Reference](mongodb/reference.html)
+
+</div>
+<div>
+
+### OpenSearch
+
+Manages indices, mappings, templates, aliases, and ISM policies, including on AWS.
+
+[Overview](opensearch.html) · [Resources](opensearch/resource-migrations.html) · [Statements](opensearch/statements.html) · [Squash](opensearch/squash.html) · [Reference](opensearch/reference.html)
+
+</div>
+<div>
+
+### PostgreSQL
+
+Runs plain SQL files. If a script fails, the database is rolled back to where it was.
+
+[Overview](postgresql.html) · [Resources](postgresql/resource-migrations.html) · [Squash](postgresql/squash.html) · [Reference](postgresql/reference.html)
+
+</div>
+<div>
+
+### SQLite
+
+Runs plain SQL files on a database file. No server or container is needed.
+
+[Overview](sqlite.html) · [Resources](sqlite/resource-migrations.html) · [Squash](sqlite/squash.html) · [Reference](sqlite/reference.html)
+
+</div>
+</div>
+
 ## Key Features
 
-- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
 - Code migrations with full dependency injection
 - Resource migrations with embedded SQL, N1QL, AQL, MongoDB commands, and OpenSearch DDL
 - Document seeding from JSON files
@@ -115,19 +175,13 @@ they only run once.
 | Page | What You Will Find |
 |------|--------------------|
 | [Concepts](concepts.html) | Core concepts: migration types, versioning, idempotency, profiles, locking |
-| [Getting Started](getting-started.html) | Step-by-step setup for each provider |
+| [Getting Started](getting-started.html) | How to register each provider and run a first migration |
 | [Code Migrations](code-migrations.html) | Writing C# code migrations with dependency injection |
 | [Continuous Migrations](continuous-migrations.html) | Long-running, scheduled, and repeating migrations |
 | [Resource Migrations](resource-migrations.html) | Declarative migrations with embedded resource files |
 | [Runners](runners.html) | Standalone runners, CLI reference, Docker |
 | [Multi-Provider Hosts](multi-provider-hosts.html) | Composing two or more providers in a single application |
-| [Aerospike](aerospike.html) | Aerospike provider reference |
-| [Couchbase](couchbase.html) | Couchbase provider reference |
-| [MongoDB](mongodb.html) | MongoDB provider reference |
-| [OpenSearch](opensearch.html) | OpenSearch provider reference |
-| [OpenSearch FAQ - Template Propagation](opensearch-template-propagation-faq.html) | Detailed FAQ on OpenSearch index-template behavior |
-| [PostgreSQL](postgresql.html) | PostgreSQL provider reference |
-| [SQLite](sqlite.html) | SQLite provider reference |
+| [Providers](providers.html) | A comparison of the providers, with links to the guide, squash steps, and reference for each |
 | [Squashing Migrations](squashing-migrations.html) | Compact long migration histories into a single fast-applying migration |
 | [Troubleshooting](troubleshooting.html) | Common errors, recovery flows, frequently asked questions |
 | [Supported Versions](supported-versions.html) | .NET TFMs and provider-server versions |

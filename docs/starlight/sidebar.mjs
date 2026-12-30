@@ -14,7 +14,8 @@ export function readPages(dir) {
 }
 
 // Builds the sidebar from the front matter the pages already carry:
-// title, nav_order, and parent (the title of the parent page).
+// title, nav_order, parent (the title of the parent page), and nav_label
+// (a shorter name for the sidebar).
 export function sidebarFromFrontMatter(dir) {
   const pages = readPages(dir);
 
@@ -30,10 +31,11 @@ export function sidebarFromFrontMatter(dir) {
       .filter((page) => page.parent === parent)
       .sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title))
       .map((page) => {
+        const label = page.nav_label ?? page.title;
         const items = childrenOf(page.title);
         return items.length
-          ? { label: page.title, items: [{ label: 'Introduction', slug: page.slug }, ...items] }
-          : { label: page.title, slug: page.slug };
+          ? { label, collapsed: page.parent !== undefined, items: [{ label: 'Introduction', slug: page.slug }, ...items] }
+          : { label, slug: page.slug };
       });
 
   return childrenOf(undefined);
@@ -43,7 +45,7 @@ const order = (page) => Number(page.nav_order ?? Number.MAX_SAFE_INTEGER);
 
 function readFrontMatter(path) {
   const block = readFileSync(path, 'utf8').match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
-  const pairs = [...block.matchAll(/^(title|description|parent|nav_order):[ \t]*(.+?)[ \t]*$/gm)];
+  const pairs = [...block.matchAll(/^(title|description|parent|nav_label|nav_order):[ \t]*(.+?)[ \t]*$/gm)];
   const data = Object.fromEntries(pairs.map(([, key, value]) => [key, value.replace(/^(["'])(.*)\1$/, '$2')]));
   for (const key of ['title', 'description']) {
     if (!data[key]) throw new Error(`${path}: front matter needs a ${key}`);

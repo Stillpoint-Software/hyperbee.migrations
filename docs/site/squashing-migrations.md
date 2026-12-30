@@ -15,7 +15,8 @@ fast-applying migration.
 the migration ledger has accumulated many entries, a squash compresses a
 contiguous range into one synthetic migration whose body recreates the
 equivalent end state. Mature environments auto-mark the squash without
-running its body; fresh installs run it once. **Every provider (Aerospike,
+running its body; fresh installs run it once. Read the
+[current limits](#current-limits) before you rely on a squash for new databases. **Every provider (Aerospike,
 Couchbase, MongoDB, OpenSearch, Postgres, SQLite) ships squash codegen** --
 being able to squash every provider is the proof that the strategy
 abstraction is correct.
@@ -50,8 +51,14 @@ Use a squash when **one of the following is true**:
 
 ## Authoring a squash
 
+This section uses Postgres as the example. For the package, the command, and the
+manifest settings of your database, see its page: [Aerospike](aerospike/squash.html),
+[Couchbase](couchbase/squash.html), [MongoDB](mongodb/squash.html),
+[OpenSearch](opensearch/squash.html), [PostgreSQL](postgresql/squash.html), or
+[SQLite](sqlite/squash.html).
+
 > The CLI is not published as a NuGet tool. Build it from the [repository](https://github.com/Stillpoint-Software/hyperbee.migrations):
-> `dotnet run --project runners/Hyperbee.Migrations.Cli -- squash ...`. The examples on this page write that as
+> `dotnet run -f net11.0 --project runners/Hyperbee.Migrations.Cli -- squash ...`. The examples on this page write that as
 > `hyperbee-migrations squash ...`.
 
 ### 1. Verify all fleet members are at-or-past the upper bound
@@ -77,7 +84,8 @@ fleet:
   - name: prod
     connection: ${POSTGRES_PROD_CONNECTION}
     topology:
-      server-major: "16"
+      schema-name: migration
+      table-name: ledger
   - name: staging
     connection: ${POSTGRES_STAGING_CONNECTION}
   - name: qa
@@ -92,6 +100,9 @@ squash-overrides:
       expires: 2026-06-01
 ```
 
+- `topology` names the ledger of that environment. Set it even when you use the
+  default names, because the check does not know every provider's defaults. The
+  keys are on your provider's squash page.
 - `connection` supports `${ENV_VAR}` substitution from the process
   environment.
 - `accept-stranding` lists environments that intentionally aren't expected
@@ -138,45 +149,44 @@ The CLI, using Postgres as the example:
 
 For SQLite, steps 3 to 5 use temp files instead of a container and read
 `sqlite_schema` instead of running `pg_dump`. See
-[SQLite](sqlite.html#squash-support).
+[Squash SQLite migrations](sqlite/squash.html).
 
 ### 4. Author the squash migration class
 
-The `<name>.sql` file is the body of a new `[Migration]` class. Wire it
-into your assembly:
+The generated file is the body of a new migration. Embed it in the folder of that
+migration, here `Resources/1501-Squash_1500/Squash_1500.sql`, and list the versions
+that it replaces:
 
 ```csharp
-[Migration( 1500, ReplacesRange = "1000-1500" )]
-public class Squash_1500 : Migration
+[Migration( 1501, Replaces = new long[] { 1000, 1200, 1500 } )]
+public class Squash_1500( PostgresResourceRunner<Squash_1500> runner ) : Migration
 {
-    public override async Task UpAsync( CancellationToken ct = default )
-    {
-        // The squash body runs only on fresh installs; mature environments
-        // auto-mark this migration via the Replaces graph.
-        var sql = ResourceHelper.GetResource<Squash_1500>( "Squash_1500.sql" );
-        // execute against your NpgsqlDataSource
-    }
+    // Runs only on a new database. A database that already has every
+    // replaced version records the squash without running it.
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.SqlFromAsync( "Squash_1500.sql", cancellationToken );
 }
 ```
 
-Embed `Squash_1500.sql` as a resource in your project's csproj
-(`<EmbeddedResource Include="Migrations\Squash_1500.sql" />`).
+- The version must be new. It can't be one of the replaced versions.
+- List the exact versions in `Replaces`. `ReplacesRange = "1000-1500"` works only if
+  the assembly has a migration for every number in the range.
 
-### 5. Remove the original migration source files
+### 5. Test the squash, and keep the originals
 
-After verifying the squash applies cleanly to a fresh container, delete
-the migration source files for versions in the squash range. The squash
-CLI's `--remove-originals` flag does this. It is **dry-run by default**:
-it lists what it would delete and changes nothing unless you also pass
-`--confirm-delete`. It requires `--migrations-root <path>` (the migration
-source-file root). `--regenerate` is a separate opt-in that rewrites the
-subsumed source files instead of deleting them. Recovery if you need the
-originals back: they remain in version-control history (see "Recovering
-from squash exceptions" below).
+Run your migrations on an empty database before you merge the squash. Then keep the
+original migrations in the project. The current release stops with
+`MigrationLoadException` if a replaced version is missing from the assembly, so don't
+use `--remove-originals --confirm-delete` yet.
 
-The ledger row for the squash carries `Kind=Squash, Replaces=[1000..1500]`,
-so mature environments running the v3 runner against a populated ledger
-auto-mark the squash without needing the original source files.
+## Current limits
+
+- **Keep the original migrations.** A squash can't load without them, as described in
+  step 5.
+- **Only a SQLite squash is known to work on a new database.** The files that the
+  current release generates for Postgres, MongoDB, and Couchbase fail there. The
+  OpenSearch and Aerospike files have not been shown to work. Databases that already
+  have every replaced migration are not affected, because they don't run the file.
 
 ## Reviewing a squash PR
 

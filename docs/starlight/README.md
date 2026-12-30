@@ -14,7 +14,7 @@ npm run dev
 ```
 
 Open http://localhost:4321/hyperbee.migrations/. Pages reload as you edit.
-Restart the server after changing `title`, `parent`, or `nav_order`, because the sidebar is built at startup.
+Restart the server after changing `title`, `parent`, `nav_label`, or `nav_order`, because the sidebar is built at startup.
 
 Search works only in a production build:
 
@@ -33,10 +33,29 @@ title: My Page
 description: One sentence that says what the page answers.
 parent: Overview   # optional: the title of the parent page
 nav_order: 5
+nav_label: Short   # optional: a shorter name for the sidebar
 ---
 ```
 
+`parent` must match the parent's `title`, so titles must be unique.
+
 The build fails if `title` or `description` is missing.
+
+## Add a provider
+
+Every provider has the same pages, with the same headings in the same order. Copy the pages of the provider that is
+most like yours: SQLite for a SQL database, MongoDB for one with its own statements.
+
+| Page | What it covers |
+|------|----------------|
+| `<provider>.md` | Install, register, a resource migration, a code migration, and how to run them |
+| `<provider>/resource-migrations.md` | Folders, scripts, seed documents, undo scripts, and failures |
+| `<provider>/statements.md` | Every statement, if the provider has its own |
+| `<provider>/squash.md` | The squash package, command, fleet manifest, and migration class |
+| `<provider>/reference.md` | Options, configuration keys, the standalone runner, the lock, and the ledger |
+
+Then add the provider to the tiles in `docs/site/index.md`, the tables in `docs/site/providers.md`,
+`docs/site/docs.projitems`, and `docs/site/llms-intro.txt`. Build and run every example before you publish it.
 
 ## AI and search discovery
 
