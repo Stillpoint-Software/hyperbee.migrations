@@ -30,7 +30,7 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 | Provider | Scripts | Documents from JSON files | If a migration fails |
 |----------|---------|---------------------------|----------------------|
 | Aerospike | [Its own statements](aerospike/statements.html) | Yes | Changes stay |
-| Cassandra | [CQL](cassandra.html#cql-scripts) | No | Changes stay |
+| Cassandra | CQL | No | Changes stay |
 | Couchbase | [SQL++ and its own statements](couchbase/statements.html) | Yes | Changes stay |
 | MongoDB | [Its own statements](mongodb/statements.html) | Yes | Changes stay |
 | OpenSearch | [Its own statements](opensearch/statements.html) | No | Changes stay |
@@ -42,11 +42,11 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 
 ## Pages for each provider
 
-Cassandra has one page with everything. Every other provider has the same pages:
+Every provider has the same pages:
 
 - **Introduction:** install the package, register it, write a first migration, and run it.
 - **Resource migrations:** folders, scripts, seed documents, and undo scripts.
-- **Statements:** every statement that a script can use. PostgreSQL and SQLite use plain SQL, so they don't have this page.
+- **Statements:** every statement that a script can use. PostgreSQL and SQLite use plain SQL, and Cassandra uses plain CQL, so they don't have this page.
 - **Squash:** replace a long history with one migration.
 - **Reference:** options, configuration keys, the standalone runner, the lock, the ledger, and failures.
 

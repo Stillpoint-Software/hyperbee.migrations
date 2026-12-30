@@ -133,7 +133,7 @@ Creates secondary indexes with short AQL-style scripts and loads records from JS
 
 Runs plain CQL files on Apache Cassandra and ScyllaDB.
 
-[Overview](cassandra.html)
+[Overview](cassandra.html) · [Resources](cassandra/resource-migrations.html) · [Squash](cassandra/squash.html) · [Reference](cassandra/reference.html)
 
 </div>
 <div>

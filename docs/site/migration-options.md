@@ -36,5 +36,5 @@ Every provider has these options:
 ## Provider options
 
 Each provider adds options for its ledger, its lock, and its connection. See the reference page for
-[Aerospike](aerospike/reference.html), [Cassandra](cassandra.html), [Couchbase](couchbase/reference.html), [MongoDB](mongodb/reference.html),
+[Aerospike](aerospike/reference.html), [Cassandra](cassandra/reference.html), [Couchbase](couchbase/reference.html), [MongoDB](mongodb/reference.html),
 [OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), or [SQLite](sqlite/reference.html).
