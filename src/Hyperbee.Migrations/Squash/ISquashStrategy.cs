@@ -9,9 +9,9 @@
 /// <c>Replaces</c> auto-mark on mature environments.
 /// </summary>
 /// <remarks>
-/// Every first-party provider (Postgres, Aerospike, Couchbase,
-/// MongoDB, OpenSearch, SQLite) ships a real <see cref="ISquashStrategy"/>
-/// (per the all-providers release rule).
+/// Postgres, Aerospike, Couchbase, MongoDB, OpenSearch and SQLite ship a real
+/// <see cref="ISquashStrategy"/>. DynamoDB ships its codegen as an
+/// <see cref="ISquashProvider"/> alone.
 /// <see cref="NullSquashStrategy"/> is a retained public extension point
 /// (ADR-0025) for future / third-party providers whose codegen is not
 /// yet implemented -- calls return

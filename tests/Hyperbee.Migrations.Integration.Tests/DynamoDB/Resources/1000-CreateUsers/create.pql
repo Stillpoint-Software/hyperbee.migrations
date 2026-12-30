@@ -1,0 +1,15 @@
+-- a comment; with a semicolon
+CREATE TABLE users {
+  "AttributeDefinitions": [
+    { "AttributeName": "id", "AttributeType": "S" },
+    { "AttributeName": "email", "AttributeType": "S" }
+  ],
+  "KeySchema": [{ "AttributeName": "id", "KeyType": "HASH" }],
+  "BillingMode": "PAY_PER_REQUEST",
+  "GlobalSecondaryIndexes": [{
+    "IndexName": "by_email",
+    "KeySchema": [{ "AttributeName": "email", "KeyType": "HASH" }],
+    "Projection": { "ProjectionType": "KEYS_ONLY" }
+  }]
+};
+UPDATE TIME TO LIVE users { "AttributeName": "expires", "Enabled": true };

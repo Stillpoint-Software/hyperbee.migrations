@@ -1,8 +1,8 @@
 # Hyperbee.Migrations
 
-> Runs versioned, journaled database migrations for .NET on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, and SQLite. MIT licensed. Targets net11.0, net10.0, and netstandard2.1. The Aerospike, Couchbase, and Postgres packages have a net8.0 build instead of netstandard2.1.
+> Runs versioned, journaled database migrations for .NET on Aerospike, Couchbase, DynamoDB, MongoDB, OpenSearch, PostgreSQL, and SQLite. MIT licensed. Targets net11.0, net10.0, and netstandard2.1. The Aerospike, Couchbase, and Postgres packages have a net8.0 build instead of netstandard2.1.
 
-- Install the provider package, not the core one: `dotnet add package Hyperbee.Migrations.Providers.Postgres`, or `.Sqlite`, `.MongoDB`, `.Couchbase`, `.Aerospike`, `.OpenSearch`.
+- Install the provider package, not the core one: `dotnet add package Hyperbee.Migrations.Providers.Postgres`, or `.Sqlite`, `.DynamoDB`, `.MongoDB`, `.Couchbase`, `.Aerospike`, `.OpenSearch`.
 - Register: call `services.Add{Provider}Migrations( options => ... )` after you register the database client. The container also needs `IConfiguration` and logging.
 - Run: `await provider.GetRequiredService<SqliteMigrationRunner>().RunAsync()`. Each provider has its own runner type, such as `PostgresMigrationRunner`. The base `MigrationRunner` throws when two providers are registered.
 - A migration is a class: `[Migration( 1000 )] public class CreateUsers : Migration` that overrides `UpAsync( CancellationToken )`. `DownAsync` is optional. Versions are `long` and must be unique.

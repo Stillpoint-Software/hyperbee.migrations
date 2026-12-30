@@ -16,7 +16,7 @@ the migration ledger has accumulated many entries, a squash compresses a
 contiguous range into one synthetic migration whose body recreates the
 equivalent end state. Mature environments auto-mark the squash without
 running its body; fresh installs run it once. **Every provider (Aerospike,
-Couchbase, MongoDB, OpenSearch, Postgres, SQLite) ships squash codegen** --
+Couchbase, DynamoDB, MongoDB, OpenSearch, Postgres, SQLite) ships squash codegen** --
 being able to squash every provider is the proof that the strategy
 abstraction is correct.
 
@@ -140,6 +140,9 @@ For SQLite, steps 3 to 5 use temp files instead of a container and read
 `sqlite_schema` instead of running `pg_dump`. See
 [SQLite](sqlite.html#squash-support).
 
+For DynamoDB, the containers run DynamoDB Local and the file is `<name>.pql`. See
+[DynamoDB](dynamodb.html#squash-support).
+
 ### 4. Author the squash migration class
 
 The `<name>.sql` file is the body of a new `[Migration]` class. Wire it
@@ -245,9 +248,9 @@ migration was manually marked applied. Three documented recovery paths:
 
 ## Provider coverage
 
-All six providers ship squash codegen. Each provider's strategy
+All seven providers ship squash codegen. Each provider's strategy
 canonicalizes the snapshot in its own way (pg_dump for Postgres;
-`sqlite_schema` for SQLite; index +
+`sqlite_schema` for SQLite; `DescribeTable` for DynamoDB; index +
 mapping + template + ISM-policy diff for OpenSearch; collection +
 secondary-index diff for Couchbase / MongoDB; namespace + set + secondary-
 index diff for Aerospike), but the orchestration -- fleet readiness gate,
@@ -257,15 +260,16 @@ verification round, ledger-record shape, recovery semantics -- is identical.
 |---|---|---|---|
 | Postgres | `pg_dump --schema-only` against an ephemeral container | `PgDumpSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | SQLite | `sqlite_schema`, read from a temp-file database | `SchemaSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
+| DynamoDB | `DescribeTable`, plus the requests for settings that DynamoDB Local does not store | `DynamoDBSquashProvider` | `.pql` statements (`ContentKind.SqlText`) |
 | Aerospike | `info("namespaces;sets;sindex")` per namespace | `InfoSnapshotStrategy` | AQL statement form (`ContentKind.SqlText`) |
 | OpenSearch | `_index_template` / `_component_template` / `_index/<n>/_mapping` + ISM policy GET | `RestStateDiffStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 | MongoDB | `listCollections` + per-collection `Indexes.List` admin commands | `IntrospectionSnapshotStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 | Couchbase | `system:keyspaces` + `system:indexes` (N1QL) + `/pools/default/buckets/<name>` (REST) | `HybridStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 
-Shipping codegen for every provider is deliberate: the strategy abstraction
-is validated by every provider's implementation, not just one. The
-5-interface contract held intact across all six providers without
-modification.
+Shipping codegen for every provider is deliberate: the abstraction is
+validated by every provider's implementation, not just one. The CLI needs only
+`ISquashProvider`. DynamoDB implements just that. The other six also implement the
+five interfaces of ADR-0019.
 
 ### Ephemeral database provisioning
 
@@ -310,7 +314,7 @@ override enables transitive squash auto-mark: a v3 application can apply
 a squash that *itself* replaces an earlier squash, and the runner will
 correctly recognize the intermediate squash as satisfied.
 **Every provider ships the full transitive override** -- Postgres,
-Aerospike, MongoDB, OpenSearch, Couchbase, and SQLite. The
+Aerospike, DynamoDB, MongoDB, OpenSearch, Couchbase, and SQLite. The
 `IMigrationRecordStore` DIM default for this method is fail-loud (it
 throws rather than silently returning an empty set), so a future
 third-party provider that forgets the override fails visibly instead of

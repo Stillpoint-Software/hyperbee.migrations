@@ -1,0 +1,14 @@
+-- The parameters are those of the UpdateTable API call, which adds one index at a time.
+
+UPDATE TABLE sample_users {
+  "AttributeDefinitions": [{ "AttributeName": "email", "AttributeType": "S" }],
+  "GlobalSecondaryIndexUpdates": [{
+    "Create": {
+      "IndexName": "by_email",
+      "KeySchema": [{ "AttributeName": "email", "KeyType": "HASH" }],
+      "Projection": { "ProjectionType": "ALL" }
+    }
+  }]
+};
+
+UPDATE TIME TO LIVE sample_users { "AttributeName": "expires_on", "Enabled": true };

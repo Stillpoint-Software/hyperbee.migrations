@@ -1,0 +1,19 @@
+-- The parameters are those of the CreateTable API call.
+
+CREATE TABLE sample_users {
+  "AttributeDefinitions": [{ "AttributeName": "id", "AttributeType": "S" }],
+  "KeySchema": [{ "AttributeName": "id", "KeyType": "HASH" }],
+  "BillingMode": "PAY_PER_REQUEST"
+};
+
+CREATE TABLE sample_products {
+  "AttributeDefinitions": [
+    { "AttributeName": "category", "AttributeType": "S" },
+    { "AttributeName": "name", "AttributeType": "S" }
+  ],
+  "KeySchema": [
+    { "AttributeName": "category", "KeyType": "HASH" },
+    { "AttributeName": "name", "KeyType": "RANGE" }
+  ],
+  "BillingMode": "PAY_PER_REQUEST"
+};

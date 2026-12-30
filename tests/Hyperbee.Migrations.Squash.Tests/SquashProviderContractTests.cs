@@ -1,6 +1,7 @@
 ﻿using FluentAssertions;
 using Hyperbee.Migrations.Providers.Aerospike.Squash;
 using Hyperbee.Migrations.Providers.Couchbase.Squash;
+using Hyperbee.Migrations.Providers.DynamoDB.Squash;
 using Hyperbee.Migrations.Providers.MongoDB.Squash;
 using Hyperbee.Migrations.Providers.OpenSearch.Squash;
 using Hyperbee.Migrations.Providers.Postgres.Squash;
@@ -45,6 +46,16 @@ public class SquashProviderContractTests
     {
         var provider = new OpenSearchSquashProvider();
         provider.ProviderId.Should().Be( "opensearch" );
+        provider.SquashFileExtension.Should().Be( ".pql" );
+        provider.ScanSource( null! ).Should().BeEmpty();
+        provider.ScanSource( "" ).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void DynamoDBProvider_ContractValues()
+    {
+        var provider = new DynamoDBSquashProvider();
+        provider.ProviderId.Should().Be( "dynamodb" );
         provider.SquashFileExtension.Should().Be( ".pql" );
         provider.ScanSource( null! ).Should().BeEmpty();
         provider.ScanSource( "" ).Should().BeEmpty();

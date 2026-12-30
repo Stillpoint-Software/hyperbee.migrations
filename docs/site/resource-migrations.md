@@ -74,7 +74,7 @@ using Hyperbee.Migrations.Resources;
 [assembly: ResourceLocation( "MyProject.Resources" )]
 ```
 
-Without the attribute, PostgreSQL and SQLite look in the namespace of the migration class. The other providers throw
+Without the attribute, DynamoDB, PostgreSQL and SQLite look in the namespace of the migration class. The other providers throw
 `NotSupportedException`.
 
 ## Statements (StatementsFromAsync)
@@ -82,7 +82,7 @@ Without the attribute, PostgreSQL and SQLite look in the namespace of the migrat
 Execute database-specific statements from a resource file. The four NoSQL
 providers (Aerospike, Couchbase, MongoDB, OpenSearch) accept two file
 formats; PostgreSQL and SQLite use plain `.sql` files via `AllSqlFromAsync` /
-`SqlFromAsync` instead.
+`SqlFromAsync` instead. DynamoDB accepts the script form only.
 
 ### Script form (`.pql`) -- recommended
 
@@ -180,6 +180,7 @@ inside each statement is provider-specific:
 
 - **Aerospike**: AQL-like grammar -- `CREATE INDEX WAIT idx_users_email ON test.users (email) STRING`
 - **Couchbase**: N1QL grammar -- `CREATE INDEX idx_users_email ON sample(email) USING GSI`
+- **DynamoDB**: `CREATE TABLE users { ... }` with the JSON parameters of the AWS API call, and PartiQL for items. See [DynamoDB](dynamodb.html#statement-format)
 - **MongoDB**: SQL-flavored DSL -- `CREATE UNIQUE INDEX idx_users_email ON sample.users (email)`. The grammar is intentionally narrow; for arbitrary MongoDB commands (aggregation pipelines, schema validation rules, time-series options) inject `IMongoClient` and use a code migration instead.
 - **OpenSearch**: OpenSearch DSL -- `CREATE INDEX logs_v1 WITH BODY @logs_v1.json`, `ALIAS SWAP app FROM logs_v1 TO logs_v2`, `WAIT FOR YELLOW ON logs_v2`
 - **PostgreSQL**: plain SQL -- `.sql` files invoked via `AllSqlFromAsync` (see below)
@@ -230,6 +231,15 @@ Resources/1000-CreateInitialSchema/sample/users/user1.json
                                    |      |     +-- document
                                    |      +-- collection
                                    +-- database
+```
+
+**DynamoDB:**
+
+```
+Resources/1000-CreateInitialSchema/users/user1.json
+                                   |     |
+                                   |     +-- item
+                                   +-- table
 ```
 
 ## PostgreSQL Resource Migrations

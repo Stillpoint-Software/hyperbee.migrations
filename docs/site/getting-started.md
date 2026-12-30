@@ -16,6 +16,7 @@ Install the NuGet package for your database provider:
 ```bash
 dotnet add package Hyperbee.Migrations.Providers.Aerospike
 dotnet add package Hyperbee.Migrations.Providers.Couchbase
+dotnet add package Hyperbee.Migrations.Providers.DynamoDB
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
@@ -66,6 +67,17 @@ services.AddPostgresMigrations(options =>
 services.AddSqliteConnection("Data Source=app.db");
 services.AddSqliteMigrations(options =>
 {
+    options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
+});
+```
+
+### DynamoDB
+
+```csharp
+services.AddSingleton<IAmazonDynamoDB>(_ => new AmazonDynamoDBClient());
+services.AddDynamoDBMigrations(options =>
+{
+    options.TableName = "myapp_migrations";
     options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
 });
 ```
@@ -139,4 +151,4 @@ For production environments you may prefer to run migrations outside your applic
 - [Concepts](concepts.html) -- Understand how the migration framework works
 - [Code Migrations](code-migrations.html) -- Write code-based migrations with full provider access
 - [Resource Migrations](resource-migrations.html) -- Use declarative, file-based migrations
-- [PostgreSQL](postgresql.html), [MongoDB](mongodb.html), [Couchbase](couchbase.html), [Aerospike](aerospike.html), [OpenSearch](opensearch.html), [SQLite](sqlite.html) -- Provider-specific details
+- [PostgreSQL](postgresql.html), [DynamoDB](dynamodb.html), [MongoDB](mongodb.html), [Couchbase](couchbase.html), [Aerospike](aerospike.html), [OpenSearch](opensearch.html), [SQLite](sqlite.html) -- Provider-specific details

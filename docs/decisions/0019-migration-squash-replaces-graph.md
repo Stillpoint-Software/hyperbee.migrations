@@ -183,6 +183,18 @@ choices are specific to it:
   SQLite's default would create an empty file, which the fleet gate would read
   as an environment with nothing applied.
 
+DynamoDB, added later, follows the same rule. It implements `ISquashProvider`, which is all
+the CLI uses, and not the five interfaces behind it, which nothing outside a provider calls.
+These choices are specific to it:
+
+- The body is the A->B delta. Changes that DynamoDB cannot make in place are refused.
+- DynamoDB Local accepts encryption, table class, tags, warm throughput and resource policies,
+  and forgets them. The provider reads them from the requests that the migrations send. A
+  setting that neither source shows is refused.
+- A request from the migration project to any address but the scratch container is stopped
+  before it is sent. The default AWS credentials would otherwise lead it to a real account.
+- Verification runs inside `GenerateAsync` on every squash.
+
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper
 versions to rot. Docker socket access is a documented prerequisite;

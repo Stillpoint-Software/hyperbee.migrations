@@ -177,11 +177,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [postgres, mongodb, opensearch, aerospike, multi-provider]
+        provider: [postgres, dynamodb, mongodb, opensearch, aerospike, multi-provider]
         include:
           - provider: postgres
             providers-only: Postgres
             filter: "FullyQualifiedName~Postgres"
+          # The tests start their own container.
+          - provider: dynamodb
+            providers-only: None
+            filter: "FullyQualifiedName~DynamoDB"
           - provider: mongodb
             providers-only: MongoDb
             filter: "FullyQualifiedName~MongoDB"
