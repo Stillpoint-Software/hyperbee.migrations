@@ -60,5 +60,5 @@ options.LockingEnabled = false;
 | LockStaleAfter      | No        | No        | No      | No    | Yes        | No         | No     |
 
 For the defaults, see the reference page for [Aerospike](aerospike/reference.html), [Couchbase](couchbase/reference.html),
-[MongoDB](mongodb/reference.html), [MySQL](mysql.html), [OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), or
+[MongoDB](mongodb/reference.html), [MySQL](mysql/reference.html), [OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), or
 [SQLite](sqlite/reference.html).

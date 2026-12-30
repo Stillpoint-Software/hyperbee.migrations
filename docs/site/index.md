@@ -151,7 +151,7 @@ Creates collections and indexes from short scripts, and loads documents from JSO
 
 Runs plain SQL files on MySQL and MariaDB.
 
-[Overview](mysql.html)
+[Overview](mysql.html) · [Resources](mysql/resource-migrations.html) · [Squash](mysql/squash.html) · [Reference](mysql/reference.html)
 
 </div>
 <div>

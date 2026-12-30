@@ -42,11 +42,11 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 
 ## Pages for each provider
 
-MySQL has one page with everything. Every other provider has the same pages:
+Every provider has the same pages:
 
 - **Introduction:** install the package, register it, write a first migration, and run it.
 - **Resource migrations:** folders, scripts, seed documents, and undo scripts.
-- **Statements:** every statement that a script can use. PostgreSQL and SQLite use plain SQL, so they don't have this page.
+- **Statements:** every statement that a script can use. MySQL, PostgreSQL, and SQLite use plain SQL, so they don't have this page.
 - **Squash:** replace a long history with one migration.
 - **Reference:** options, configuration keys, the standalone runner, the lock, the ledger, and failures.
 
