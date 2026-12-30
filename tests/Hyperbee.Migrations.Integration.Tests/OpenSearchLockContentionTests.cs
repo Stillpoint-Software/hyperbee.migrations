@@ -56,10 +56,10 @@ public class OpenSearchLockContentionTests
             LockIndex = $".migrations-lock-{slug}",
             LockName = $"lock-{slug}",
             // Tight tunings for fast tests — still satisfy the validator
-            // (StaleAfter >= 2 * RenewInterval; MaxLifetime > StaleAfter)
+            // (StaleAfter >= 2 * RenewInterval)
             LockRenewInterval = TimeSpan.FromSeconds( 5 ),
-            LockStaleAfter = TimeSpan.FromSeconds( 15 ),
-            LockMaxLifetime = TimeSpan.FromSeconds( 60 )
+            LockStaleAfter = TimeSpan.FromSeconds( 15 )
+
         };
     }
 
@@ -88,60 +88,6 @@ public class OpenSearchLockContentionTests
             // store2 attempts acquire while store1 holds — must surface unavailable
             await Assert.ThrowsExactlyAsync<MigrationLockUnavailableException>(
                 async () => await store2.CreateLockAsync() );
-        }
-        finally
-        {
-            await CleanupAsync( options );
-        }
-    }
-
-    [TestMethod]
-    [TestCategory( "OpenSearch" )]
-    [TestCategory( "R-24b" )]
-    public async Task LockMaxLifetime_FiresLockExpiredCancellationToken()
-    {
-        // Per R-05 / PM-12: when LockMaxLifetime is reached, the LockHandle's
-        // LockExpired CT fires. Advance FakeTimeProvider in small steps and
-        // yield between advances so the heartbeat loop's continuation has a
-        // chance to run (FakeTimeProvider triggers Task.Delay completions
-        // synchronously, but the loop body that follows runs on the task
-        // scheduler).
-
-        var options = UniqueOptions( nameof( LockMaxLifetime_FiresLockExpiredCancellationToken ) );
-        var fakeTime = new FakeTimeProvider( DateTimeOffset.UtcNow );
-        var store = BuildStore( options, fakeTime );
-
-        try
-        {
-            await store.InitializeAsync();
-
-            using var disposable = await store.CreateLockAsync();
-            var handle = (LockHandle) disposable;
-
-            Assert.IsFalse( handle.LockExpired.IsCancellationRequested,
-                "LockExpired must not be signaled before max-lifetime" );
-
-            // Advance past LockMaxLifetime in renewal-interval steps, yielding
-            // between each so the heartbeat continuation can process.
-            // 12 steps * 5s = 60s; LockMaxLifetime = 60s — guaranteed to cross deadline.
-            // Add a buffer of 4 more steps to ensure the deadline check runs.
-            var maxAttempts = 16;
-            for ( var i = 0; i < maxAttempts; i++ )
-            {
-                fakeTime.Advance( options.LockRenewInterval );
-
-                // Yield enough times for any in-flight renewal HTTP call to
-                // complete and the loop to circle back to deadline check.
-                for ( var y = 0; y < 10; y++ )
-                    await Task.Yield();
-                await Task.Delay( 100 );
-
-                if ( handle.LockExpired.IsCancellationRequested )
-                    break;
-            }
-
-            Assert.IsTrue( handle.LockExpired.IsCancellationRequested,
-                "LockExpired must be signaled after LockMaxLifetime is exceeded" );
         }
         finally
         {

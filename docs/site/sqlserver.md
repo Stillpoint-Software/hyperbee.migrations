@@ -29,7 +29,6 @@ services.AddSqlServerConnection( connectionString );
 services.AddSqlServerMigrations( options =>
 {
     options.Assemblies.Add( typeof( CreateInitialSchema ).Assembly );
-    options.LockMaxLifetime = TimeSpan.FromMinutes( 15 );
 } );
 ```
 
@@ -51,7 +50,7 @@ The database must exist. The provider creates its own schema and tables in it, b
 | ReplacesName | string | "ledger_replaces" | Table holding the versions each squash replaces. |
 | LockName | string | "ledger_lock" | Table holding the single lock row. |
 | LockingEnabled | bool | true | Take the lock before running. Turn off only for tests that own their database. |
-| LockMaxLifetime | TimeSpan | 1 hour | How long a lock stays valid before another runner may take it over. |
+| LockMaxLifetime | TimeSpan | 1 hour | How long the lock of a dead runner blocks the next one. A running migration renews it. |
 
 Names may contain letters, digits and underscores only.
 
@@ -203,9 +202,9 @@ This covers journaled `UpAsync` runs. `DownAsync`, cron migrations, squash bodie
 The lock is a single row with an expiry time, read against the server's clock.
 
 - **Taking the lock is one statement.** It inserts the row, or takes it over if its `release_on` has passed. Two runners that both see an expired lock cannot both win.
-- **Each lock has an owner.** A runner that outlived its lock cannot delete the lock of the runner that replaced it.
+- **Each lock has an owner.** A runner that could not renew its lock cannot delete the lock of the runner that replaced it.
 - **A runner that cannot get the lock skips its run.** It logs a warning and returns.
-- **The lock is not renewed.** Set `LockMaxLifetime` longer than your longest run, or a second runner can start before the first finishes.
+- **The lock is held until the migrations finish**, however long they take. If the runner dies, the lock expires after `LockMaxLifetime`.
 
 To release a lock left by a crashed runner without waiting, confirm that no runner is active, then run `DELETE FROM migration.ledger_lock;`.
 

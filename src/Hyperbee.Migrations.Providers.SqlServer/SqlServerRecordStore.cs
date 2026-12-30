@@ -137,8 +137,8 @@ internal class SqlServerRecordStore : IMigrationRecordStore, ITransactionalRecor
     {
         _logger.LogDebug( "Running {action}", nameof( CreateLockAsync ) );
 
-        // Release is scoped to this token, so a runner that outlives its lock cannot delete
-        // the row of the runner that took over.
+        // Renewal and release are scoped to this token, so a runner that lost its lock cannot
+        // touch the row of the runner that took over.
         var owner = Guid.NewGuid();
 
         bool acquired;
@@ -149,12 +149,7 @@ internal class SqlServerRecordStore : IMigrationRecordStore, ITransactionalRecor
             await using var connection = await _connectionFactory.OpenConnectionAsync().ConfigureAwait( false );
             await using var command = new SqlCommand( AcquireLockScript(), connection );
 
-            // Whole seconds and the remainder separately: DATEADD takes an int, and an int
-            // of milliseconds is only 24 days.
-            var lifetime = _options.LockMaxLifetime;
-            command.Parameters.Add( "@owner", SqlDbType.UniqueIdentifier ).Value = owner;
-            command.Parameters.Add( "@seconds", SqlDbType.Int ).Value = (int) Math.Min( int.MaxValue, Math.Floor( lifetime.TotalSeconds ) );
-            command.Parameters.Add( "@milliseconds", SqlDbType.Int ).Value = lifetime.Milliseconds;
+            AddLockParameters( command, owner );
 
             // One row when this runner now holds the lock, none when another one does.
             await using var reader = await command.ExecuteReaderAsync().ConfigureAwait( false );
@@ -175,7 +170,25 @@ internal class SqlServerRecordStore : IMigrationRecordStore, ITransactionalRecor
         if ( expiredOn.HasValue )
             _logger.LogWarning( "{action} Lock expired on {releaseOn}", nameof( CreateLockAsync ), DateTime.SpecifyKind( expiredOn.Value, DateTimeKind.Utc ) );
 
-        return new Disposable( () => ReleaseLock( owner ) );
+        return new RenewingLock( _options.LockMaxLifetime, stop => RenewLockAsync( owner, stop ), () => ReleaseLock( owner ), _logger );
+    }
+
+    private async Task<bool> RenewLockAsync( Guid owner, CancellationToken cancellationToken )
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
+        await using var command = new SqlCommand( $"UPDATE {_lock} SET release_on = DATEADD(millisecond, @milliseconds, DATEADD(second, @seconds, SYSUTCDATETIME())) WHERE id = 1 AND owner = @owner", connection );
+        AddLockParameters( command, owner );
+        return await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false ) == 1;
+    }
+
+    private void AddLockParameters( SqlCommand command, Guid owner )
+    {
+        // Whole seconds and the remainder separately: DATEADD takes an int, and an int of
+        // milliseconds is only 24 days.
+        var lifetime = _options.LockMaxLifetime;
+        command.Parameters.Add( "@owner", SqlDbType.UniqueIdentifier ).Value = owner;
+        command.Parameters.Add( "@seconds", SqlDbType.Int ).Value = (int) Math.Min( int.MaxValue, Math.Floor( lifetime.TotalSeconds ) );
+        command.Parameters.Add( "@milliseconds", SqlDbType.Int ).Value = lifetime.Milliseconds;
     }
 
     private void ReleaseLock( Guid owner )
@@ -519,16 +532,5 @@ internal class SqlServerRecordStore : IMigrationRecordStore, ITransactionalRecor
         // The driver cuts a value to the parameter's size without an error. An id that is too
         // long must reach the server whole, which then refuses to store it.
         command.Parameters.Add( name, SqlDbType.NVarChar, Math.Max( RecordIdLength, recordId.Length ) ).Value = recordId;
-    }
-
-    private sealed class Disposable( Action dispose ) : IDisposable
-    {
-        private int _disposed;
-
-        public void Dispose()
-        {
-            if ( Interlocked.Exchange( ref _disposed, 1 ) == 0 )
-                dispose();
-        }
     }
 }

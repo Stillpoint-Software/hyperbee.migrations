@@ -24,8 +24,8 @@ public class SqlServerMigrationOptions : MigrationOptions
     public string ReplacesName { get; set; }
 
     /// <summary>
-    /// How long a lock stays valid before another runner may take it over. Set it longer
-    /// than your longest migration run.
+    /// How long the lock outlives a runner that stopped without releasing it. The lock is
+    /// renewed while migrations run, so it does not limit how long they may take.
     /// </summary>
     public TimeSpan LockMaxLifetime { get; set; }
 

@@ -117,17 +117,12 @@ public class OpenSearchMigrationOptions : MigrationOptions
     /// <summary>
     /// After this duration without renewal, the lock is considered stale and another
     /// runner may take it over. Validation enforces
-    /// <c>LockStaleAfter &gt;= 2 * LockRenewInterval</c> and
-    /// <c>LockStaleAfter &lt; LockMaxLifetime</c>.
+    /// <c>LockStaleAfter &gt;= 2 * LockRenewInterval</c>.
     /// </summary>
     public TimeSpan LockStaleAfter { get; set; } = TimeSpan.FromSeconds( 60 );
 
-    /// <summary>
-    /// Hard ceiling on total lock lifetime. When reached, the in-flight migration is
-    /// cancelled (its <see cref="System.Threading.CancellationToken"/> is signaled) and
-    /// the runner surfaces <c>MigrationLockExpiredException</c>.
-    /// </summary>
-    public TimeSpan LockMaxLifetime { get; set; } = TimeSpan.FromHours( 1 );
+    [Obsolete( "The lock is held until the migrations finish. This setting has no effect." )]
+    public TimeSpan LockMaxLifetime { get; set; }
 
     /// <summary>Initializes a new instance with no migration activator.</summary>
     public OpenSearchMigrationOptions()

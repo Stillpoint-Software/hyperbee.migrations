@@ -19,8 +19,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - This provider has no squash package yet, so `hyperbee-migrations squash` does not support it.
   It is the first provider released without one (ADR-0019, ADR-0025).
 
+### Changed
+
+- **`LockMaxLifetime` no longer has an effect on Aerospike, Couchbase and OpenSearch**, and is
+  marked obsolete there. It used to end the lock with the migration still running. The
+  matching `Migrations:Lock:MaxLifetime` setting of the Aerospike and Couchbase runners is
+  ignored. A hung migration now holds the lock until its process is stopped.
+- `MigrationLockExpiredException` (OpenSearch) was never thrown and is marked obsolete.
+
 ### Fixed
 
+- **A second runner could start while a long migration was still running.** Every provider let
+  go of the lock after `LockMaxLifetime` (1 hour by default). All six now renew the lock until
+  the migrations finish, however long that takes. On MongoDB, Postgres and SQLite,
+  `LockMaxLifetime` is now how long the lock of a dead runner blocks the next one.
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
   without end.** With a wrong start method the migration never ran. With a wrong stop method it
   ran again on every pass. `[Migration( 1000, "development" )]` triggered this, because it sets a

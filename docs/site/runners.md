@@ -50,6 +50,9 @@ All standalone runners share the same `appsettings.json` structure:
 }
 ```
 
+`MaxLifetime` is how many seconds the lock of a dead runner blocks the next one. It
+applies to MongoDB, PostgreSQL, SQL Server and SQLite.
+
 ### Assembly Discovery
 
 Migrations are discovered from multiple sources, and all sources are merged:
