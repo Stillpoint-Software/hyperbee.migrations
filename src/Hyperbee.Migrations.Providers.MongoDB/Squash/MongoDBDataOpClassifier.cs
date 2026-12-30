@@ -4,7 +4,7 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 
 /// <summary>
-/// MongoDB-flavored <see cref="IDataOpClassifier"/>. Classifies a single
+/// MongoDB data-op classifier. Classifies a single
 /// statement or call-site string as a data op, structural op, or
 /// unclassified (default-deny per ADR-0019 A8).
 /// </summary>
@@ -49,7 +49,7 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// <c>Stopwatch.GetTimestamp()</c>.
 /// </para>
 /// </remarks>
-public sealed class MongoDBDataOpClassifier : IDataOpClassifier
+public sealed class MongoDBDataOpClassifier
 {
     private const RegexOptions Opts = RegexOptions.IgnoreCase | RegexOptions.Compiled;
 

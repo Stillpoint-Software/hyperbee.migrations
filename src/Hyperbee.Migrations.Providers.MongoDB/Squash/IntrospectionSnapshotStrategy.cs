@@ -46,10 +46,8 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// and the gate is skipped.
 /// </para>
 /// </remarks>
-public sealed class IntrospectionSnapshotStrategy : ISquashStrategy
+public sealed class IntrospectionSnapshotStrategy
 {
-    public string ProviderId => MongoDBTopologySignature.ProviderIdValue;
-
     private readonly MongoDBSnapshotCanonicalizer _canonicalizer;
     private readonly MongoDBDataOpClassifier _dataOpClassifier;
     private readonly ILogger<IntrospectionSnapshotStrategy> _logger;
@@ -76,14 +74,14 @@ public sealed class IntrospectionSnapshotStrategy : ISquashStrategy
     public string MigrationSourceRoot { get; init; }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        MongoDBSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not MongoDBSquashGenerationContext moContext )
+        if ( context == null )
             return new SquashGenerationResult.Failed(
-                $"IntrospectionSnapshotStrategy requires MongoDBSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`)." );
+                "IntrospectionSnapshotStrategy requires a MongoDBSquashGenerationContext." );
 
         if ( descriptors == null || descriptors.Count == 0 )
             return new SquashGenerationResult.Failed( "No migrations supplied for squash." );
@@ -115,7 +113,7 @@ public sealed class IntrospectionSnapshotStrategy : ISquashStrategy
             // Topology: capture from the live cluster so the squash carries
             // the operator's actual version + FCV + deployment + concerns.
             var topology = await MongoDBTopologySignature
-                .CaptureAsync( moContext.Client, moContext.DatabaseName, cancellationToken )
+                .CaptureAsync( context.Client, context.DatabaseName, cancellationToken )
                 .ConfigureAwait( false );
 
             // Bounds (per options or descriptor range).
@@ -133,7 +131,7 @@ public sealed class IntrospectionSnapshotStrategy : ISquashStrategy
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
             // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await moContext.CaptureSnapshotAsync(
+            var captureResult = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "snapshot-B",
                     UpToVersion: upperBound,

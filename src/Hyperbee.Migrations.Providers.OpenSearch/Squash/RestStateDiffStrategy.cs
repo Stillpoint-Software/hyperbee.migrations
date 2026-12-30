@@ -49,10 +49,8 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Squash;
 /// until then, the property defaults to null and the gate is skipped.
 /// </para>
 /// </remarks>
-public sealed class RestStateDiffStrategy : ISquashStrategy
+public sealed class RestStateDiffStrategy
 {
-    public string ProviderId => OpenSearchTopologySignature.ProviderIdValue;
-
     private readonly OpenSearchSnapshotCanonicalizer _canonicalizer;
     private readonly OpenSearchDataOpClassifier _dataOpClassifier;
     private readonly ILogger<RestStateDiffStrategy> _logger;
@@ -79,14 +77,14 @@ public sealed class RestStateDiffStrategy : ISquashStrategy
     public string? MigrationSourceRoot { get; init; }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        OpenSearchSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not OpenSearchSquashGenerationContext osContext )
+        if ( context == null )
             return new SquashGenerationResult.Failed(
-                $"RestStateDiffStrategy requires OpenSearchSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`)." );
+                "RestStateDiffStrategy requires a OpenSearchSquashGenerationContext." );
 
         if ( descriptors == null || descriptors.Count == 0 )
             return new SquashGenerationResult.Failed( "No migrations supplied for squash." );
@@ -122,7 +120,7 @@ public sealed class RestStateDiffStrategy : ISquashStrategy
             // Topology capture also resolves the ISM endpoint prefix that
             // the snapshot capture delegate needs.
             var topology = await OpenSearchTopologySignature
-                .CaptureAsync( osContext.Client, cancellationToken )
+                .CaptureAsync( context.Client, cancellationToken )
                 .ConfigureAwait( false );
 
             // Bounds (per options or descriptor range).
@@ -141,7 +139,7 @@ public sealed class RestStateDiffStrategy : ISquashStrategy
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
             // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await osContext.CaptureSnapshotAsync(
+            var captureResult = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "snapshot-B",
                     UpToVersion: upperBound,

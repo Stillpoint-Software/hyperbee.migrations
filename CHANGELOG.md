@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- **A provider now implements one squash interface, `ISquashProvider`** (ADR-0033). These types are
+  removed from `Hyperbee.Migrations.Squash`, because nothing outside a provider used them:
+  `ISquashStrategy`, `ISnapshotCanonicalizer`, `ISquashVerifier`, `IDataOpClassifier`,
+  `ISquashGenerationContext`, `SquashStrategyDescriptor` and `NullSquashStrategy`.
+- **`Add{Provider}Migrations` no longer registers squash classes.** Create them with `new` if you
+  used them directly. They no longer have a `ProviderId`, and their methods take the provider's own
+  context type.
+- **Every package moves to 5.0, and the two Postgres packages to 6.0.** Upgrade them together: a 4.x
+  provider does not work with `Hyperbee.Migrations` 5.0. Squash output, the CLI and the ledger do
+  not change, so a project that only runs migrations or squashes them needs no code change.
+
 ### Changed
 
 - **OpenSearch.Aws no longer sets its own `AWSSDK.Core` version.** It takes the one that

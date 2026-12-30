@@ -1,5 +1,4 @@
 ﻿using Aerospike.Client;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 
@@ -23,9 +22,8 @@ namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 /// <see cref="AerospikeSnapshotCanonicalizer"/>.
 /// </para>
 /// </remarks>
-public sealed class AerospikeSquashGenerationContext : ISquashGenerationContext
+public sealed class AerospikeSquashGenerationContext
 {
-    public string ProviderId => AerospikeTopologySignature.ProviderIdValue;
     public string SquashName { get; }
     public long SquashVersion { get; }
 

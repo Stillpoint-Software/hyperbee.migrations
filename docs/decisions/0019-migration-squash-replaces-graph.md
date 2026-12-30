@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-04 (decided) / 2026-05-11 (accepted after all five providers shipped)
-**Related ADRs:** ADR-0003 (Provider Record Store Contract), ADR-0004 (Reflection-Based Migration Discovery), ADR-0009 (Convention-Based Record IDs), ADR-0020 (Up-Only Squashes), ADR-0021 (Migration Record Checksum), ADR-0024 (Migration Host Discovery), ADR-0025 (NullSquashStrategy as Extension Point), ADR-0026 (Deploy-Time Fleet Gate Cut)
+**Related ADRs:** ADR-0003 (Provider Record Store Contract), ADR-0004 (Reflection-Based Migration Discovery), ADR-0009 (Convention-Based Record IDs), ADR-0020 (Up-Only Squashes), ADR-0021 (Migration Record Checksum), ADR-0024 (Migration Host Discovery), ADR-0026 (Deploy-Time Fleet Gate Cut), ADR-0033 (One Squash Interface per Provider)
 
 ## Context
 
@@ -42,7 +42,7 @@ at generation time, additive at the ledger.
 3. Apply all migrations with version `< N` (the residual head); capture
    **snapshot A**.
 4. Apply migrations `[N..M]` sequentially; capture **snapshot B**.
-5. Diff A and B via the provider's `ISquashStrategy`. The diff is the
+5. Diff A and B in the provider's `ISquashProvider`. The diff is the
    delta the squash body must produce.
 6. Serialize the diff into the provider's native body shape (the
    `.statements` script form per ADR-0022, or `.sql` for Postgres).
@@ -133,40 +133,36 @@ Record-store consistency is enforced on write and read:
 containing one). This closes a checksum-bypass where a regular migration
 could be retroactively promoted to a squash.
 
-### Squash body generation (per provider -- `ISquashStrategy`)
+### Squash body generation (per provider -- `ISquashProvider`)
+
+Amended 2026-12-30 (ADR-0033): a provider implements `ISquashProvider` alone. The
+finer interfaces that stood behind it (`ISquashStrategy` and others) are gone.
 
 ```csharp
-public interface ISquashStrategy
+public interface ISquashProvider
 {
+    string ProviderId { get; }
+
     Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext ctx,
-        IReadOnlyList<MigrationDescriptor> sourceRange,
-        SquashGenerationOptions options,
-        CancellationToken ct);
-}
+        SquashRequest context,
+        CancellationToken cancellationToken );
 
-public abstract record SquashGenerationResult
-{
-    public sealed record Generated(
-        string ResourceContent,
-        IReadOnlyList<long> Replaces,
-        IReadOnlyDictionary<string, string> Diagnostics) : SquashGenerationResult;
-
-    public sealed record Failed(string Detail, Exception? Cause) : SquashGenerationResult;
+    // plus the source scan and the fleet version probe
 }
 ```
+
+`SquashGenerationResult` is either `Generated` or `Failed`.
 
 All five providers ship a real strategy in v1 -- Postgres
 `PgDumpSnapshotStrategy`, Aerospike `InfoSnapshotStrategy`, MongoDB
 `IntrospectionSnapshotStrategy`, OpenSearch `RestStateDiffStrategy`,
 Couchbase `HybridStrategy`. Shipping all five together (rather than
 Postgres-first with NoSQL deferred) is deliberate: validating the
-`ISquashStrategy` abstraction against one provider proves that
+squash abstraction against one provider proves that
 implementation, not the abstraction; a shape gap would otherwise surface
 only after the v1 API was locked. Hand-authoring is not a fallback for
-any provider. `NullSquashStrategy` is retained as a public extension
-point for third-party providers (ADR-0025), not as a first-party path,
-which is why `SquashGenerationResult` has no `Unsupported` variant.
+any provider, which is why `SquashGenerationResult` has no `Unsupported`
+variant.
 
 SQLite, added later, ships `SchemaSnapshotStrategy` under the same rule: no
 provider is released without codegen. Its engine runs in process, so its

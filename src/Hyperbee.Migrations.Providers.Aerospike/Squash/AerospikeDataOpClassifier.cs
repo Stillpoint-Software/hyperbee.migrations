@@ -4,7 +4,7 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 
 /// <summary>
-/// Aerospike-flavored <see cref="IDataOpClassifier"/>. Classifies a single
+/// Aerospike data-op classifier. Classifies a single
 /// statement or call-site string as a data op, structural op, or unclassified
 /// (default-deny per ADR-0019 A8).
 /// </summary>
@@ -36,7 +36,7 @@ namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 /// <see cref="DataOpClassification.EmissionHint"/>.
 /// </para>
 /// </remarks>
-public sealed class AerospikeDataOpClassifier : IDataOpClassifier
+public sealed class AerospikeDataOpClassifier
 {
     private const RegexOptions Opts = RegexOptions.IgnoreCase | RegexOptions.Compiled;
 

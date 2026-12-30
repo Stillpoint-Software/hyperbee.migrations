@@ -19,10 +19,8 @@ namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
 /// started with is reported as a diagnostic.
 /// </para>
 /// </remarks>
-public sealed class SchemaSnapshotStrategy : ISquashStrategy
+public sealed class SchemaSnapshotStrategy
 {
-    public string ProviderId => SqliteTopologySignature.ProviderIdValue;
-
     private readonly SqliteSnapshotCanonicalizer _canonicalizer;
     private readonly SqliteDataOpClassifier _dataOpClassifier;
 
@@ -35,14 +33,14 @@ public sealed class SchemaSnapshotStrategy : ISquashStrategy
     }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        SqliteSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not SqliteSquashGenerationContext sqliteContext )
+        if ( context == null )
             return new SquashGenerationResult.Failed(
-                $"SchemaSnapshotStrategy requires SqliteSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`)." );
+                "SchemaSnapshotStrategy requires a SqliteSquashGenerationContext." );
 
         if ( descriptors == null || descriptors.Count == 0 )
             return new SquashGenerationResult.Failed( "No migrations supplied for squash." );
@@ -62,13 +60,13 @@ public sealed class SchemaSnapshotStrategy : ISquashStrategy
                 return new SquashGenerationResult.Failed( $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
             SqliteTopologySignature topology;
-            await using ( var connection = await sqliteContext.ConnectionFactory.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false ) )
+            await using ( var connection = await context.ConnectionFactory.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false ) )
                 topology = await SqliteTopologySignature.CaptureAsync( connection, cancellationToken ).ConfigureAwait( false );
 
-            var before = await sqliteContext.CaptureSnapshotAsync(
+            var before = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest( "snapshot-A", replaces[0] - 1 ), cancellationToken ).ConfigureAwait( false );
 
-            var after = await sqliteContext.CaptureSnapshotAsync(
+            var after = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest( "snapshot-B", replaces[^1] ), cancellationToken ).ConfigureAwait( false );
 
             string canonicalized;

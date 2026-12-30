@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 
@@ -78,10 +77,8 @@ namespace Hyperbee.Migrations.Providers.MongoDB.Squash;
 /// semantically.
 /// </para>
 /// </remarks>
-public sealed class MongoDBSnapshotCanonicalizer : ISnapshotCanonicalizer
+public sealed class MongoDBSnapshotCanonicalizer
 {
-    public string ProviderId => MongoDBTopologySignature.ProviderIdValue;
-
     // Ephemerals stripped at every nesting level inside any JSON body.
     // Per the docstring above; matched by simple-name regardless of JSON path.
     internal static readonly ReadOnlyIdSet Ephemerals = new HashSet<string>( StringComparer.Ordinal )

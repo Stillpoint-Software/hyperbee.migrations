@@ -314,13 +314,11 @@ public class PostgresSquashEndToEndTests
     private static MigrationDescriptor DescriptorFor<T>() where T : Migration =>
         new( typeof( T ), typeof( T ).GetCustomAttributes( typeof( MigrationAttribute ), false ).Cast<MigrationAttribute>().Single(), Array.Empty<long>() );
 
-    private sealed class PgDumpSnapshotStrategyTestable : ISquashStrategy
+    private sealed class PgDumpSnapshotStrategyTestable
     {
         private readonly PostgresSnapshotCanonicalizer _canonicalizer;
         private readonly PostgresDataOpClassifier _dataOpClassifier;
         private readonly PostgresTopologySignature _topology;
-
-        public string ProviderId => PostgresTopologySignature.ProviderIdValue;
 
         public PgDumpSnapshotStrategyTestable(
             PostgresSnapshotCanonicalizer canonicalizer,
@@ -333,15 +331,13 @@ public class PostgresSquashEndToEndTests
         }
 
         public async Task<SquashGenerationResult> GenerateAsync(
-            ISquashGenerationContext context,
+            PostgresSquashGenerationContext context,
             IReadOnlyList<MigrationDescriptor> descriptors,
             SquashGenerationOptions options,
             CancellationToken cancellationToken = default )
         {
             // Mirrors PgDumpSnapshotStrategy but uses a pre-captured topology so we
             // don't need a live Postgres connection in unit tests.
-            var pgContext = (PostgresSquashGenerationContext) context;
-
             var lowerBound = options?.LowerBound ?? descriptors.Min( d => d.Attribute.Version );
             var upperBound = options?.UpperBound ?? descriptors.Max( d => d.Attribute.Version );
 
@@ -351,7 +347,7 @@ public class PostgresSquashEndToEndTests
                 .OrderBy( v => v )
                 .ToArray();
 
-            var capture = await pgContext.CaptureSnapshotAsync(
+            var capture = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest( "snapshot-B", upperBound, _topology ),
                 cancellationToken );
 

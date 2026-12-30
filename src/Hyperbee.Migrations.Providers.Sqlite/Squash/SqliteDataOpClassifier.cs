@@ -4,7 +4,7 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
 
 /// <summary>
-/// SQLite-flavored <see cref="IDataOpClassifier"/>. Classifies a statement as a data op,
+/// SQLite data-op classifier. Classifies a statement as a data op,
 /// a structural op, or unclassified (default-deny per ADR-0019 A8), and names the calls in
 /// it that return something different on every run.
 /// </summary>
@@ -14,7 +14,7 @@ namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
 /// <c>CURRENT_TIME</c>, and a date function given the string <c>'now'</c> or, equally, no
 /// time value at all.
 /// </remarks>
-public sealed class SqliteDataOpClassifier : IDataOpClassifier
+public sealed class SqliteDataOpClassifier
 {
     private const RegexOptions Opts = RegexOptions.IgnoreCase | RegexOptions.Compiled;
 

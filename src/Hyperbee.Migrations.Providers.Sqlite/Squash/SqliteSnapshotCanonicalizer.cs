@@ -1,11 +1,10 @@
 ﻿using System.Text;
 using System.Text.RegularExpressions;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
 
 /// <summary>
-/// SQLite-flavored <see cref="ISnapshotCanonicalizer"/>. Puts a schema script into one
+/// SQLite snapshot canonicalizer. Puts a schema script into one
 /// byte form, so that the same schema always produces the same squash (per ADR-0019).
 /// </summary>
 /// <remarks>
@@ -14,10 +13,8 @@ namespace Hyperbee.Migrations.Providers.Sqlite.Squash;
 /// normalized. Quoted text is never touched: whitespace inside
 /// <c>DEFAULT 'two  spaces'</c> is data.
 /// </remarks>
-public sealed class SqliteSnapshotCanonicalizer : ISnapshotCanonicalizer
+public sealed class SqliteSnapshotCanonicalizer
 {
-    public string ProviderId => SqliteTopologySignature.ProviderIdValue;
-
     private static readonly Regex TrailingSpaces = new( @"[ \t]+(?=\n)", RegexOptions.Compiled );
     private static readonly Regex BlankLineRun = new( @"\n{3,}", RegexOptions.Compiled );
 

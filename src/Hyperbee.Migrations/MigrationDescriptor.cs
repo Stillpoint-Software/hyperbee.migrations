@@ -4,8 +4,8 @@
 /// Lightweight projection of a discovered migration: its <see cref="Type"/>,
 /// its <see cref="MigrationAttribute"/>, and the resolved set of versions it
 /// replaces (per ADR-0019). The runner builds these during discovery (Phase 2)
-/// and passes them to squash strategies via
-/// <c>ISquashStrategy.GenerateAsync</c>.
+/// and passes them to squash providers via
+/// <c>ISquashProvider.GenerateAsync</c>.
 /// </summary>
 /// <remarks>
 /// <para>

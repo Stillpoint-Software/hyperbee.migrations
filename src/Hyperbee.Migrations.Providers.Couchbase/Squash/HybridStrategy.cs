@@ -50,10 +50,8 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 /// when the property is null, the gate is skipped.
 /// </para>
 /// </remarks>
-public sealed class HybridStrategy : ISquashStrategy
+public sealed class HybridStrategy
 {
-    public string ProviderId => CouchbaseTopologySignature.ProviderIdValue;
-
     private readonly CouchbaseSnapshotCanonicalizer _canonicalizer;
     private readonly CouchbaseDataOpClassifier _dataOpClassifier;
     private readonly ILogger<HybridStrategy> _logger;
@@ -80,14 +78,14 @@ public sealed class HybridStrategy : ISquashStrategy
     public string MigrationSourceRoot { get; init; }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        CouchbaseSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not CouchbaseSquashGenerationContext cbContext )
+        if ( context == null )
             return new SquashGenerationResult.Failed(
-                $"HybridStrategy requires CouchbaseSquashGenerationContext (received `{context?.GetType().Name ?? "<null>"}`)." );
+                "HybridStrategy requires a CouchbaseSquashGenerationContext." );
 
         if ( descriptors == null || descriptors.Count == 0 )
             return new SquashGenerationResult.Failed( "No migrations supplied for squash." );
@@ -120,7 +118,7 @@ public sealed class HybridStrategy : ISquashStrategy
             // the operator's actual version + edition + services + bucket
             // settings.
             var topology = await CouchbaseTopologySignature
-                .CaptureAsync( cbContext.RestApi, cbContext.BucketName, cancellationToken )
+                .CaptureAsync( context.RestApi, context.BucketName, cancellationToken )
                 .ConfigureAwait( false );
 
             // Bounds (per options or descriptor range).
@@ -138,7 +136,7 @@ public sealed class HybridStrategy : ISquashStrategy
                     $"No migrations in version range [{lowerBound}..{upperBound}]." );
 
             // Capture snapshot B: apply through the squash's upper bound.
-            var captureResult = await cbContext.CaptureSnapshotAsync(
+            var captureResult = await context.CaptureSnapshotAsync(
                 new SnapshotCaptureRequest(
                     Label: "snapshot-B",
                     UpToVersion: upperBound,
