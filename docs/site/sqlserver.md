@@ -1,8 +1,10 @@
 ---
 layout: default
 title: SQL Server Provider
+nav_label: SQL Server
 description: "Set up the SQL Server and Azure SQL provider: connection registration, options, embedded SQL files with GO batches, transactions, and locking."
-nav_order: 14
+section: Providers
+nav_order: 5
 ---
 
 # SQL Server Provider

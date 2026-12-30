@@ -60,19 +60,15 @@ The first run creates the `users` table and records version 1000. The next run f
 Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, Postgres, and SQL Server packages have a `net8.0` build
 instead of `netstandard2.1`. MIT licensed. [Read the documentation](https://stillpoint-software.github.io/hyperbee.migrations/).
 
-## When to use it
+## Why Hyperbee.Migrations
 
-**Use Hyperbee.Migrations when:**
-
-- You use a database that most .NET migration tools don't cover: Aerospike, Couchbase, MongoDB, or OpenSearch.
-- One application owns several databases and you want one way to migrate all of them.
-- You want migrations with constructor injection, so a migration can use your own services.
-- Several instances start at the same time and only one may run the migrations.
-
-**Use something else when:**
-
-- **You use EF Core and want migrations generated from your model.** Use [EF Core migrations](https://learn.microsoft.com/ef/core/managing-schemas/migrations/). Hyperbee.Migrations does not generate schema changes.
-- **You use MySQL or Oracle.** There is no provider for them. [FluentMigrator](https://github.com/fluentmigrator/fluentmigrator) and [DbUp](https://github.com/DbUp/DbUp) cover more relational databases.
+- **First-class NoSQL support.** Aerospike, Couchbase, MongoDB, and OpenSearch each have a script language for what that database needs, such as secondary indexes, scopes, index templates, and alias swaps. PostgreSQL, SQL Server, and SQLite run plain SQL.
+- **Resource migrations.** Keep a change in a script file and seed documents from JSON. The files are reviewed like code and ship inside your assembly.
+- **Squash.** Replace a long history with one migration that the squash tool builds from a temporary database.
+- **Continuous migrations.** Run a migration on a cron schedule, or keep one going until its work is done.
+- **Constructor injection.** A migration can use your own services, database clients, and loggers.
+- **A lock in the database.** When several instances start together, only one runs the migrations.
+- **Several databases in one application.** Each provider has its own runner, ledger, and lock.
 
 ## Supported providers
 

@@ -3,7 +3,8 @@ layout: default
 title: OpenSearch FAQ - Template Propagation
 description: "Why a changed OpenSearch template, mapping, setting, or analyzer does not affect existing data, and how to migrate the index."
 parent: OpenSearch Provider
-nav_order: 1
+nav_label: Template propagation FAQ
+nav_order: 5
 ---
 
 # Template Propagation FAQ - OpenSearch

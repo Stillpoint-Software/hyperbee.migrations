@@ -90,6 +90,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The OpenSearch fleet check read an index that is not the default ledger.** Its default is now
   `.migrations`.
 - **OpenSearch script files did not wait for new indices** when `WaitMode` is `PerMigration`.
+- **The migration runner could not read a generated Aerospike squash,** for the same reason. It is now
+  a `.pql` file of `CREATE INDEX` statements for every namespace, which holds only what the range adds,
+  and the command checks it on a new cluster before it writes a file. Generate again any Aerospike
+  squash that you have not deployed yet.
+- **The Aerospike fleet check never found an applied migration,** so every environment looked empty. It
+  now reads the version from the ledger record, and fails when the ledger's namespace does not exist.
 - **The .NET 10 squash command failed with `MissingMethodException`** when the migration project loaded
   a newer `System.Text.Encodings.Web` than the tool, for example through console logging.
 
