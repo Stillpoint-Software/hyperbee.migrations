@@ -276,7 +276,7 @@ The resource runner discovers documents by walking the `<namespace>/<set>` path 
 
 ## Locking semantics
 
-The provider uses a single Aerospike record as a distributed lock. Acquisition uses a generation-aware put so two runners cannot both claim the lock; the holder's heartbeat refreshes the record TTL until its migrations finish, however long they take. If the runner dies, the record expires after `LockExpireInterval`.
+The provider uses a single Aerospike record as a distributed lock. Acquisition is a create-only put, so two runners cannot both claim the lock. The record names its owner, so a runner that lost its lock can neither renew nor delete the lock of the runner that replaced it. The holder's heartbeat refreshes the record TTL until its migrations finish, however long they take. If the runner dies, the record expires after `LockExpireInterval`.
 
 ## Squash support
 
