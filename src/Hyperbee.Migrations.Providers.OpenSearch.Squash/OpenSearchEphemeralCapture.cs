@@ -1,4 +1,4 @@
-﻿using Hyperbee.Migrations.Providers.OpenSearch.Squash;
+﻿using Hyperbee.Migrations.Providers.OpenSearch.Resources;
 using Hyperbee.Migrations.Squash;
 using OpenSearch.Client;
 
@@ -23,8 +23,26 @@ public sealed class OpenSearchEphemeralCapture : IAsyncDisposable
         _provisioner = provisioner ?? new OpenSearchEphemeralProvisioner();
     }
 
-    public async Task<SnapshotCaptureResult> CaptureAsync(
+    /// <summary>Applies the migrations through a version and reads the structure.</summary>
+    public Task<SnapshotCaptureResult> CaptureAsync(
         SnapshotCaptureRequest request,
+        string image,
+        CancellationToken cancellationToken ) =>
+        BuildAsync( request.UpToVersion, script: null, image, cancellationToken );
+
+    /// <summary>
+    /// Applies the migrations before the squashed range, then the generated squash, which is what
+    /// a new cluster does, and reads the structure.
+    /// </summary>
+    public Task<SnapshotCaptureResult> CaptureFromGeneratedAsync(
+        SquashGenerationResult.Generated generated,
+        string image,
+        CancellationToken cancellationToken ) =>
+        BuildAsync( generated.Replaces[0] - 1, generated.Content, image, cancellationToken );
+
+    private async Task<SnapshotCaptureResult> BuildAsync(
+        long upToVersion,
+        string script,
         string image,
         CancellationToken cancellationToken )
     {
@@ -43,18 +61,17 @@ public sealed class OpenSearchEphemeralCapture : IAsyncDisposable
                 "(or a derived type) so the snapshot pipeline can resolve the endpoint URI." );
         }
 
-        await _applyMigrations( osFixture.Endpoint, request.UpToVersion, cancellationToken )
+        await _applyMigrations( osFixture.Endpoint, upToVersion, cancellationToken )
             .ConfigureAwait( false );
 
-        var settings = new ConnectionSettings( osFixture.Endpoint )
-            .DefaultIndex( "migrations" )
-            .ThrowExceptions();
-        var client = new OpenSearchClient( settings );
-        const string ismPathPrefix = "_plugins/_ism";
-        var blob = await OpenSearchSnapshotCapture.CaptureAsync( client, ismPathPrefix, cancellationToken )
-            .ConfigureAwait( false );
+        var client = new OpenSearchClient( new ConnectionSettings( osFixture.Endpoint )
+            .DefaultIndex( OpenSearchMigrationOptions.DefaultLedgerIndex ) );
 
-        return new SnapshotCaptureResult( blob );
+        if ( script != null )
+            await OpenSearchStatementExecutor.RunScriptAsync( client, script, cancellationToken ).ConfigureAwait( false );
+
+        return new SnapshotCaptureResult(
+            await OpenSearchSnapshotCapture.CaptureAsync( client, "_plugins/_ism", cancellationToken ).ConfigureAwait( false ) );
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

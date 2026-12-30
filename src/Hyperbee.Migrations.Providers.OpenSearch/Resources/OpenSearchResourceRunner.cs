@@ -91,126 +91,19 @@ public class OpenSearchResourceRunner<TMigration> where TMigration : Migration
 
     /// <summary>
     /// Runs statements parsed from a script-form resource (per ADR-0022).
-    /// Per ADR-0022 + Phase 4 follow-up: an optional <c>BODIES { ... }</c>
-    /// header at the top of the script lifts named body references into a
-    /// script-form-compatible map. Inline brace-balanced
-    /// <c>WITH BODY { ... }</c> bodies are also supported (handled in the
-    /// parser — captured as <see cref="Internal.Ast.BodyInline"/>).
     /// </summary>
-    public async Task RunStatementsFromScriptAsync( string script, CancellationToken cancellationToken = default )
+    public Task RunStatementsFromScriptAsync( string script, CancellationToken cancellationToken = default ) =>
+        OpenSearchStatementExecutor.RunScriptAsync( _parser, _dispatcher, script, LoadBodyFromResource, NewContext( null, cancellationToken ) );
+
+    private StatementContext NewContext( JsonNode? body, CancellationToken cancellationToken ) => new()
     {
-        // Pre-pass: extract BODIES header (named entries — paths or inline JSON).
-        var headerResult = Internal.Grammar.BodiesHeaderExtractor.Extract( script );
-
-        // Second pre-pass: lift inline `WITH BODY { ... }` literals into
-        // synthetic BODIES entries, replacing them with `WITH BODY $synthetic_N`
-        // refs so the existing Parlot grammar parses unchanged.
-        var inlineResult = Internal.Grammar.InlineBodyExtractor.Extract( headerResult.RemainingScript );
-
-        // Merge: header bodies + synthetic inline bodies. Synthetic names are
-        // prefixed `synthetic_inline_` so they can't collide with author names.
-        var mergedBodies = new Dictionary<string, Internal.Grammar.BodiesHeaderExtractor.BodiesEntry>(
-            headerResult.Bodies, StringComparer.OrdinalIgnoreCase );
-        foreach ( var (name, entry) in inlineResult.SyntheticBodies )
-            mergedBodies[name] = entry;
-
-        var statements = _parser.ParseScript( inlineResult.RewrittenScript ).ToList();
-
-        for ( var i = 0; i < statements.Count; i++ )
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var ast = statements[i];
-            var resolvedBody = ResolveBodyForScript( ast, statementIndex: i, mergedBodies );
-
-            var context = new StatementContext
-            {
-                Client = _client,
-                Options = _options,
-                TimeProvider = _timeProvider,
-                Logger = _logger,
-                ResolvedBody = resolvedBody,
-                CancellationToken = cancellationToken
-            };
-
-            _logger.LogInformation( "Dispatching statement {idx}: {verb}", i, ast.Verb );
-
-            var result = await _dispatcher.DispatchAsync( ast, context ).ConfigureAwait( false );
-
-            if ( !result.IsSuccess )
-            {
-                throw new MigrationException(
-                    $"OpenSearch script statement {i} (`{ast.Verb}`) failed: {result.Detail ?? "unknown failure"}",
-                    result.Exception ?? new InvalidOperationException( result.Detail ?? "unknown failure" ) );
-            }
-
-            _logger.LogInformation( "Statement {idx} {outcome}: {detail}",
-                i, result.Outcome, result.Detail ?? "(no detail)" );
-        }
-    }
-
-    // Script-form body resolver. Three body-source shapes are supported:
-    //   Form 1: `WITH BODY @path` -> embedded resource file
-    //   Form 2/3: `WITH BODY $name` -> looked up in BODIES header dictionary
-    //             (entries are either @path file refs or inline JSON objects)
-    //   Form 4 (new): `WITH BODY { ... }` -> inline JSON literal captured at
-    //                  parse time; used directly without any file load.
-    private JsonNode? ResolveBodyForScript(
-        Internal.Ast.StatementAst ast,
-        int statementIndex,
-        IReadOnlyDictionary<string, Internal.Grammar.BodiesHeaderExtractor.BodiesEntry> bodies )
-    {
-        var source = ExtractBodySource( ast );
-        if ( source is null )
-            return null;
-
-        var label = $"statements[{statementIndex}]";
-        return source switch
-        {
-            BodyFileRef fileRef => LoadBodyFromResource( fileRef.Path, label ),
-            BodyInline inline => ParseInline( inline.Json, label ),
-            BodyRef nameRef => ResolveFromBodiesHeader( bodies, nameRef.Name, label ),
-            _ => throw new InvalidOperationException(
-                $"{label}: unsupported BodySource type `{source.GetType().Name}`." )
-        };
-    }
-
-    private static JsonNode? ParseInline( string json, string label )
-    {
-        try
-        {
-            return JsonNode.Parse( json )
-                ?? throw new InvalidOperationException(
-                    $"{label}: inline `WITH BODY {{ ... }}` is empty JSON." );
-        }
-        catch ( System.Text.Json.JsonException ex )
-        {
-            throw new InvalidOperationException(
-                $"{label}: inline `WITH BODY {{ ... }}` is not valid JSON: {ex.Message}", ex );
-        }
-    }
-
-    private JsonNode? ResolveFromBodiesHeader(
-        IReadOnlyDictionary<string, Internal.Grammar.BodiesHeaderExtractor.BodiesEntry> bodies,
-        string name,
-        string label )
-    {
-        if ( !bodies.TryGetValue( name, out var entry ) )
-        {
-            throw new InvalidOperationException(
-                $"{label}: `WITH BODY ${name}` not found in the script's `BODIES {{ ... }}` header. " +
-                $"Either add `{name}: @path/to/file.json` (or an inline `{name}: {{ ... }}`) to the BODIES " +
-                $"header, switch to `WITH BODY @path` directly, or keep this migration in `.statements.json` form." );
-        }
-
-        return entry switch
-        {
-            Internal.Grammar.BodiesHeaderExtractor.BodiesPathEntry p => LoadBodyFromResource( p.Path, $"{label} bodies.{name}" ),
-            Internal.Grammar.BodiesHeaderExtractor.BodiesInlineEntry i => ParseInline( i.Json, $"{label} bodies.{name}" ),
-            _ => throw new InvalidOperationException(
-                $"{label}: unsupported BODIES entry type `{entry.GetType().Name}`." )
-        };
-    }
+        Client = _client,
+        Options = _options,
+        TimeProvider = _timeProvider,
+        Logger = _logger,
+        ResolvedBody = body,
+        CancellationToken = cancellationToken
+    };
 
     /// <summary>
     /// Parses and dispatches statements from a JSON string. Public for
@@ -374,32 +267,14 @@ public class OpenSearchResourceRunner<TMigration> where TMigration : Migration
     /// </summary>
     public async Task RollbackStatementsFromScriptAsync( string script, string recordId, CancellationToken cancellationToken = default )
     {
-        var headerResult = Internal.Grammar.BodiesHeaderExtractor.Extract( script );
-        var inlineResult = Internal.Grammar.InlineBodyExtractor.Extract( headerResult.RemainingScript );
+        var i = -1;
 
-        var mergedBodies = new Dictionary<string, Internal.Grammar.BodiesHeaderExtractor.BodiesEntry>(
-            headerResult.Bodies, StringComparer.OrdinalIgnoreCase );
-        foreach ( var (name, entry) in inlineResult.SyntheticBodies )
-            mergedBodies[name] = entry;
-
-        var statements = _parser.ParseScript( inlineResult.RewrittenScript ).ToList();
-
-        for ( var i = 0; i < statements.Count; i++ )
+        foreach ( var (ast, resolvedBody) in OpenSearchStatementExecutor.ReadScript( _parser, script, LoadBodyFromResource ) )
         {
+            i++;
             cancellationToken.ThrowIfCancellationRequested();
 
-            var ast = statements[i];
-            var resolvedBody = ResolveBodyForScript( ast, statementIndex: i, mergedBodies );
-
-            var context = new StatementContext
-            {
-                Client = _client,
-                Options = _options,
-                TimeProvider = _timeProvider,
-                Logger = _logger,
-                ResolvedBody = resolvedBody,
-                CancellationToken = cancellationToken
-            };
+            var context = NewContext( resolvedBody, cancellationToken );
 
             _logger.LogInformation( "Rollback dispatch (script, written order) {idx}: {verb}", i, ast.Verb );
 
@@ -676,7 +551,7 @@ public class OpenSearchResourceRunner<TMigration> where TMigration : Migration
 
     private JsonNode? ResolveBody( Internal.Ast.StatementAst ast, JsonObject entry, int statementIndex, string? contextLabel )
     {
-        var source = ExtractBodySource( ast );
+        var source = OpenSearchStatementExecutor.GetBodySource( ast );
         if ( source is null )
             return null;
 
@@ -801,23 +676,6 @@ public class OpenSearchResourceRunner<TMigration> where TMigration : Migration
         if ( string.IsNullOrEmpty( segment ) )
             return "_";
         return segment;
-    }
-
-    private static BodySource? ExtractBodySource( Internal.Ast.StatementAst ast )
-    {
-        // Cast through the known body-bearing AST shapes. Each verb that
-        // supports `WITH BODY` carries a BodySource on its record type.
-        return ast switch
-        {
-            Internal.Ast.CreateIndexAst c => c.Body,
-            Internal.Ast.ReindexAst r => r.Body,
-            Internal.Ast.UpdateMappingAst um => um.Body,
-            Internal.Ast.UpdateSettingsAst us => us.Body,
-            Internal.Ast.CreateTemplateAst ct => ct.Body,
-            Internal.Ast.CreateComponentAst cc => cc.Body,
-            Internal.Ast.CreatePolicyAst cp => cp.Body,
-            _ => null
-        };
     }
 
     // R-20 — bulk-load helper. Wraps BulkAllObservable with the

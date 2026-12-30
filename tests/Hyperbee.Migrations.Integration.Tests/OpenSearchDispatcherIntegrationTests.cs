@@ -137,6 +137,34 @@ public class OpenSearchDispatcherIntegrationTests
         Assert.AreEqual( StatementOutcome.Skipped, result.Outcome );
     }
 
+    // --- CREATE PIPELINE / DROP PIPELINE ---
+
+    [TestMethod]
+    [TestCategory( "OpenSearch" )]
+    public async Task Pipeline_IsCreatedReplacedAndDropped()
+    {
+        var name = MakeIndexName( "pipeline" );
+        var path = $"_ingest/pipeline/{name}";
+
+        Task<StatementResult> Run( string statement, string? body = null ) =>
+            _dispatcher.DispatchAsync( _parser.Parse( statement ), MakeContext( body == null ? null : JsonNode.Parse( body ) ) );
+
+        async Task<StringResponse> Get() =>
+            await OpenSearchTestContainer.LowLevelClient.DoRequestAsync<StringResponse>( OpenSearch.Net.HttpMethod.GET, path, default );
+
+        foreach ( var description in new[] { "first", "second" } )
+        {
+            var created = await Run( $"CREATE PIPELINE {name} WITH BODY $body", $$"""{ "description": "{{description}}", "processors": [] }""" );
+            Assert.AreEqual( StatementOutcome.Executed, created.Outcome, created.Detail );
+            StringAssert.Contains( (await Get()).Body, description );
+        }
+
+        Assert.AreEqual( StatementOutcome.Executed, (await Run( $"DROP PIPELINE {name}" )).Outcome );
+        Assert.AreEqual( 404, (await Get()).HttpStatusCode );
+
+        Assert.AreEqual( StatementOutcome.Skipped, (await Run( $"DROP PIPELINE {name} IF EXISTS" )).Outcome );
+    }
+
     // --- UPDATE MAPPING ---
 
     [TestMethod]

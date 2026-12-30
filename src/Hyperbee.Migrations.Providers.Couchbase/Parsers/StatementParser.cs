@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using Couchbase.Management.Buckets;
 using Hyperbee.Migrations.Resources;
 using Parlot;
@@ -38,6 +39,10 @@ public class StatementParser
     // It is intended for reading statements from statements.json resource files.
 
     private static readonly Parser<StatementItem> ParlotParser = BuildParser();
+
+    private static readonly Regex BucketOptions = new(
+        @"\sWITH\s*(?<json>\{.*\})\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled );
 
     private static Parser<StatementItem> BuildParser()
     {
@@ -129,7 +134,8 @@ public class StatementParser
 
         var bucketReplicas = replicas.SkipAnd( Terms.Integer() );
 
-        // CREATE BUCKET keyspace [TYPE ...] [RAMQUOTA ...] [FLUSH ENABLED] [REPLICAS ...]
+        // CREATE BUCKET keyspace [TYPE ...] [RAMQUOTA ...] [FLUSH ENABLED] [REPLICAS ...] [WITH {...}]
+        // ParseStatement reads the WITH clause.
 
         var createBucket = create
             .SkipAnd( bucket )
@@ -314,6 +320,9 @@ public class StatementParser
         {
             throw new NotSupportedException( $"Unknown statement or syntax error. `{statement}`" );
         }
+
+        if ( result.StatementType == StatementType.CreateBucket && BucketOptions.Match( statement ) is { Success: true } options )
+            CouchbaseBucketSettings.Apply( options.Groups["json"].Value, result.BucketSettings );
 
         return result with { Statement = statement };
     }
