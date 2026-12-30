@@ -187,8 +187,7 @@ choices are specific to it:
   as an environment with nothing applied.
 
 Cassandra, added later, follows the same rule, for ScyllaDB too. It implements
-`ISquashProvider`, which is all the CLI uses, and not the five interfaces behind it, which
-nothing outside a provider calls. These choices are specific to it:
+`ISquashProvider`, the one interface of a provider (ADR-0033). These choices are specific to it:
 
 - The body is the A->B delta of what `DESCRIBE SCHEMA` returns. Changes that Cassandra cannot
   make in place are refused.

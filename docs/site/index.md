@@ -6,7 +6,7 @@ nav_order: 1
 tableOfContents: false
 hero:
   title: Database migrations for .NET
-  tagline: Versioned, journaled migrations for PostgreSQL, SQLite, Cassandra, MongoDB, Couchbase, Aerospike, and OpenSearch.
+  tagline: One way to version, script, schedule, and squash changes, for NoSQL and SQL databases.
   image:
     alt: Hyperbee logo
     light: ../starlight/src/assets/hyperbee-light.svg
@@ -20,6 +20,49 @@ hero:
       icon: external
       variant: minimal
 ---
+
+## Why Hyperbee Migrations
+
+<div class="hb-cards">
+<div>
+
+### NoSQL is a first-class citizen
+
+Aerospike, Couchbase, MongoDB, and OpenSearch each have their own script language for indexes, collections, templates, and more. PostgreSQL and SQLite run plain SQL, and Cassandra runs plain CQL.
+
+[See the providers](providers.html)
+
+</div>
+<div>
+
+### Migrations as scripts and data
+
+Keep a change in a SQL, SQL++, or statement file, and seed documents from JSON. The files are reviewed like code and compiled into your assembly, so there is nothing extra to deploy.
+
+[Resource migrations](resource-migrations.html)
+
+</div>
+<div>
+
+### Squash a long history
+
+Replace years of old migrations with one. The squash tool builds it for you from a temporary database, and environments that already ran the originals just record it.
+
+[Squashing migrations](squashing-migrations.html)
+
+</div>
+<div>
+
+### Work that repeats
+
+Run a migration on a cron schedule, or keep one going until its work is done. It uses the same runner, ledger, and lock as every other migration.
+
+[Continuous migrations](continuous-migrations.html)
+
+</div>
+</div>
+
+## A complete example
 
 ```bash
 dotnet add package Hyperbee.Migrations.Providers.Sqlite
@@ -70,22 +113,83 @@ CREATE TABLE users
 
 The first run creates the `users` table and records version 1000. The next run finds the record and does nothing.
 
-Hyperbee Migrations is a database migration framework for .NET. It gives your team a
-structured, version-controlled way to evolve database schemas and data across every
-environment, from local dev boxes to production clusters. You describe changes in C# classes
-or embedded resource files, which are discovered, ordered, and run automatically.
+## Choose your database
 
-## Key Features
+The migration classes are the same everywhere. Each provider has its own guide and reference. To see how they differ, [compare the providers](providers.html).
 
-- Supports **Aerospike**, **Cassandra**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
-- Code migrations with full dependency injection
-- Resource migrations with embedded SQL, N1QL, AQL, MongoDB commands, and OpenSearch DDL
-- Document seeding from JSON files
-- Distributed locking to prevent concurrent migrations
-- Profile-based environment scoping
-- Migrations that run on a cron schedule
-- Migration journaling and record tracking
-- Standalone runners with Docker support
+<div class="hb-cards">
+<div>
+
+### Aerospike
+
+Creates secondary indexes with short AQL-style scripts and loads records from JSON files.
+
+[Overview](aerospike.html) · [Resources](aerospike/resource-migrations.html) · [Statements](aerospike/statements.html) · [Squash](aerospike/squash.html) · [Reference](aerospike/reference.html)
+
+</div>
+<div>
+
+### Cassandra
+
+Runs plain CQL files on Apache Cassandra and ScyllaDB.
+
+[Overview](cassandra.html)
+
+</div>
+<div>
+
+### Couchbase
+
+Creates buckets, scopes, collections, and indexes with SQL++ scripts, and loads documents from JSON files.
+
+[Overview](couchbase.html) · [Resources](couchbase/resource-migrations.html) · [Statements](couchbase/statements.html) · [Squash](couchbase/squash.html) · [Reference](couchbase/reference.html)
+
+</div>
+<div>
+
+### MongoDB
+
+Creates collections and indexes from short scripts, and loads documents from JSON files.
+
+[Overview](mongodb.html) · [Resources](mongodb/resource-migrations.html) · [Statements](mongodb/statements.html) · [Squash](mongodb/squash.html) · [Reference](mongodb/reference.html)
+
+</div>
+<div>
+
+### OpenSearch
+
+Manages indices, mappings, templates, aliases, and ISM policies, including on AWS.
+
+[Overview](opensearch.html) · [Resources](opensearch/resource-migrations.html) · [Statements](opensearch/statements.html) · [Squash](opensearch/squash.html) · [Reference](opensearch/reference.html)
+
+</div>
+<div>
+
+### PostgreSQL
+
+Runs plain SQL files. If a script fails, the database is rolled back to where it was.
+
+[Overview](postgresql.html) · [Resources](postgresql/resource-migrations.html) · [Squash](postgresql/squash.html) · [Reference](postgresql/reference.html)
+
+</div>
+<div>
+
+### SQLite
+
+Runs plain SQL files on a database file. No server or container is needed.
+
+[Overview](sqlite.html) · [Resources](sqlite/resource-migrations.html) · [Squash](sqlite/squash.html) · [Reference](sqlite/reference.html)
+
+</div>
+</div>
+
+## Also included
+
+- **Dependency injection:** a migration can use your own services, database clients, and loggers.
+- **A lock in the database:** when several instances start together, only one runs the migrations.
+- **Profiles:** run a migration only in the environments that you choose.
+- **Standalone runners:** migrate from a pipeline or a container instead of at startup.
+- **Several databases in one application:** each provider has its own runner, ledger, and lock.
 
 ## A C# migration
 
@@ -112,27 +216,14 @@ they only run once.
 
 ## Documentation Guide
 
-| Page | What You Will Find |
-|------|--------------------|
-| [Concepts](concepts.html) | Core concepts: migration types, versioning, idempotency, profiles, locking |
-| [Getting Started](getting-started.html) | Step-by-step setup for each provider |
-| [Code Migrations](code-migrations.html) | Writing C# code migrations with dependency injection |
-| [Continuous Migrations](continuous-migrations.html) | Long-running, scheduled, and repeating migrations |
-| [Resource Migrations](resource-migrations.html) | Declarative migrations with embedded resource files |
-| [Runners](runners.html) | Standalone runners, CLI reference, Docker |
-| [Multi-Provider Hosts](multi-provider-hosts.html) | Composing two or more providers in a single application |
-| [Aerospike](aerospike.html) | Aerospike provider reference |
-| [Couchbase](couchbase.html) | Couchbase provider reference |
-| [Cassandra](cassandra.html) | Cassandra provider reference |
-| [MongoDB](mongodb.html) | MongoDB provider reference |
-| [OpenSearch](opensearch.html) | OpenSearch provider reference |
-| [OpenSearch FAQ - Template Propagation](opensearch-template-propagation-faq.html) | Detailed FAQ on OpenSearch index-template behavior |
-| [PostgreSQL](postgresql.html) | PostgreSQL provider reference |
-| [SQLite](sqlite.html) | SQLite provider reference |
-| [Squashing Migrations](squashing-migrations.html) | Compact long migration histories into a single fast-applying migration |
-| [Troubleshooting](troubleshooting.html) | Common errors, recovery flows, frequently asked questions |
-| [Supported Versions](supported-versions.html) | .NET TFMs and provider-server versions |
-| [Advanced Topics](advanced.html) | Custom providers, retry strategies, locking internals |
+| Section | What You Will Find |
+|---------|--------------------|
+| **Start here** | [Overview](overview.html), [Getting Started](getting-started.html), and [Concepts](concepts.html) |
+| **Writing migrations** | [Code](code-migrations.html), [resource](resource-migrations.html), and [continuous](continuous-migrations.html) migrations |
+| **Running migrations** | [In your application or as a separate step](runners.html), [standalone runners](standalone-runners.html), [several providers in one application](multi-provider-hosts.html), and [locking](locking.html) |
+| **Providers** | [A comparison](providers.html), with a guide, squash steps, and reference for each provider |
+| **Maintaining migrations** | [Squashing a long history](squashing-migrations.html), and [troubleshooting](troubleshooting.html) |
+| **Reference** | The [migration attribute](migration-attribute.html), [options](migration-options.html), [exceptions](exceptions.html), and [supported versions](supported-versions.html) |
 
 ## Installation
 

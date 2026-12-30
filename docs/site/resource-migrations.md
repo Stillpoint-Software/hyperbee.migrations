@@ -2,7 +2,8 @@
 layout: default
 title: Resource Migrations
 description: "Run embedded SQL, N1QL, AQL, MongoDB, and OpenSearch files as migrations, and seed documents from JSON files."
-nav_order: 6
+section: Writing migrations
+nav_order: 2
 ---
 
 # Resource Migrations
@@ -16,6 +17,8 @@ Resource-based migrations load and execute embedded resource files instead of in
 - Each provider has a `ResourceRunner<TMigration>` that loads and executes resources
 - Resource files are embedded in the assembly at build time
 
+This page covers what the providers share. For complete examples, see the page for your database: [Aerospike](aerospike/resource-migrations.html), [Couchbase](couchbase/resource-migrations.html), [MongoDB](mongodb/resource-migrations.html), [OpenSearch](opensearch/resource-migrations.html), [PostgreSQL](postgresql/resource-migrations.html), or [SQLite](sqlite/resource-migrations.html).
+
 ## How It Works
 
 1. Create resource files in a `Resources/{version}-{ClassName}/` folder
@@ -25,7 +28,7 @@ Resource-based migrations load and execute embedded resource files instead of in
 
 ## Folder Convention
 
-The resource runner resolves files relative to `Resources/{version}-{ClassName}/`. Statement files may use either the script form (`.statements`, recommended) or the JSON-array form (`.statements.json`, legacy). Document seed files always end in `.json`.
+The resource runner resolves files relative to `Resources/{version}-{ClassName}/`. Statement files may use either the script form (`.pql`, recommended) or the JSON-array form (`.json`, legacy). Document seed files always end in `.json`.
 
 ```
 MyProject/
@@ -113,7 +116,7 @@ Lexical rules (universal across the four NoSQL providers):
   header block at the top of the file declares named bodies that can be
   referenced by `$name`.
 
-### JSON-array form (`.statements.json`) -- legacy, still supported
+### JSON-array form (`.json`) -- legacy, still supported
 
 The original JSON-array wrapper format remains supported indefinitely:
 
@@ -128,8 +131,7 @@ The original JSON-array wrapper format remains supported indefinitely:
 
 Both forms parse to the same internal statement list. The resource runner
 picks the form based on the file extension; the same migration can mix forms
-across files (a `.pql` and a `.statements.json` in the same migration
-folder both apply).
+across files. Only the files that the migration names are run.
 
 ### Reversible migrations (`.down.pql`)
 
@@ -150,7 +152,7 @@ ALIAS REMOVE sample_audit ON sample_audit_v1;
 DROP INDEX sample_audit_v1 IF EXISTS;
 ```
 
-This differs from the legacy `.statements.json` form, where each entry
+This differs from the legacy JSON form, where each entry
 carries an inline `rollback` field and Down auto-reverses per entry; that
 form remains supported for backward compatibility. If `<name>.down.pql`
 is absent the runner refuses Down loudly
@@ -176,7 +178,7 @@ on parsing or runtime behavior.
 ### Statement syntax by provider
 
 The wrapping format (script vs JSON) is universal; the statement language
-inside each statement is provider-specific:
+inside each statement is provider-specific. For every statement, see the page for [Aerospike](aerospike/statements.html), [Couchbase](couchbase/statements.html), [MongoDB](mongodb/statements.html), or [OpenSearch](opensearch/statements.html):
 
 - **Aerospike**: AQL-like grammar -- `CREATE INDEX WAIT idx_users_email ON test.users (email) STRING`
 - **Couchbase**: N1QL grammar -- `CREATE INDEX idx_users_email ON sample(email) USING GSI`
@@ -195,43 +197,15 @@ the migration resource folder maps to the target location in the database:
 Resources/<migration>/<database>/<container>/<document>.json
 ```
 
-Each provider interprets the path segments according to its own terminology:
+Each provider reads the path and the key in its own way:
 
-| Segment | Aerospike | Couchbase | MongoDB |
-|---------|-----------|-----------|---------|
-| `<database>` | namespace | bucket | database |
-| `<container>` | set | scope | collection |
-| `<document>` | record key | document key | document |
+| Provider | `<database>` | `<container>` | Where the key comes from |
+|----------|--------------|---------------|--------------------------|
+| [Aerospike](aerospike/resource-migrations.html#seed-documents) | namespace | set | The `id` or `PK` field |
+| [Couchbase](couchbase/resource-migrations.html#seed-documents) | bucket | collection in the default scope | The `id` field |
+| [MongoDB](mongodb/resource-migrations.html#seed-documents) | database | collection | The `_id` field. Without one, MongoDB assigns a key |
 
-**Aerospike:**
-
-```
-Resources/1000-CreateInitialSchema/test/users/user1.json
-                                   |    |     |
-                                   |    |     +-- record key
-                                   |    +-- set
-                                   +-- namespace
-```
-
-**Couchbase:**
-
-```
-Resources/1000-CreateInitialSchema/sample/_default/ccuser001.json
-                                   |      |        |
-                                   |      |        +-- document key
-                                   |      +-- scope
-                                   +-- bucket
-```
-
-**MongoDB:**
-
-```
-Resources/1000-CreateInitialSchema/sample/users/user1.json
-                                   |      |     |
-                                   |      |     +-- document
-                                   |      +-- collection
-                                   +-- database
-```
+The file name is only a label. Cassandra, OpenSearch, PostgreSQL, and SQLite have no `DocumentsFromAsync`.
 
 ## PostgreSQL Resource Migrations
 
@@ -264,7 +238,7 @@ public class CreateInitialSchema(AerospikeResourceRunner<CreateInitialSchema> re
     public override async Task UpAsync(CancellationToken cancellationToken = default)
     {
         // execute AQL statements (create indexes) -- script form
-        await resourceRunner.StatementsFromAsync(["statements"], cancellationToken);
+        await resourceRunner.StatementsFromAsync(["statements.pql"], cancellationToken);
 
         // seed documents into test.users set
         await resourceRunner.DocumentsFromAsync(["test/users"], cancellationToken);
@@ -278,6 +252,6 @@ public class CreateInitialSchema(AerospikeResourceRunner<CreateInitialSchema> re
 |---|---|---|
 | Schema/DDL changes | Preferred -- declarative, reviewable | Works but verbose |
 | Data seeding | Good for static seed data | Better for computed/dynamic data |
-| Complex logic | Not suitable | Required |
+| Complex logic | Combine with a code migration | Full C# |
 | Database client access | Not available | Full DI access |
 | Reviewability | SQL/JSON files are easy to diff | C# code requires more context |

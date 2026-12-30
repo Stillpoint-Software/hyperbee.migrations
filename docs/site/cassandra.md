@@ -1,8 +1,10 @@
 ---
 layout: default
 title: Cassandra Provider
+nav_label: Cassandra
 description: "Set up the Apache Cassandra and ScyllaDB provider: client registration, options, CQL scripts, failed migrations, locking, and squash."
-nav_order: 10
+section: Providers
+nav_order: 1
 ---
 
 # Cassandra Provider

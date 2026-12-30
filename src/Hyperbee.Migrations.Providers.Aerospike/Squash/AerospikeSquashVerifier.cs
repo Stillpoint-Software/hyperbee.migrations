@@ -5,48 +5,19 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.Aerospike.Squash;
 
 /// <summary>
-/// Aerospike squash verifier per ADR-0019 + amendment A4 (snapshot caching +
-/// parallel A/B capture) and A18 (container lifecycle on failure).
+/// Proves that the generated squash leaves a new cluster with the same structure as the migrations
+/// it replaces (per ADR-0019).
 /// </summary>
 /// <remarks>
-/// <para>
-/// V1 verification round shape:
-/// <list type="number">
-///   <item>Capture snapshot A by re-applying the historical migration range
-///         through the upper bound against a fresh ephemeral cluster.</item>
-///   <item>Capture snapshot B by applying the GENERATED squash content to a
-///         second fresh ephemeral cluster.</item>
-///   <item>Canonicalize both via <see cref="AerospikeSnapshotCanonicalizer"/>.</item>
-///   <item>Byte-compare. Mismatch surfaces a <see cref="VerificationResult.Failed"/>
-///         with a line-by-line diff summary; per A18 the failed container is
-///         retained only when caller policy opts in (the policy is enforced by
-///         the capture-delegate implementation, not by the verifier).</item>
-/// </list>
-/// </para>
-/// <para>
-/// The actual container lifecycle (spin / tear down / retain on failure) is
-/// driven by the injected
-/// <see cref="AerospikeSquashGenerationContext.CaptureSnapshotAsync"/> +
-/// <see cref="CaptureFromGeneratedAsync"/> delegates; the verifier is policy-only.
-/// </para>
+/// Both clusters are built by <see cref="AerospikeSquashGenerationContext.CaptureSnapshotAsync"/>
+/// and <see cref="CaptureFromGeneratedAsync"/>; the verifier only compares.
 /// </remarks>
 public sealed class AerospikeSquashVerifier
 {
-    private readonly AerospikeSnapshotCanonicalizer _canonicalizer;
-
     /// <summary>
-    /// Captures a snapshot from a fresh cluster after applying the GENERATED
-    /// squash content (not the historical migration range). The verifier
-    /// requires this shape because the squash content itself is what's being
-    /// verified. Tests inject a fake; production wires Testcontainers
-    /// Aerospike + apply-then-Info.Request.
+    /// Applies the migrations before the range and then the squash to a new cluster, and reads it.
     /// </summary>
-    public Func<string, AerospikeTopologySignature, CancellationToken, Task<SnapshotCaptureResult>> CaptureFromGeneratedAsync { get; init; }
-
-    public AerospikeSquashVerifier( AerospikeSnapshotCanonicalizer canonicalizer )
-    {
-        _canonicalizer = canonicalizer ?? throw new ArgumentNullException( nameof( canonicalizer ) );
-    }
+    public Func<SquashGenerationResult.Generated, CancellationToken, Task<SnapshotCaptureResult>> CaptureFromGeneratedAsync { get; init; }
 
     public async Task<VerificationResult> VerifyAsync(
         AerospikeSquashGenerationContext context,
@@ -62,7 +33,7 @@ public sealed class AerospikeSquashVerifier
             return new VerificationResult.Failed(
                 Detail:
                     "AerospikeSquashVerifier requires CaptureFromGeneratedAsync to be wired by the caller. " +
-                    "Production: Testcontainers + apply-AQL-then-Info.Request. Tests: synthetic capture.",
+                    "AerospikeSquashProvider wires a Testcontainers cluster.",
                 DiffSummary: "" );
 
         if ( generated == null )
@@ -93,13 +64,10 @@ public sealed class AerospikeSquashVerifier
 
             // Capture B: apply the GENERATED squash to a fresh container,
             // then capture its post-apply snapshot.
-            var snapshotB = await CaptureFromGeneratedAsync(
-                generated.Content, topology, cancellationToken ).ConfigureAwait( false );
+            var snapshotB = await CaptureFromGeneratedAsync( generated, cancellationToken ).ConfigureAwait( false );
 
-            // Canonicalize both before compare so transient Info-response
-            // ordering / ephemeral fields don't false-positive.
-            var canonA = _canonicalizer.Canonicalize( snapshotA.SnapshotBlob );
-            var canonB = _canonicalizer.Canonicalize( snapshotB.SnapshotBlob );
+            var canonA = SquashSnapshot.ToScript( snapshotA.Statements );
+            var canonB = SquashSnapshot.ToScript( snapshotB.Statements );
 
             stopwatch.Stop();
 
@@ -111,8 +79,7 @@ public sealed class AerospikeSquashVerifier
                 Detail:
                     "Squash verification failed: snapshot from re-applying historical migrations does NOT byte-equal " +
                     "snapshot from applying the generated squash. The generated squash and the historical sequence are not equivalent. " +
-                    "Inspect the diff summary; possible causes: classifier missed a statement, canonicalizer normalized differently, " +
-                    "or the squash codegen lost a structural object (set / index).",
+                    "Inspect the diff summary.",
                 DiffSummary: diff );
         }
         catch ( OperationCanceledException )

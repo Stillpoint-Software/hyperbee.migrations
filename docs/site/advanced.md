@@ -1,11 +1,15 @@
 ---
 layout: default
-title: Advanced Topics
-description: "Write a custom Hyperbee.Migrations provider, change record IDs and activation, use retry strategies, and handle its exceptions."
-nav_order: 19
+title: Extending the Library
+description: "Write a custom Hyperbee.Migrations provider, change record IDs and activation, and use the retry strategies."
+section: Reference
+nav_order: 6
 ---
 
-# Advanced Topics
+# Extending the Library
+
+Write a provider for another database, or replace parts of the runner. For locks, see [Locking](locking.html). For the
+exceptions that the library throws, see [Exceptions](exceptions.html).
 
 ## Writing a Custom Provider
 
@@ -48,6 +52,10 @@ public interface IMigrationRecordStore
 
     Task<IReadOnlySet<long>> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
+        CancellationToken cancellationToken = default);
+
+    // Read only when a squash replaces migrations that were deleted.
+    Task<IReadOnlySet<string>> ReadRecordIdsAsync(
         CancellationToken cancellationToken = default);
 }
 ```
@@ -96,8 +104,11 @@ public interface IMigrationRecordStore
   versions, returns the subset transitively covered by some applied
   squash row's `Replaces` array. The default throws `NotSupportedException`,
   so a custom store must override it before it can run a squash.
+- **ReadRecordIdsAsync** -- returns the id of every row in the ledger. The runner
+  calls it only when a squash replaces migrations that are no longer in the
+  assembly. The default throws `NotSupportedException`.
 
-In the `netstandard2.1` build, the two bulk reads return `IReadOnlyCollection<T>`
+In the `netstandard2.1` build, the bulk reads return `IReadOnlyCollection<T>`
 instead of `IReadOnlySet<T>`.
 
 ### Two rules for the ledger's wire contract
@@ -176,50 +187,3 @@ Two built-in retry strategies are available for polling operations:
 
 These are used by `WaitHelper` for polling operations such as waiting for
 Aerospike secondary index readiness.
-
-## Distributed Locking Details
-
-Each provider implements locking at the database layer using native primitives:
-
-- The runner renews the lock until its migrations finish, even if that takes
-  days. No other runner starts in that time.
-- If a runner dies, its lock expires, so that it does not block future runs.
-- The lock is acquired in a `using` block and released automatically when
-  disposed.
-- If lock acquisition fails, the record store throws
-  `MigrationLockUnavailableException`. The runner catches it, logs a warning,
-  and skips the run, so `RunAsync` returns without an error.
-
-### Provider Lock Options
-
-| Option              | Aerospike | Couchbase | Cassandra | MongoDB | OpenSearch | PostgreSQL | SQLite |
-|---------------------|-----------|-----------|-----------|---------|------------|------------|--------|
-| LockName            | Yes       | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockMaxLifetime     | No        | No        | Yes       | Yes     | No         | Yes        | Yes    |
-| LockExpireInterval  | Yes       | Yes       | No        | No      | No         | No         | No     |
-| LockRenewInterval   | Yes       | Yes       | No        | No      | Yes        | No         | No     |
-| LockStaleAfter      | No        | No        | No        | No      | Yes        | No         | No     |
-
-`LockMaxLifetime`, `LockExpireInterval` and `LockStaleAfter` set how long the lock
-of a dead runner blocks the next one. They do not limit how long migrations may take.
-Cassandra, MongoDB, PostgreSQL and SQLite renew the lock at a third of `LockMaxLifetime`, and at
-least once an hour.
-
-## Error Handling
-
-The library defines these exceptions for migration failures:
-
-| Exception | Description |
-|-----------|-------------|
-| `MigrationException` | Base exception for all migration errors |
-| `DuplicateMigrationException` | Two migrations share the same version number |
-| `MigrationLockUnavailableException` | Distributed lock could not be acquired |
-| `MigrationTimeoutException` | A resource operation exceeded its timeout |
-| `MigrationInterruptedException` | An earlier run stopped partway through a migration |
-| `MidRangeSquashException` | The ledger has only some of the versions that a squash replaces |
-| `RetryTimeoutException` | Polling via WaitHelper exceeded its timeout |
-
-All of these except `RetryTimeoutException` derive from `MigrationException`.
-Errors from the database client, such as `NpgsqlException`, pass through unchanged,
-and so do the exceptions of the OpenSearch provider, which derive from
-`OpenSearchProviderException`.

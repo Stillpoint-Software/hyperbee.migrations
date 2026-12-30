@@ -96,7 +96,7 @@ caught this way after the fact; they should have been caught this way first.
 Every integration class carries **exactly one** category, and everything runs
 automatically somewhere:
 
-- **`[TestCategory("Gating")]`** — 198 tests, on every PR, ~2 minutes. Qualifies only
+- **`[TestCategory("Gating")]`** — 200 tests, on every PR, ~2 minutes. Qualifies only
   if it uses just the shared `InitializeTestContainers` container, builds no Docker
   image, is not multi-node, finishes its provider's cell in about a minute, and has
   been observed green.
@@ -126,7 +126,7 @@ and nobody noticing for three months.
 | `runners/Hyperbee.MigrationRunner.*/` | Per-provider standalone runner executables |
 | `runners/samples/` | Working samples per provider |
 | `tests/` | Unit and integration tests |
-| `docs/site/` | Documentation content (Markdown) |
+| `docs/site/` | Documentation content (Markdown). For a new provider, follow the [page outline](docs/starlight/README.md#add-a-provider) |
 | `docs/starlight/` | Starlight project that builds the documentation site |
 | `docs/decisions/` | Architecture Decision Records (ADRs) |
 | `docs/guides/` | Operator guides |
