@@ -164,6 +164,22 @@ own `version.json`, and its patch number counts the commits that touched its fol
   each one `<PackageId>/v<Version>`.
 - **CHANGELOG entries** name the packages they apply to.
 
+## Updating dependencies
+
+Versions are in `Directory.Packages.props`. Keep them at the latest release.
+
+1. **AWS SDK:** update the service packages (`AWSSDK.SecurityToken` and the like) together, to
+   releases that ask for the same `AWSSDK.Core`. Do not reference or pin `AWSSDK.Core`; the
+   service packages bring it in. Check that every project resolves the same one:
+   `dotnet list package --include-transitive`.
+2. **Older target frameworks:** a package with no newer build for a framework keeps the older
+   version there, as a `VersionOverride` in the project file. Dependabot skips these, so update
+   them by hand.
+3. **Vulnerabilities:** `dotnet list package --vulnerable --include-transitive` must list nothing.
+   If a dependency brings in a vulnerable package and has no newer release, reference the fixed
+   version directly, with a comment that says why.
+4. Update the table in `docs/site/supported-versions.md`, and add a CHANGELOG entry.
+
 ## Coding conventions
 
 - C# style: spaced parens, e.g. `AddPostgresMigrations( options => ... )`.
