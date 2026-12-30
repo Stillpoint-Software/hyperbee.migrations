@@ -25,7 +25,7 @@ Every provider has these options:
 | `Assemblies` | `IList<Assembly>` | the assembly that registers the provider | Where to look for migrations. |
 | `Profiles` | `IList<string>` | empty | The active [profiles](concepts.html#profiles). |
 | `Direction` | `Direction` | `Up` | `Up` applies migrations. `Down` undoes them. |
-| `ToVersion` | `long` | `0`, no limit | Stop at this version. It must be the version of an existing migration, or the runner doesn't stop. |
+| `ToVersion` | `long` | `0`, no limit | The last version to run. `Up` runs nothing above it, and `Down` undoes nothing below it. |
 | `LockingEnabled` | `bool` | `true` | Take the [lock](locking.html) before running. |
 | `ForceResume` | `bool` | `false` | Run a migration again after an [interrupted run](troubleshooting.html#symptom-migrationinterruptedexception). Use it for one run. |
 | `EnvironmentName` | `string` | `null` | A name for this environment. It is used in the recovery token of a [squash](squashing-migrations.html). |

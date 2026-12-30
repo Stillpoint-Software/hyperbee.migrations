@@ -123,6 +123,42 @@ public class RunnerTests
     }
 
     [TestMethod]
+    [DataRow( 1L, new long[] { 1 } )]
+    [DataRow( 5L, new long[] { 1, 2 } )] // no migration has this version
+    public async Task Up_stops_at_ToVersion_when_the_run_does_not_apply_it( long toVersion, long[] expected )
+    {
+        var store = new List<(string Id, MigrationRecord Record)>
+        {
+            new("record.1.first-migration", new MigrationRecord()),
+        };
+        var options = GetMigrationOptions();
+        options.ToVersion = toVersion;
+
+        await new MigrationRunner( InitializeStore( store ), options, Substitute.For<ILogger<MigrationRunner>>() ).RunAsync();
+
+        CollectionAssert.AreEqual( expected, store.Select( x => long.Parse( x.Id.Split( '.' )[1] ) ).ToArray() );
+    }
+
+    [TestMethod]
+    [DataRow( 2L )]
+    [DataRow( 5L )] // no migration has this version
+    public async Task Down_stops_at_ToVersion_when_it_is_already_undone( long toVersion )
+    {
+        var store = new List<(string Id, MigrationRecord Record)>
+        {
+            new("record.1.first-migration", new MigrationRecord()),
+        };
+        var options = GetMigrationOptions();
+        options.Direction = Direction.Down;
+        options.ToVersion = toVersion;
+
+        await new MigrationRunner( InitializeStore( store ), options, Substitute.For<ILogger<MigrationRunner>>() ).RunAsync();
+
+        Assert.HasCount( 1, store );
+        Assert.AreEqual( "record.1.first-migration", store.First().Id );
+    }
+
+    [TestMethod]
     public async Task Migrations_run_with_up_direction_in_development()
     {
         // arrange

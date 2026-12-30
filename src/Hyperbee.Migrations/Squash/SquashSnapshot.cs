@@ -10,9 +10,9 @@ public static class SquashSnapshot
 {
     /// <summary>Limits a run to the migrations up to and including a version.</summary>
     /// <remarks>
-    /// The runner stops only at a migration that has exactly <see cref="MigrationOptions.ToVersion"/>,
-    /// so this picks the version of a migration that the run meets. When there is none, the run
-    /// only creates the ledger, which a new database also has before it reaches the squash.
+    /// A <see cref="MigrationOptions.ToVersion"/> of 0 means no limit, so when no migration is in the
+    /// range, this removes the assemblies instead. The run then only creates the ledger, which a new
+    /// database also has before it reaches the squash.
     /// </remarks>
     public static void StopAt( MigrationOptions options, long version )
     {
