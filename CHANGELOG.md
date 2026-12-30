@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `hyperbee-migrations squash`. The script is the schema difference that DacFx computes, and it is
   verified on an empty database before the CLI writes it.
 - **MongoDB resource files can run any database command** with `RUN COMMAND ON <db> { ... }`.
+- **`CREATE BUCKET ... WITH { ... }`** sets `evictionPolicy`, `replicaIndex`, `durabilityMinLevel`,
+  `conflictResolutionType`, `compressionMode`, `storageBackend` and `maxTTL` on Couchbase.
+- **`CREATE PIPELINE` and `DROP PIPELINE`** manage ingest pipelines on OpenSearch.
 
 ### Breaking
 
@@ -64,6 +67,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fields named `v`, `ns` or `uuid` were removed everywhere, also inside a validator.
 - **The MongoDB fleet check read a collection that is not the default ledger.** Its default is now
   `ledger`.
+- **The migration runner could not read a generated Couchbase squash,** for the same reason. It is now
+  a `.pql` file with the statements for every bucket, scope, collection and index that the range adds,
+  and the command checks it on a new cluster before it writes a file. Generate again any Couchbase
+  squash that you have not deployed yet.
+- **The Couchbase squash command could fail with "rebalance in progress"** for as long as it ran. It
+  restarted the index service of its container at a moment when that service does not recover.
+- **The Couchbase fleet check did not send credentials, read a collection that is not the default
+  ledger, and took a query error for an empty ledger.** It now uses `username` and `password`, reads
+  `migrations.ledger`, and fails when it cannot read an existing ledger.
+- **A Couchbase script could not use a scope or collection right after creating it.** The runner now
+  waits until the query service knows it. `CREATE SCOPE` and `CREATE COLLECTION` also skip what
+  already exists, so an interrupted migration can run again.
+- **`CREATE INDEX` on Couchbase was skipped when another collection in the bucket had an index with
+  the same name.**
+- **The migration runner could not read a generated OpenSearch squash,** for the same reason. It is now
+  a `.pql` file with the statements for every pipeline, index, alias, template and ISM policy that the
+  range adds, and the command checks it on a new cluster before it writes a file. Generate again any
+  OpenSearch squash that you have not deployed yet.
+- **An OpenSearch squash could lose a mapping or a setting.** Fields named `version`, `uuid` or
+  `creation_date` were removed everywhere, also inside a mapping.
+- **The OpenSearch fleet check read an index that is not the default ledger.** Its default is now
+  `.migrations`.
+- **OpenSearch script files did not wait for new indices** when `WaitMode` is `PerMigration`.
 - **The .NET 10 squash command failed with `MissingMethodException`** when the migration project loaded
   a newer `System.Text.Encodings.Web` than the tool, for example through console logging.
 

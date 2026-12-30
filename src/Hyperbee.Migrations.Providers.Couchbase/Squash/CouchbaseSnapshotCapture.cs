@@ -1,226 +1,173 @@
-﻿using System.Text;
-using System.Text.Json;
+﻿using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Couchbase;
-using Couchbase.Query;
+using Couchbase.KeyValue;
+using Hyperbee.Migrations.Providers.Couchbase.Parsers;
 using Hyperbee.Migrations.Providers.Couchbase.Services;
 
 namespace Hyperbee.Migrations.Providers.Couchbase.Squash;
 
 /// <summary>
-/// Production capture helper that combines two sources -- N1QL
-/// <c>system:keyspaces</c> + <c>system:indexes</c> via
-/// <see cref="ICluster.QueryAsync"/>, plus REST
-/// <c>/pools/default/buckets/&lt;name&gt;</c> via
-/// <see cref="ICouchbaseRestApiService.GetBucketDetailsAsync"/> -- into the
-/// section-headered snapshot blob consumed by
-/// <see cref="CouchbaseSnapshotCanonicalizer"/> and
-/// <see cref="HybridStrategy"/>.
+/// Reads the structure of a Couchbase cluster as the statements that build it: buckets, scopes,
+/// collections and indexes, in every bucket. <c>CouchbaseResourceRunner</c> can run them.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Probes the cluster for structural state:
-/// <list type="bullet">
-///   <item><c>SELECT * FROM system:keyspaces WHERE `bucket` = $bucket</c>
-///         -- collections + scopes per bucket.</item>
-///   <item><c>SELECT * FROM system:indexes WHERE keyspace_id = $bucket OR
-///         bucket_id = $bucket</c> -- GSI definitions per bucket.</item>
-///   <item><c>GET /pools/default/buckets/&lt;name&gt;</c> -- bucket settings
-///         (storage backend, replicaNumber, evictionPolicy, conflictResolution,
-///         compressionMode, history retention).</item>
-/// </list>
-/// Result is assembled as a UTF-8 string with section headers
-/// (<c>[buckets]</c>, <c>[keyspaces]</c>, <c>[indexes]</c>).
-/// </para>
-/// <para>
-/// <b>Settling wait:</b> the canonicalizer rejects transient index states
-/// (<c>building</c>, <c>pending</c>). This capture helper does NOT itself
-/// wait for indexes to settle -- the squash CLI is responsible for issuing
-/// a settle wait between migration apply and snapshot capture (typically via
-/// a BUILD INDEX + poll loop). The canonicalizer's loud rejection of
-/// transient states catches the bug at squash-time if the wait is missing.
-/// </para>
-/// <para>
-/// JSON-shape behavior: each <c>system:keyspaces</c> / <c>system:indexes</c>
-/// row is captured as-is from the cluster (envelope: <c>keyspaces</c> or
-/// <c>indexes</c> top-level field per Couchbase's standard N1QL row shape);
-/// the canonicalizer downstream strips ephemerals (id, lastUsed, etc.) at
-/// every nesting level.
-/// </para>
-/// </remarks>
 public static class CouchbaseSnapshotCapture
 {
     /// <summary>
-    /// Captures the structural state of the supplied bucket as a section-
-    /// headered snapshot blob suitable for
-    /// <see cref="CouchbaseSnapshotCanonicalizer.Canonicalize"/>.
+    /// What a squash cannot build. It is part of the snapshot, so that a range that adds it can be
+    /// refused.
     /// </summary>
-    public static async Task<string> CaptureAsync(
+    internal const string Unsupported = "-- not supported: ";
+
+    private const string DefaultName = "_default";
+    private const string SystemScope = "_system";
+
+    /// <param name="cluster">The cluster to read.</param>
+    /// <param name="restApi">The management API of the same cluster.</param>
+    /// <param name="ignoredBuckets">Buckets that no migration made.</param>
+    /// <param name="cancellationToken">Stops the capture.</param>
+    public static async Task<IReadOnlyList<string>> CaptureAsync(
         ICluster cluster,
         ICouchbaseRestApiService restApi,
-        string bucketName,
+        IReadOnlyCollection<string> ignoredBuckets,
         CancellationToken cancellationToken = default )
     {
         ArgumentNullException.ThrowIfNull( cluster );
         ArgumentNullException.ThrowIfNull( restApi );
-        if ( string.IsNullOrWhiteSpace( bucketName ) )
-            throw new ArgumentException( "Bucket name is required.", nameof( bucketName ) );
 
-        cancellationToken.ThrowIfCancellationRequested();
+        var statements = new List<string>();
+        var scopeStatements = new List<string>();
+        var collectionStatements = new List<string>();
 
-        // [buckets] section: REST API gives the full settings shape.
-        var bucketDetails = await restApi.GetBucketDetailsAsync( bucketName, cancellationToken )
-            .ConfigureAwait( false );
+        var buckets = await cluster.Buckets.GetAllBucketsAsync().ConfigureAwait( false );
+        foreach ( var settings in buckets.Values.Where( x => !ignoredBuckets.Contains( x.Name ) ).OrderBy( x => x.Name, StringComparer.Ordinal ) )
+        {
+            statements.Add( CouchbaseBucketSettings.ToStatement( settings ) );
 
-        // [keyspaces] section: scopes + collections via N1QL system table.
-        var keyspaceRows = await QuerySystemRowsAsync(
-            cluster,
-            "SELECT keyspaces.* FROM system:keyspaces WHERE `bucket` = $bucket OR keyspace_id = $bucket",
-            bucketName,
-            cancellationToken ).ConfigureAwait( false );
+            // the management API knows a new bucket before a client can open it
+            var scopes = (await restApi.GetScopesAsync( settings.Name, cancellationToken ).ConfigureAwait( false ))["scopes"]!.AsArray()
+                .Select( x => (Name: (string) x!["name"], Collections: x["collections"]!.AsArray()) );
 
-        // [indexes] section: GSI definitions via N1QL system table.
-        var indexRows = await QuerySystemRowsAsync(
-            cluster,
-            "SELECT indexes.* FROM system:indexes WHERE keyspace_id = $bucket OR bucket_id = $bucket",
-            bucketName,
-            cancellationToken ).ConfigureAwait( false );
+            foreach ( var scope in scopes.Where( x => x.Name != SystemScope ).OrderBy( x => x.Name, StringComparer.Ordinal ) )
+            {
+                if ( scope.Name != DefaultName )
+                    scopeStatements.Add( $"CREATE SCOPE `{settings.Name}`.`{scope.Name}`" );
 
-        return ComposeBlob( bucketName, bucketDetails, keyspaceRows, indexRows );
+                collectionStatements.AddRange( scope.Collections
+                    .Select( x => (Name: (string) x!["name"], MaxTtl: (long?) x["maxTTL"] ?? 0) )
+                    .Where( x => scope.Name != DefaultName || x.Name != DefaultName )
+                    .OrderBy( x => x.Name, StringComparer.Ordinal )
+                    .Select( x => $"CREATE COLLECTION `{settings.Name}`.`{scope.Name}`.`{x.Name}`"
+                        + (x.MaxTtl != 0 ? $" WITH {{\"maxTTL\":{x.MaxTtl}}}" : "") ) );
+            }
+        }
+
+        statements.AddRange( scopeStatements );
+        statements.AddRange( collectionStatements );
+        statements.AddRange( await CaptureIndexesAsync( cluster, restApi, ignoredBuckets, cancellationToken ).ConfigureAwait( false ) );
+
+        var functions = await cluster.QueryAsync<string>(
+            "SELECT RAW IFMISSING(f.identity.`bucket` || '.' || f.identity.`scope` || '.', '') || f.identity.name " +
+            "|| ' ' || ENCODE_JSON(f.definition) FROM system:functions f" ).ConfigureAwait( false );
+        var unsupported = new List<string>();
+        await foreach ( var function in functions.WithCancellation( cancellationToken ).ConfigureAwait( false ) )
+            unsupported.Add( $"{Unsupported}function {function}" );
+
+        var searchIndexes = await cluster.SearchIndexes.GetAllIndexesAsync().ConfigureAwait( false );
+        unsupported.AddRange( searchIndexes.Select( x => $"{Unsupported}search index {x.Name}" ) );
+        statements.AddRange( unsupported.Order( StringComparer.Ordinal ) );
+
+        return statements;
     }
+
+    // The index service builds in the background. An index is read once it is built, or once it
+    // stays deferred. Both services can miss indexes for a while after the index service started, so
+    // the management API, which has the state, and the query service have to name the same ones.
+    private static async Task<IReadOnlyList<string>> CaptureIndexesAsync(
+        ICluster cluster, ICouchbaseRestApiService restApi, IReadOnlyCollection<string> ignoredBuckets, CancellationToken cancellationToken )
+    {
+        const int SettledReads = 3;
+        var limit = TimeSpan.FromMinutes( 5 );
+        var elapsed = Stopwatch.StartNew();
+
+        IReadOnlyList<string> last = null;
+        var same = 0;
+
+        while ( elapsed.Elapsed < limit )
+        {
+            var status = await restApi.GetIndexStatusAsync( cancellationToken ).ConfigureAwait( false );
+            var statements = IndexStatements( status, ignoredBuckets );
+
+            if ( statements != null && !IndexNames( status, ignoredBuckets ).SetEquals( await QueryIndexNamesAsync().ConfigureAwait( false ) ) )
+                statements = null;
+
+            same = statements != null && last != null && statements.SequenceEqual( last, StringComparer.Ordinal ) ? same + 1 : 0;
+            if ( same == SettledReads )
+                return statements;
+
+            last = statements;
+            await Task.Delay( TimeSpan.FromSeconds( 1 ), cancellationToken ).ConfigureAwait( false );
+        }
+
+        throw new TimeoutException( $"The indexes were not all built, or not yet known to every service, after {limit.TotalMinutes} minutes." );
+
+        async Task<HashSet<string>> QueryIndexNamesAsync()
+        {
+            var result = await cluster.QueryAsync<string>(
+                "SELECT RAW IFMISSING(i.bucket_id, i.keyspace_id) || '/' || IFMISSING(i.scope_id, '_default') || '/' " +
+                "|| CASE WHEN i.bucket_id IS MISSING THEN '_default' ELSE i.keyspace_id END || '/' || i.name " +
+                "FROM system:indexes i WHERE i.`using` = 'gsi'" ).ConfigureAwait( false );
+
+            var names = new HashSet<string>( StringComparer.Ordinal );
+            await foreach ( var name in result.WithCancellation( cancellationToken ).ConfigureAwait( false ) )
+            {
+                if ( name.Split( '/' ) is [var bucket, var scope, ..] && scope != SystemScope && !ignoredBuckets.Contains( bucket ) )
+                    names.Add( name );
+            }
+
+            return names;
+        }
+    }
+
+    /// <summary>The indexes in the answer of <c>/indexStatus</c>, as <c>bucket/scope/collection/index</c>.</summary>
+    internal static HashSet<string> IndexNames( JsonNode status, IReadOnlyCollection<string> ignoredBuckets ) =>
+        (status?["indexes"]?.AsArray() ?? [])
+            .Where( x => (string) x!["scope"] != SystemScope && !ignoredBuckets.Contains( (string) x["bucket"] ) )
+            .Select( x => $"{x["bucket"]}/{x["scope"] ?? DefaultName}/{x["collection"] ?? DefaultName}/{x["indexName"] ?? x["index"]}" )
+            .ToHashSet( StringComparer.Ordinal );
 
     /// <summary>
-    /// Assembles the section-headered snapshot blob from already-captured
-    /// data. Exposed for callers that already hold captured data (test
-    /// fixtures, custom harnesses) and for unit-testing the assembly logic
-    /// independently of a live cluster.
+    /// The statements for the answer of <c>/indexStatus</c>, or null while an index is still being
+    /// built. An index that was created deferred and built later needs both statements.
     /// </summary>
-    public static string ComposeBlob(
-        string bucketName,
-        JsonNode bucketDetails,
-        IReadOnlyList<JsonNode> keyspaceRows,
-        IReadOnlyList<JsonNode> indexRows )
+    internal static IReadOnlyList<string> IndexStatements( JsonNode status, IReadOnlyCollection<string> ignoredBuckets )
     {
-        if ( string.IsNullOrWhiteSpace( bucketName ) )
-            throw new ArgumentException( "Bucket name is required.", nameof( bucketName ) );
+        var indexes = (status?["indexes"]?.AsArray() ?? [])
+            .Where( x => (string) x!["scope"] != SystemScope && !ignoredBuckets.Contains( (string) x["bucket"] ) )
+            .Select( x => (
+                Keyspace: Keyspace( (string) x["bucket"], (string) x["scope"], (string) x["collection"] ),
+                Name: (string) (x["indexName"] ?? x["index"]),
+                Definition: ((string) x["definition"])!.Trim(),
+                Status: (string) x["status"]) )
+            .Distinct() // one entry for each replica
+            .OrderBy( x => x.Keyspace, StringComparer.Ordinal )
+            .ThenBy( x => x.Name, StringComparer.Ordinal )
+            .ToArray();
 
-        var sb = new StringBuilder();
-        sb.Append( "# couchbase-snapshot v1\n" );
-        sb.Append( "# bucket: " ).Append( bucketName ).Append( '\n' );
-        sb.Append( '\n' );
-
-        // [buckets] section: REST details keyed by bucket name. Single bucket
-        // per snapshot per the v1 contract.
-        if ( bucketDetails != null )
-        {
-            sb.Append( "[buckets]\n" );
-            var bucketsRoot = new JsonObject { [bucketName] = bucketDetails.DeepClone() };
-            sb.Append( bucketsRoot.ToJsonString( IndentedWriter ) ).Append( '\n' );
-            sb.Append( '\n' );
-        }
-
-        // [keyspaces] section: rows keyed by `keyspace_id` (the qualified
-        // bucket/scope/collection identifier). Sort by keyspace_id for
-        // byte-stability.
-        if ( keyspaceRows != null && keyspaceRows.Count > 0 )
-        {
-            sb.Append( "[keyspaces]\n" );
-            var keyspacesRoot = new JsonObject();
-            foreach ( var row in keyspaceRows.OrderBy( IdentityOf, StringComparer.Ordinal ) )
-                keyspacesRoot[IdentityOf( row )] = row.DeepClone();
-            sb.Append( keyspacesRoot.ToJsonString( IndentedWriter ) ).Append( '\n' );
-            sb.Append( '\n' );
-        }
-
-        // [indexes] section: rows keyed by composite identity (keyspace + name).
-        if ( indexRows != null && indexRows.Count > 0 )
-        {
-            sb.Append( "[indexes]\n" );
-            var indexesRoot = new JsonObject();
-            foreach ( var row in indexRows.OrderBy( IndexIdentityOf, StringComparer.Ordinal ) )
-                indexesRoot[IndexIdentityOf( row )] = row.DeepClone();
-            sb.Append( indexesRoot.ToJsonString( IndentedWriter ) ).Append( '\n' );
-            sb.Append( '\n' );
-        }
-
-        return sb.ToString();
-    }
-
-    private static readonly JsonSerializerOptions IndentedWriter = new()
-    {
-        WriteIndented = true
-    };
-
-    // Returns the keyspace/index identity used as the sort key + map key.
-    // For system:keyspaces this is `id`; for rows without a stable identifier
-    // we fall back to the JSON serialization as a tiebreaker (deterministic
-    // but opaque -- normal rows always have `id`).
-    private static string IdentityOf( JsonNode row )
-    {
-        if ( row is JsonObject obj )
-        {
-            if ( obj.TryGetPropertyValue( "id", out var idNode ) && idNode is JsonValue idVal && idVal.TryGetValue<string>( out var s ) )
-                return s;
-            if ( obj.TryGetPropertyValue( "name", out var nameNode ) && nameNode is JsonValue nameVal && nameVal.TryGetValue<string>( out var n ) )
-                return n;
-        }
-        return row?.ToJsonString() ?? "";
-    }
-
-    // For system:indexes the natural identity is (keyspace_id, scope_id, name).
-    // Returns a composite key joined with '/' for stable sort + map insertion.
-    private static string IndexIdentityOf( JsonNode row )
-    {
-        if ( row is JsonObject obj )
-        {
-            string bucket = TryStringValue( obj, "keyspace_id" ) ?? TryStringValue( obj, "bucket_id" ) ?? "";
-            string scope = TryStringValue( obj, "scope_id" ) ?? "";
-            string keyspace = TryStringValue( obj, "collection_id" ) ?? TryStringValue( obj, "keyspace_id" ) ?? "";
-            string name = TryStringValue( obj, "name" ) ?? "";
-            return $"{bucket}/{scope}/{keyspace}/{name}";
-        }
-        return row?.ToJsonString() ?? "";
-    }
-
-    private static string TryStringValue( JsonObject obj, string key )
-    {
-        if ( !obj.TryGetPropertyValue( key, out var node ) || node is not JsonValue val )
+        if ( indexes.Any( x => x.Status is not ("Ready" or "Created") ) )
             return null;
-        return val.TryGetValue<string>( out var s ) ? s : null;
+
+        return
+        [
+            .. indexes.Select( x => x.Definition ),
+            .. indexes
+                .Where( x => x.Status == "Ready" && x.Definition.Contains( "\"defer_build\":true", StringComparison.Ordinal ) )
+                .Select( x => $"BUILD INDEX ON {x.Keyspace}(`{x.Name}`)" )
+        ];
     }
 
-    private static async Task<List<JsonNode>> QuerySystemRowsAsync(
-        ICluster cluster,
-        string statement,
-        string bucketName,
-        CancellationToken cancellationToken )
-    {
-        var options = new QueryOptions()
-            .Parameter( "bucket", bucketName )
-            .CancellationToken( cancellationToken );
-
-        // Couchbase SDK serializes rows via Newtonsoft.Json by default; it
-        // cannot construct System.Text.Json.Nodes.JsonObject directly.
-        // We query as dynamic (returns Newtonsoft.JObject row), round-trip
-        // through the dynamic object's JSON string, and re-parse via
-        // System.Text.Json so the canonicalizer downstream stays on one
-        // JSON DOM library.
-        var result = await cluster.QueryAsync<dynamic>( statement, options ).ConfigureAwait( false );
-
-        var rows = new List<JsonNode>();
-        await foreach ( var row in result.ConfigureAwait( false ) )
-        {
-            if ( row == null )
-                continue;
-
-            var rowJson = row.ToString() as string;
-            if ( string.IsNullOrWhiteSpace( rowJson ) )
-                continue;
-
-            var node = JsonNode.Parse( rowJson );
-            if ( node != null )
-                rows.Add( node );
-        }
-        return rows;
-    }
+    private static string Keyspace( string bucket, string scope, string collection ) =>
+        scope is null or DefaultName && collection is null or DefaultName
+            ? $"`{bucket}`"
+            : $"`{bucket}`.`{scope}`.`{collection}`";
 }

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Couchbase;
 using Couchbase.Extensions.DependencyInjection;
 using Couchbase.Management.Collections;
+using Hyperbee.Migrations.Providers.Couchbase.Parsers;
 
 namespace Hyperbee.Migrations.Providers.Couchbase;
 
@@ -347,6 +348,22 @@ public static class CouchbaseHelper
             clusterHelper,
             $"SELECT RAW count(*) FROM system:indexes WHERE keyspace_id = '{Unquote( bucketName )}' AND name = '{Unquote( indexName )}'"
         ).ConfigureAwait( false );
+    }
+
+    // Index names are unique within a collection, not within a bucket. An index on the default
+    // collection is listed under the bucket name, without a scope.
+    internal static Task<bool> IndexExistsAsync( this ClusterHelper clusterHelper, KeyspaceRef keyspace, string indexName )
+    {
+        var scopeName = keyspace.ScopeName ?? "_default";
+        var collectionName = keyspace.CollectionName ?? "_default";
+
+        var filter = $"bucket_id = '{keyspace.BucketName}' AND scope_id = '{scopeName}' AND keyspace_id = '{collectionName}'";
+        if ( scopeName == "_default" && collectionName == "_default" )
+            filter = $"(({filter}) OR (bucket_id IS MISSING AND keyspace_id = '{keyspace.BucketName}'))";
+
+        return QueryExistsAsync(
+            clusterHelper,
+            $"SELECT RAW count(*) FROM system:indexes WHERE {filter} AND name = '{Unquote( indexName )}'" );
     }
 
     public static async Task<bool> PrimaryIndexExistsAsync( this ClusterHelper clusterHelper, string bucketName, string indexName )
