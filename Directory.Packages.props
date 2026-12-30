@@ -71,8 +71,7 @@
     <PackageVersion Include="OpenSearch.Net" Version="2.4.0" />
     <PackageVersion Include="OpenSearch.Net.Auth.AwsSigV4" Version="2.4.0" />
     <!-- AWS SDK v4, kept at the latest release like every other dependency. There is no entry for
-         AWSSDK.Core: the service packages bring in the version they were built for, and a pin
-         would make projects disagree about it.
+         AWSSDK.Core, and all AWS packages must ask for the same one (ADR-0034).
          OpenSearch.Aws needs AWSSDK.SecurityToken anyway. The SDK loads it by reflection for
          IRSA / web-identity / assume-role credentials in the default chain; without it those fail
          at runtime, not at build. Its Core is also newer than 4.1.1.2, the floor of AwsSigV4 2.4.0
