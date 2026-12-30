@@ -145,7 +145,7 @@ public class AerospikeRecordStoreLockTests
         Assert.AreEqual( beforeDispose, TouchCallCount( client ) );
 
         await client.Received( 1 ).Delete(
-            null,
+            Arg.Is<WritePolicy>( p => p.filterExp != null ),
             Arg.Any<CancellationToken>(),
             Arg.Is<Key>( k => k.userKey.ToString() == "migration_lock" ) );
     }
@@ -161,14 +161,15 @@ public class AerospikeRecordStoreLockTests
         handle.Dispose(); // second dispose must be a no-op
 
         await client.Received( 1 ).Delete(
-            null, Arg.Any<CancellationToken>(), Arg.Any<Key>() );
+            Arg.Any<WritePolicy>(), Arg.Any<CancellationToken>(), Arg.Any<Key>() );
     }
 
     [TestMethod]
-    public async Task RenewLoop_stops_on_key_not_found()
+    [DataRow( ResultCode.KEY_NOT_FOUND_ERROR )]
+    [DataRow( ResultCode.FILTERED_OUT )]
+    public async Task RenewLoop_stops_when_the_lock_is_lost( int resultCode )
     {
-        // If the lock record is gone (TTL already lapsed), keep-renewing-anyway is unsafe —
-        // another runner may have acquired the lock. The loop must stop and log.
+        // The record is gone, or it belongs to another runner.
 
         var client = Substitute.For<IAsyncClient>();
 
@@ -178,7 +179,7 @@ public class AerospikeRecordStoreLockTests
             .Returns( _ =>
             {
                 firstTouch.TrySetResult();
-                throw new AerospikeException( ResultCode.KEY_NOT_FOUND_ERROR );
+                throw new AerospikeException( resultCode );
             } );
 
         var time = new FakeTimeProvider( DateTimeOffset.UtcNow );
