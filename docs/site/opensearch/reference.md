@@ -30,7 +30,7 @@ Set these in `AddOpenSearchMigrations( options => ... )`.
 | ClusterHealthThreshold | `ClusterHealthThreshold` | `Yellow` | The health that the cluster must reach. |
 | WaitMode | `WaitMode` | `PerStatement` | When to [wait for the cluster](#wait-mode) after a change. |
 | ImplicitWaitTimeout | `TimeSpan` | 30 seconds | The time limit for one such wait. |
-| RequireUnsafeJustification | `bool` | `false` | Changes nothing at present. `UNSAFE` and `NO WAIT` always need a reason. |
+| RequireUnsafeJustification | `bool` | `false` | Refuse `UNSAFE` and `NO WAIT` without a reason. |
 | ActiveContext | `string` | none | The [contexts](resource-migrations.html#run-a-file-in-some-environments) of this environment, separated by commas. |
 | ContextResolutionPolicy | `ContextResolutionPolicy` | `SkipIfUnset` | What to do with a file that has a context when `ActiveContext` isn't set: skip it, or throw (`RequireExplicit`). |
 | AssumeIndicesExist | `bool` | `false` | Don't create the ledger and lock indices. |

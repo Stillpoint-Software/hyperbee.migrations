@@ -98,7 +98,7 @@ version they need.
   needs. A provider's major version never trails the major of the core
   package it references.
 - Patch and minor versions add behavior without breaking source
-  compatibility.
+  compatibility. Upgrade a provider and its `.Squash` package together.
 - The client SDK versions above are published as **minimums**, not caps:
   NuGet resolves the highest version anything in the consuming app asks
   for. When a client SDK ships a new major version whose types appear in

@@ -78,8 +78,9 @@ public class OpenSearchMigrationOptions : MigrationOptions
     public WaitMode WaitMode { get; set; } = WaitMode.PerStatement;
 
     /// <summary>
-    /// When true, <c>UNSAFE</c>-modified statements must include a non-empty justification
-    /// string. Recommended for production; off by default to keep test scripts terse.
+    /// When true, <c>UNSAFE</c> and <c>NO WAIT</c> must include a justification, such as
+    /// <c>NO WAIT("nothing reads this index yet")</c>. When false, they can also stand alone.
+    /// Recommended for production; off by default to keep test scripts terse.
     /// </summary>
     public bool RequireUnsafeJustification { get; set; } = false;
 

@@ -25,6 +25,8 @@ MyApp/
       statements.pql
       app/_default/         <- bucket/collection
         admin.json
+      app/sales/orders/     <- bucket/scope/collection
+        first-order.json
     2000-AddOrders/
       statements.pql
       statements.down.pql
@@ -95,10 +97,10 @@ CREATE INDEX idx_orders_customer ON `app`.`sales`.`orders` (customerId);
 
 ## Seed documents
 
-Put the JSON files in a folder named for the bucket and the collection, and pass that path. `app/_default` is the default collection of the bucket `app`:
+Put the JSON files in a folder named for the bucket and the collection, and pass that path. `app/_default` is the default collection of the bucket `app`. For a collection in another scope, add the scope in the middle, such as `app/sales/orders`:
 
 ```csharp
-await runner.DocumentsFromAsync( ["app/_default"], cancellationToken );
+await runner.DocumentsFromAsync( ["app/_default", "app/sales/orders"], cancellationToken );
 ```
 
 ```json
@@ -113,7 +115,6 @@ await runner.DocumentsFromAsync( ["app/_default"], cancellationToken );
 - Each document needs an `id` field with a text value. It becomes the document key, and it also stays in the document. The file name is only a label.
 - A file can hold one document, or an array of documents.
 - An existing document with the same key is replaced.
-- **The collection must be in the default scope.** For a collection in another scope, write the documents from a [code migration](../couchbase.html#write-a-code-migration).
 - **A path without files is not an error.** If documents are missing after a run, check that the files are embedded.
 
 ## Undo a migration

@@ -54,7 +54,7 @@ internal sealed class CouchbaseStatementExecutor
                 break;
 
             case StatementType.DropBucket:
-                await DropBucketAsync( statementItem ).ConfigureAwait( false );
+                await DropBucketAsync( statementItem, cancellationToken ).ConfigureAwait( false );
                 break;
 
             case StatementType.DropScope:
@@ -88,13 +88,20 @@ internal sealed class CouchbaseStatementExecutor
         await CreateBucketAndWaitForReadyAsync( item.BucketSettings, operationCancellationToken );
     }
 
-    private async Task DropBucketAsync( StatementItem item )
+    private async Task DropBucketAsync( StatementItem item, CancellationToken cancellationToken )
     {
-        if ( await _clusterHelper.BucketExistsAsync( item.Keyspace.BucketName ).ConfigureAwait( false ) )
+        if ( !await _clusterHelper.BucketExistsAsync( item.Keyspace.BucketName ).ConfigureAwait( false ) )
             return;
 
         _logger?.LogInformation( "DROP BUCKET {keyspace}", item.Keyspace );
         await _clusterHelper.Cluster.Buckets.DropBucketAsync( item.Keyspace.BucketName ).ConfigureAwait( false );
+
+        // A CREATE BUCKET with the same name can follow, and it skips a bucket that is still listed.
+        await WaitHelper.WaitUntilAsync(
+            async _ => !await _clusterHelper.BucketExistsAsync( item.Keyspace.BucketName ).ConfigureAwait( false ),
+            new PauseRetryStrategy(),
+            cancellationToken
+        ).ConfigureAwait( false );
     }
 
     private async Task CreateScopeAsync( StatementItem item, CancellationToken cancellationToken )
