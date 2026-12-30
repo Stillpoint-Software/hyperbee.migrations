@@ -8,13 +8,11 @@ namespace Hyperbee.Migrations.Providers.SqlServer.Squash;
 /// the range and the schema after it, scripted by DacFx.
 /// </summary>
 /// <remarks>The squash carries schema, not rows. Tables that got rows are reported.</remarks>
-public sealed class SqlServerSchemaStrategy : ISquashStrategy
+public sealed class SqlServerSchemaStrategy
 {
     private static readonly Regex Login = new( @"^(CREATE|ALTER|DROP) LOGIN (\[(?:[^\]]|\]\])+\])", RegexOptions.Compiled );
 
     private readonly SqlServerSnapshotCanonicalizer _canonicalizer;
-
-    public string ProviderId => SqlServerTopologySignature.ProviderIdValue;
 
     public SqlServerSchemaStrategy( SqlServerSnapshotCanonicalizer canonicalizer )
     {
@@ -22,13 +20,12 @@ public sealed class SqlServerSchemaStrategy : ISquashStrategy
     }
 
     public async Task<SquashGenerationResult> GenerateAsync(
-        ISquashGenerationContext context,
+        SqlServerSquashGenerationContext context,
         IReadOnlyList<MigrationDescriptor> descriptors,
         SquashGenerationOptions options,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not SqlServerSquashGenerationContext sqlServer )
-            return new SquashGenerationResult.Failed( $"{nameof( SqlServerSchemaStrategy )} needs a {nameof( SqlServerSquashGenerationContext )}." );
+        ArgumentNullException.ThrowIfNull( context );
 
         var replaces = (descriptors ?? [])
             .Select( descriptor => descriptor.Attribute.Version )
@@ -39,8 +36,8 @@ public sealed class SqlServerSchemaStrategy : ISquashStrategy
         if ( replaces.Length == 0 )
             return new SquashGenerationResult.Failed( "There are no migrations in the version range." );
 
-        var before = await sqlServer.CaptureSnapshotAsync( replaces[0] - 1, cancellationToken ).ConfigureAwait( false );
-        var after = await sqlServer.CaptureSnapshotAsync( replaces[^1], cancellationToken ).ConfigureAwait( false );
+        var before = await context.CaptureSnapshotAsync( replaces[0] - 1, cancellationToken ).ConfigureAwait( false );
+        var after = await context.CaptureSnapshotAsync( replaces[^1], cancellationToken ).ConfigureAwait( false );
 
         var script = _canonicalizer.Canonicalize( SqlServerSchemaSnapshot.Difference( before, after ) );
 
@@ -62,7 +59,7 @@ public sealed class SqlServerSchemaStrategy : ISquashStrategy
             Encoding: ContentEncoding.Utf8,
             Replaces: replaces,
             Diagnostics: Diagnostics( script, before, after ).ToArray(),
-            Topology: sqlServer.Topology );
+            Topology: context.Topology );
     }
 
     private static IEnumerable<string> Diagnostics( string script, SqlServerSchemaSnapshot before, SqlServerSchemaSnapshot after )

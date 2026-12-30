@@ -377,6 +377,19 @@ internal class SqlServerRecordStore : IMigrationRecordStore, ITransactionalRecor
         return found;
     }
 
+    public async Task<ReadOnlyIdSet> ReadRecordIdsAsync( CancellationToken cancellationToken = default )
+    {
+        var ids = new HashSet<string>( StringComparer.Ordinal );
+        await using var session = await LedgerSession.OpenAsync( _connectionFactory, cancellationToken: cancellationToken ).ConfigureAwait( false );
+        await using var command = session.CreateCommand( $"SELECT record_id FROM {_ledger}" );
+
+        await using var reader = await command.ExecuteReaderAsync( cancellationToken ).ConfigureAwait( false );
+        while ( await reader.ReadAsync( cancellationToken ).ConfigureAwait( false ) )
+            ids.Add( reader.GetString( 0 ) );
+
+        return ids;
+    }
+
     public async Task<ReadOnlyVersionSet> IntersectWithSquashedAsync(
         IEnumerable<long> versions,
         CancellationToken cancellationToken = default )

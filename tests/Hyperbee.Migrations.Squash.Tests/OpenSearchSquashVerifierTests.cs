@@ -68,34 +68,10 @@ public class OpenSearchSquashVerifierTests
     }
 
     [TestMethod]
-    public void ProviderId_IsOpenSearch()
-    {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() );
-        verifier.ProviderId.Should().Be( "opensearch" );
-    }
-
-    [TestMethod]
     public void Constructor_NullCanonicalizer_Throws()
     {
         Action act = () => new OpenSearchSquashVerifier( null! );
         act.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-    }
-
-    [TestMethod]
-    public async Task VerifyAsync_WrongContextType_ReturnsFailed()
-    {
-        var verifier = new OpenSearchSquashVerifier( new OpenSearchSnapshotCanonicalizer() )
-        {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
-        };
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "aerospike" );
-
-        var result = await verifier.VerifyAsync( wrongContext, MakeGenerated() );
-
-        result.Should().BeOfType<VerificationResult.Failed>()
-            .Which.Detail.Should().Contain( "OpenSearchSquashGenerationContext" );
     }
 
     [TestMethod]

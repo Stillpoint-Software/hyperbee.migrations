@@ -7,11 +7,9 @@ namespace Hyperbee.Migrations.Providers.SqlServer.Squash;
 /// Builds one database from the original migrations and one from the squash, and requires DacFx
 /// to find no difference between them (ADR-0019).
 /// </summary>
-public sealed class SqlServerSquashVerifier : ISquashVerifier
+public sealed class SqlServerSquashVerifier
 {
     private readonly SqlServerSnapshotCanonicalizer _canonicalizer;
-
-    public string ProviderId => SqlServerTopologySignature.ProviderIdValue;
 
     public SqlServerSquashVerifier( SqlServerSnapshotCanonicalizer canonicalizer )
     {
@@ -19,19 +17,18 @@ public sealed class SqlServerSquashVerifier : ISquashVerifier
     }
 
     public async Task<VerificationResult> VerifyAsync(
-        ISquashGenerationContext context,
+        SqlServerSquashGenerationContext context,
         SquashGenerationResult.Generated generated,
         CancellationToken cancellationToken = default )
     {
-        if ( context is not SqlServerSquashGenerationContext sqlServer )
-            return new VerificationResult.Failed( $"{nameof( SqlServerSquashVerifier )} needs a {nameof( SqlServerSquashGenerationContext )}.", "" );
+        ArgumentNullException.ThrowIfNull( context );
 
         var stopwatch = Stopwatch.StartNew();
 
         try
         {
-            var squashed = await sqlServer.CaptureFromGeneratedAsync( generated, cancellationToken ).ConfigureAwait( false );
-            var original = await sqlServer.CaptureSnapshotAsync( generated.Replaces[^1], cancellationToken ).ConfigureAwait( false );
+            var squashed = await context.CaptureFromGeneratedAsync( generated, cancellationToken ).ConfigureAwait( false );
+            var original = await context.CaptureSnapshotAsync( generated.Replaces[^1], cancellationToken ).ConfigureAwait( false );
 
             var difference = _canonicalizer.Canonicalize( SqlServerSchemaSnapshot.Difference( squashed, original ) );
 

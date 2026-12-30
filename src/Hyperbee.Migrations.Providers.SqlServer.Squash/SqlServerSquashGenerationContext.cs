@@ -13,7 +13,4 @@ public sealed record SqlServerSquashGenerationContext(
     long SquashVersion,
     SqlServerTopologySignature Topology,
     Func<long, CancellationToken, Task<SqlServerSchemaSnapshot>> CaptureSnapshotAsync,
-    Func<SquashGenerationResult.Generated, CancellationToken, Task<SqlServerSchemaSnapshot>> CaptureFromGeneratedAsync ) : ISquashGenerationContext
-{
-    public string ProviderId => SqlServerTopologySignature.ProviderIdValue;
-}
+    Func<SquashGenerationResult.Generated, CancellationToken, Task<SqlServerSchemaSnapshot>> CaptureFromGeneratedAsync );

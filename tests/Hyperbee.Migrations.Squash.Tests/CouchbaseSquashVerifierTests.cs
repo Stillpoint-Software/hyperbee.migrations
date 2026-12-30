@@ -74,34 +74,10 @@ public class CouchbaseSquashVerifierTests
     }
 
     [TestMethod]
-    public void ProviderId_IsCouchbase()
-    {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() );
-        verifier.ProviderId.Should().Be( "couchbase" );
-    }
-
-    [TestMethod]
     public void Constructor_NullCanonicalizer_Throws()
     {
         Action act = () => new CouchbaseSquashVerifier( null );
         act.Should().Throw<ArgumentNullException>().WithParameterName( "canonicalizer" );
-    }
-
-    [TestMethod]
-    public async Task VerifyAsync_WrongContextType_ReturnsFailed()
-    {
-        var verifier = new CouchbaseSquashVerifier( new CouchbaseSnapshotCanonicalizer() )
-        {
-            CaptureFromGeneratedAsync = ( _, _, _ ) => Task.FromResult( new SnapshotCaptureResult( SnapshotBlob ) )
-        };
-
-        var wrongContext = Substitute.For<ISquashGenerationContext>();
-        wrongContext.ProviderId.Returns( "mongodb" );
-
-        var result = await verifier.VerifyAsync( wrongContext, MakeGenerated() );
-
-        result.Should().BeOfType<VerificationResult.Failed>()
-            .Which.Detail.Should().Contain( "CouchbaseSquashGenerationContext" );
     }
 
     [TestMethod]

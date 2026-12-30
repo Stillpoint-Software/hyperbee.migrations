@@ -1,8 +1,6 @@
 ﻿using System.Reflection;
 using System.Runtime.Loader;
 using Hyperbee.Migrations.Providers.Sqlite.Resources;
-using Hyperbee.Migrations.Providers.Sqlite.Squash;
-using Hyperbee.Migrations.Squash;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -96,29 +94,6 @@ public static class ServiceCollectionExtensions
             provider => provider.GetRequiredService<SqliteMigrationRunner>() );
 
         services.AddTransient( typeof( SqliteResourceRunner<> ) );
-
-        // Squash codegen wiring (per ADR-0019). Components are stateless and
-        // idempotent; safe singletons.
-        services.TryAddSingleton<SqliteSnapshotCanonicalizer>();
-        services.TryAddSingleton<SqliteDataOpClassifier>();
-        services.TryAddSingleton( provider => new SchemaSnapshotStrategy(
-            provider.GetRequiredService<SqliteSnapshotCanonicalizer>(),
-            provider.GetRequiredService<SqliteDataOpClassifier>() ) );
-        services.TryAddSingleton( provider => new SqliteSquashVerifier(
-            provider.GetRequiredService<SqliteSnapshotCanonicalizer>() ) );
-        services.TryAddSingleton( provider =>
-        {
-            // Default topology instance for descriptor composition; live
-            // CaptureAsync overrides at runtime.
-            var descriptor = new SquashStrategyDescriptor(
-                TopologySignature: new SqliteTopologySignature(),
-                DataOpClassifier: provider.GetRequiredService<SqliteDataOpClassifier>(),
-                Generator: provider.GetRequiredService<SchemaSnapshotStrategy>(),
-                Verifier: provider.GetRequiredService<SqliteSquashVerifier>(),
-                Canonicalizer: provider.GetRequiredService<SqliteSnapshotCanonicalizer>() );
-            descriptor.EnsureValid();
-            return descriptor;
-        } );
 
         return services;
     }

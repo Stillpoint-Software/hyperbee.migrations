@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using System.Text.RegularExpressions;
 using Hyperbee.Migrations.Providers.SqlServer.Resources;
-using Hyperbee.Migrations.Squash;
 
 namespace Hyperbee.Migrations.Providers.SqlServer.Squash;
 
@@ -9,7 +8,7 @@ namespace Hyperbee.Migrations.Providers.SqlServer.Squash;
 /// Reduces a DacFx deployment script to the batches that change the schema, in one byte form
 /// (ADR-0019). What goes away is for sqlcmd: its variables, its messages and its checks.
 /// </summary>
-public sealed class SqlServerSnapshotCanonicalizer : ISnapshotCanonicalizer
+public sealed class SqlServerSnapshotCanonicalizer
 {
     private static readonly Regex Scaffolding = new(
         @"^(" +
@@ -22,8 +21,6 @@ public sealed class SqlServerSnapshotCanonicalizer : ISnapshotCanonicalizer
         RegexOptions.Compiled | RegexOptions.Singleline );
 
     private static readonly Regex LeadingComment = new( @"^\s*/\*.*?\*/\s*", RegexOptions.Compiled | RegexOptions.Singleline );
-
-    public string ProviderId => SqlServerTopologySignature.ProviderIdValue;
 
     public string Canonicalize( string snapshot )
     {

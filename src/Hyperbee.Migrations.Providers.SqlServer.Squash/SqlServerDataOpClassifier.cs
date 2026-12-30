@@ -4,7 +4,7 @@ using Hyperbee.Migrations.Squash;
 namespace Hyperbee.Migrations.Providers.SqlServer.Squash;
 
 /// <summary>Tells T-SQL that writes rows from T-SQL that changes the schema (ADR-0019).</summary>
-public sealed class SqlServerDataOpClassifier : IDataOpClassifier
+public sealed class SqlServerDataOpClassifier
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline | RegexOptions.CultureInvariant;
 

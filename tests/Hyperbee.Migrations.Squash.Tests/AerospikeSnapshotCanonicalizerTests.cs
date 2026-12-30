@@ -24,12 +24,6 @@ public class AerospikeSnapshotCanonicalizerTests
     private static readonly AerospikeSnapshotCanonicalizer Canonicalizer = new();
 
     [TestMethod]
-    public void ProviderId_IsAerospike()
-    {
-        Canonicalizer.ProviderId.Should().Be( "aerospike" );
-    }
-
-    [TestMethod]
     public void Canonicalize_BasicSnapshot_EmitsCreateSetAndCreateIndex()
     {
         const string snapshot = """
