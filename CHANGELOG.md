@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Hyperbee.Migrations.Providers.SqlServer.Squash`**, which adds SQL Server and Azure SQL to
   `hyperbee-migrations squash`. The script is the schema difference that DacFx computes, and it is
   verified on an empty database before the CLI writes it.
+- **CockroachDB and YugabyteDB support in `Hyperbee.Migrations.Providers.Postgres`.** On CockroachDB
+  the provider used to fail while it created its ledger. Neither database reliably rolls back DDL,
+  so there the runner marks a migration as in progress (ADR-0027) instead of running it in a
+  transaction. The `squash` command works on both, in containers of the same database.
 - **MongoDB resource files can run any database command** with `RUN COMMAND ON <db> { ... }`.
 - **`CREATE BUCKET ... WITH { ... }`** sets `evictionPolicy`, `replicaIndex`, `durabilityMinLevel`,
   `conflictResolutionType`, `compressionMode`, `storageBackend` and `maxTTL` on Couchbase.
@@ -49,6 +53,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`ToVersion` was ignored when the run had nothing to do at that version.** If that migration was
+  already applied, a second `Up` run applied every later one. If it was already undone, a second
+  `Down` run undid every earlier one. A version that no migration has was ignored too. The runner now
+  never goes past `ToVersion`, and logs how many migrations it holds back. **Check your
+  applications for an old `ToVersion` before you update:** one that still has it set may have been
+  getting new migrations anyway, and now stops getting them.
 - **A generated Postgres squash failed on a new database** with `schema "migration" already exists`,
   because it contained the migration ledger and every migration before the range. It now holds only
   what the range adds. Generate again any Postgres squash that you have not deployed yet.
@@ -115,6 +125,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   go of the lock after `LockMaxLifetime` (1 hour by default). All six now renew the lock until
   the migrations finish, however long that takes. On MongoDB, Postgres and SQLite,
   `LockMaxLifetime` is now how long the lock of a dead runner blocks the next one.
+- **PostgreSQL: runners that started together on a new database could crash** with
+  `duplicate key value violates unique constraint "pg_namespace_nspname_index"` or a similar error,
+  because all of them create the ledger tables before any can hold the lock. The provider now
+  retries.
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat
   without end.** With a wrong start method the migration never ran. With a wrong stop method it
   ran again on every pass. `[Migration( 1000, "development" )]` triggered this, because it sets a

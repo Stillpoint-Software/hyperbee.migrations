@@ -48,6 +48,17 @@ public class PostgresLockIntegrationTests
             await _container.DisposeAsync();
     }
 
+    // Runners that start together create the tables before any of them can hold the lock.
+    [TestMethod]
+    public async Task InitializeAsync_can_run_beside_itself_on_a_new_schema()
+    {
+        for ( var round = 0; round < 10; round++ )
+        {
+            var schema = $"init_race_{round}";
+            await Task.WhenAll( Enumerable.Range( 0, 8 ).Select( _ => Task.Run( () => BuildStoreAsync( schema ) ) ) );
+        }
+    }
+
     [TestMethod]
     public async Task CreateLockAsync_takes_over_an_expired_lock()
     {

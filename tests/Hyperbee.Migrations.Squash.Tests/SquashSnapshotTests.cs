@@ -8,7 +8,6 @@ namespace Hyperbee.Migrations.Squash.Tests;
 [TestClass]
 public class SquashSnapshotTests
 {
-    // Any other ToVersion would let the runner carry on past the range.
     [TestMethod]
     [DataRow( 10L, 10L )]
     [DataRow( 19L, 10L )]

@@ -79,6 +79,7 @@ instead of `netstandard2.1`. MIT licensed. [Read the documentation](https://stil
 | **MongoDB**    | `Hyperbee.Migrations.Providers.MongoDB`    | shell-like       | document conditional write      |
 | **OpenSearch** | `Hyperbee.Migrations.Providers.OpenSearch` | OpenSearch DSL   | `op_type=create` + realtime GET |
 | **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | lock table with expiry          |
+| **CockroachDB**, **YugabyteDB** | `Hyperbee.Migrations.Providers.Postgres` | raw `.sql` files | lock table with expiry |
 | **SQL Server** | `Hyperbee.Migrations.Providers.SqlServer`  | raw `.sql` files | lock table with expiry          |
 | **SQLite**     | `Hyperbee.Migrations.Providers.Sqlite`     | raw `.sql` files | lock table with expiry          |
 
