@@ -27,8 +27,7 @@ public class AerospikeRecordStoreInitializeTests
         MigrationSet = "SchemaMigrations",
         LockName = "migration_lock",
         LockExpireInterval = TimeSpan.FromSeconds( 60 ),
-        LockRenewInterval = TimeSpan.FromSeconds( 30 ),
-        LockMaxLifetime = TimeSpan.FromMinutes( 10 )
+        LockRenewInterval = TimeSpan.FromSeconds( 30 )
     };
 
     private static AerospikeRecordStore CreateStore( IAsyncClient client ) =>
