@@ -280,7 +280,30 @@ The provider uses a single Aerospike record as a distributed lock. Acquisition i
 
 ## Squash support
 
-The Aerospike provider ships full squash codegen via `InfoSnapshotStrategy`. The canonical output is AQL statement form: `CREATE INDEX` + sentinel-set membership recorded as section-headered text. The capture path probes the live cluster via `Info.Request("sets/<namespace>", "sindex/<namespace>")` and an injected snapshot delegate; the canonicalizer strips ephemeral counters (`objects`, `memory_used`, etc.) at every level.
+`hyperbee-migrations squash --provider aerospike` turns a range of migrations into one `.pql` file. The file holds:
+
+- **Only what the range adds.** A new cluster runs the migrations before the range first, then the squash. When the range starts at your first migration, the file holds the whole structure.
+- **Every secondary index,** in all namespaces. Each one is written as `CREATE INDEX WAIT`, so the squash ends when the indexes are ready.
+
+Before anything is written, the squash is applied to a new cluster, and the result must match the original migrations exactly. If it does not, the command fails and shows the difference.
+
+Run the file from the squash migration:
+
+```csharp
+[Migration( 3001, Replaces = new long[] { 1000, 2000, 3000 } )]
+public class Squash_3001( AerospikeResourceRunner<Squash_3001> runner ) : Migration
+{
+    public override Task UpAsync( CancellationToken cancellationToken = default )
+        => runner.StatementsFromAsync( "Squash_3001.pql", cancellationToken );
+}
+```
+
+What to watch for:
+
+- **Records are not carried over, and neither are sets.** Aerospike creates a set with its first record. When a new cluster needs records that the range wrote, write them in a `[DataMigration]` after the squash.
+- **Changing an earlier index is refused.** If the range alters or drops an index that an earlier migration created, start the range at or before that migration.
+- **Some things have no statement, so a range that adds one is refused:** UDF modules, and indexes on a list or map, on a blob, on an expression, inside a nested value, or on a whole namespace. Create them in a migration outside the range. Users and roles are not looked at.
+- **`--provider-option` settings for your own cluster:** `namespace` and `migration-set`, when your ledger is not `test.SchemaMigrations`.
 
 The Roslyn-based `AerospikeMigrationSourceScanner` enforces the `[DataMigration]` / `[StructuralOnly]` annotation requirement for migrations that write data via the SDK.
 
