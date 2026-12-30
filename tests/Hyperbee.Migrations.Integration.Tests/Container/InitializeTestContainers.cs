@@ -3,6 +3,7 @@ using Hyperbee.Migrations.Integration.Tests.Container.Couchbase;
 using Hyperbee.Migrations.Integration.Tests.Container.MongoDb;
 using Hyperbee.Migrations.Integration.Tests.Container.OpenSearch;
 using Hyperbee.Migrations.Integration.Tests.Container.Postgres;
+using Hyperbee.Migrations.Integration.Tests.Container.SqlServer;
 
 namespace Hyperbee.Migrations.Integration.Tests.Container;
 
@@ -15,6 +16,7 @@ public class InitializeTestContainers
     private const string Couchbase = "Couchbase";
     private const string Aerospike = "Aerospike";
     private const string OpenSearch = "OpenSearch";
+    private const string SqlServer = "SqlServer";
 
     [AssemblyInitialize]
     public static async Task Initialize( TestContext context )
@@ -28,7 +30,7 @@ public class InitializeTestContainers
             return;
 
         // HYPERBEE_TESTS_PROVIDERS_ONLY scopes the assembly initializer to a
-        // subset of providers. Without it, all five providers' containers
+        // subset of providers. Without it, every provider's container
         // start up — the historical default. With it, only the named
         // providers (comma-separated, case-insensitive) initialize. Examples:
         //
@@ -55,6 +57,8 @@ public class InitializeTestContainers
             await AerospikeTestContainer.Initialize( context );
         if ( providers is null || providers.Contains( OpenSearch ) )
             await OpenSearchTestContainer.Initialize( context );
+        if ( providers is null || providers.Contains( SqlServer ) )
+            await SqlServerTestContainer.Initialize( context );
     }
 
     private static HashSet<string>? ParseProviderFilter( string? raw )

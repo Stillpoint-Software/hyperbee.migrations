@@ -96,7 +96,7 @@ caught this way after the fact; they should have been caught this way first.
 Every integration class carries **exactly one** category, and everything runs
 automatically somewhere:
 
-- **`[TestCategory("Gating")]`** — 116 tests, on every PR, ~2 minutes. Qualifies only
+- **`[TestCategory("Gating")]`** — 146 tests, on every PR, ~2 minutes. Qualifies only
   if it uses just the shared `InitializeTestContainers` container, builds no Docker
   image, is not multi-node, finishes its provider's cell in about a minute, and has
   been observed green.
@@ -142,7 +142,7 @@ We use trunk-based GitHub flow:
 - Open the PR against `main`. CI runs unit + wire tests on net11 and net10, and on
   the .NET 8 runtime against the netstandard2.1 and net8.0 builds,
   plus the `Gating` integration tier (Postgres, MongoDB, OpenSearch, Aerospike,
-  multi-provider) on net10. The `LocalOnly` suite runs after merge — see
+  SQL Server, multi-provider) on net10. The `LocalOnly` suite runs after merge — see
   "Test tiers" above.
 - Squash-merge is the default.
 

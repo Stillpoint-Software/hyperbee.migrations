@@ -2,7 +2,7 @@
 layout: default
 title: Troubleshooting
 description: "Common Hyperbee.Migrations errors, what causes them, and how to recover: locks, duplicate versions, interrupted runs, and squashes."
-nav_order: 16
+nav_order: 17
 ---
 
 # Troubleshooting
@@ -64,6 +64,7 @@ This is expected when two pods or containers start at the same time. It is unexp
    | OpenSearch | 60 seconds         | `LockStaleAfter`     |
    | PostgreSQL | 1 hour             | `LockMaxLifetime`    |
    | MongoDB    | 1 hour             | `LockMaxLifetime`    |
+   | SQL Server | 1 hour             | `LockMaxLifetime`    |
    | SQLite     | 1 hour             | `LockMaxLifetime`    |
 
 3. **Release it by hand** if you can't wait. First confirm that no runner is active. With the default names:
@@ -73,6 +74,7 @@ This is expected when two pods or containers start at the same time. It is unexp
    - PostgreSQL: `DELETE FROM migration.ledger_lock;`
    - OpenSearch: `DELETE /.migrations-lock/_doc/migration_lock`
    - MongoDB: in the `migration` database, `db.ledger.deleteOne({ _id: 1 })`
+   - SQL Server: `DELETE FROM migration.ledger_lock;`
    - SQLite: `DELETE FROM migration_ledger_lock;`
 
 **On Couchbase, check `LockName`.** It has no default. While locking is on, a missing name fails with `ArgumentException: Value cannot be null or empty. (Parameter 'name')`.
@@ -138,7 +140,7 @@ Hyperbee.Migrations.MigrationInterruptedException: Migration [3000] SeedData (`r
 
 **Cause:** An earlier run started this migration but did not finish it. The migration threw an exception, or the process stopped. The runner does not repeat it, because the part that already ran could be applied twice.
 
-PostgreSQL and SQLite run a migration and its ledger row in one transaction, so they roll back instead. On those two, this happens only for squash migrations.
+PostgreSQL, SQL Server and SQLite run a migration and its ledger row in one transaction, so they roll back instead. On those three, this happens only for squash migrations.
 
 **Recovery:**
 
@@ -322,7 +324,7 @@ See [PostgreSQL](postgresql.html).
 
 **Cause:** This is by design. The runner records a migration as applied only **after** `UpAsync` returns.
 
-- **PostgreSQL and SQLite** roll the migration back, and the next run starts it again.
+- **PostgreSQL, SQL Server and SQLite** roll the migration back, and the next run starts it again.
 - **The other providers** leave an in-progress mark, and the next run stops with [`MigrationInterruptedException`](#symptom-migrationinterruptedexception), unless the migration has the `[StructuralOnly]` attribute.
 
 In both cases, a migration can run more than once:
@@ -407,6 +409,6 @@ See [Squashing Migrations](squashing-migrations.html) and [MongoDB](mongodb.html
 
 ## Still stuck?
 
-- Re-read the relevant provider page: [Aerospike](aerospike.html), [Couchbase](couchbase.html), [PostgreSQL](postgresql.html), [OpenSearch](opensearch.html), [MongoDB](mongodb.html), [SQLite](sqlite.html).
+- Re-read the relevant provider page: [Aerospike](aerospike.html), [Couchbase](couchbase.html), [PostgreSQL](postgresql.html), [OpenSearch](opensearch.html), [MongoDB](mongodb.html), [SQL Server](sqlserver.html), [SQLite](sqlite.html).
 - Review [Concepts](concepts.html) for the lock/ledger model and runner lifecycle.
 - File an issue at the [Hyperbee.Migrations repository](https://github.com/Stillpoint-Software/hyperbee.migrations) with the full exception message, the provider, and the migration class involved.

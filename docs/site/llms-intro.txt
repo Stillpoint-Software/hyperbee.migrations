@@ -1,14 +1,14 @@
 # Hyperbee.Migrations
 
-> Runs versioned, journaled database migrations for .NET on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, and SQLite. MIT licensed. Targets net11.0, net10.0, and netstandard2.1. The Aerospike, Couchbase, and Postgres packages have a net8.0 build instead of netstandard2.1.
+> Runs versioned, journaled database migrations for .NET on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, SQL Server, and SQLite. MIT licensed. Targets net11.0, net10.0, and netstandard2.1. The Aerospike, Couchbase, Postgres, and SQL Server packages have a net8.0 build instead of netstandard2.1.
 
-- Install the provider package, not the core one: `dotnet add package Hyperbee.Migrations.Providers.Postgres`, or `.Sqlite`, `.MongoDB`, `.Couchbase`, `.Aerospike`, `.OpenSearch`.
+- Install the provider package, not the core one: `dotnet add package Hyperbee.Migrations.Providers.Postgres`, or `.SqlServer`, `.Sqlite`, `.MongoDB`, `.Couchbase`, `.Aerospike`, `.OpenSearch`.
 - Register: call `services.Add{Provider}Migrations( options => ... )` after you register the database client. The container also needs `IConfiguration` and logging.
 - Run: `await provider.GetRequiredService<SqliteMigrationRunner>().RunAsync()`. Each provider has its own runner type, such as `PostgresMigrationRunner`. The base `MigrationRunner` throws when two providers are registered.
 - A migration is a class: `[Migration( 1000 )] public class CreateUsers : Migration` that overrides `UpAsync( CancellationToken )`. `DownAsync` is optional. Versions are `long` and must be unique.
-- Scripts: embed files in `Resources/{version}-{ClassName}/`, add `[assembly: ResourceLocation( "MyApp.Resources" )]`, and inject the runner, such as `SqliteResourceRunner<CreateUsers>`. Call `AllSqlFromAsync` for PostgreSQL and SQLite, or `StatementsFromAsync` and `DocumentsFromAsync` for the other providers.
+- Scripts: embed files in `Resources/{version}-{ClassName}/`, add `[assembly: ResourceLocation( "MyApp.Resources" )]`, and inject the runner, such as `SqliteResourceRunner<CreateUsers>`. Call `AllSqlFromAsync` for PostgreSQL, SQL Server, and SQLite, or `StatementsFromAsync` and `DocumentsFromAsync` for the other providers.
 - Profiles: write `[Migration( 1000, null, null, true, "development" )]`. Do not write `[Migration( 1000, "development" )]`. That sets a start method name, so the runner stops with `MigrationLoadException`. Version 4.1.2 and earlier loop without end.
 - Schedules: `[Migration( 2000, Cron = "0 2 * * *" )]` runs when it is due, and only when something starts the runner.
 - Locking is on by default. If another runner holds the lock, `RunAsync` logs a warning and returns without running anything. Couchbase needs `options.LockName`, because it has no default.
-- PostgreSQL and SQLite run a script and its ledger row in one transaction. The other providers stop with `MigrationInterruptedException` after a run that did not finish.
-- Prefer EF Core migrations to generate changes from an EF Core model, and FluentMigrator or DbUp for SQL Server, MySQL, or Oracle.
+- PostgreSQL, SQL Server, and SQLite run a script and its ledger row in one transaction. The other providers stop with `MigrationInterruptedException` after a run that did not finish.
+- Prefer EF Core migrations to generate changes from an EF Core model, and FluentMigrator or DbUp for MySQL or Oracle.

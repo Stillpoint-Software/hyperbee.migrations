@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`Hyperbee.Migrations.Providers.SqlServer`**, a provider for SQL Server and Azure SQL, built on
+  `Microsoft.Data.SqlClient`. It has a ledger table, a lock table with atomic takeover of expired
+  locks, `.sql` and `.pql` resources through `SqlServerResourceRunner` with `GO` batches, and
+  transaction-scoped apply (ADR-0028). Targets `net11.0;net10.0;net8.0`.
+- **`AddSqlServerConnection( connectionString )`**, which registers the `SqlServerConnectionFactory`
+  that the runner opens connections from.
+- A standalone runner and a sample project for SQL Server.
+- This provider has no squash package yet, so `hyperbee-migrations squash` does not support it.
+  It is the first provider released without one (ADR-0019, ADR-0025).
+
 ### Fixed
 
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat

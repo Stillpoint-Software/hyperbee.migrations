@@ -1,12 +1,12 @@
 ---
 layout: default
 title: Database migrations for .NET
-description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, or SQLite."
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, SQL Server, or SQLite."
 nav_order: 1
 tableOfContents: false
 hero:
   title: Database migrations for .NET
-  tagline: Versioned, journaled migrations for PostgreSQL, SQLite, MongoDB, Couchbase, Aerospike, and OpenSearch.
+  tagline: Versioned, journaled migrations for PostgreSQL, SQL Server, SQLite, MongoDB, Couchbase, Aerospike, and OpenSearch.
   image:
     alt: Hyperbee logo
     light: ../starlight/src/assets/hyperbee-light.svg
@@ -77,7 +77,7 @@ or embedded resource files, which are discovered, ordered, and run automatically
 
 ## Key Features
 
-- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, and **SQLite**
+- Supports **Aerospike**, **Couchbase**, **MongoDB**, **OpenSearch**, **PostgreSQL**, **SQL Server**, and **SQLite**
 - Code migrations with full dependency injection
 - Resource migrations with embedded SQL, N1QL, AQL, MongoDB commands, and OpenSearch DDL
 - Document seeding from JSON files
@@ -127,6 +127,7 @@ they only run once.
 | [OpenSearch](opensearch.html) | OpenSearch provider reference |
 | [OpenSearch FAQ - Template Propagation](opensearch-template-propagation-faq.html) | Detailed FAQ on OpenSearch index-template behavior |
 | [PostgreSQL](postgresql.html) | PostgreSQL provider reference |
+| [SQL Server](sqlserver.html) | SQL Server and Azure SQL provider reference |
 | [SQLite](sqlite.html) | SQLite provider reference |
 | [Squashing Migrations](squashing-migrations.html) | Compact long migration histories into a single fast-applying migration |
 | [Troubleshooting](troubleshooting.html) | Common errors, recovery flows, frequently asked questions |
@@ -143,6 +144,7 @@ dotnet add package Hyperbee.Migrations.Providers.Couchbase
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
+dotnet add package Hyperbee.Migrations.Providers.SqlServer
 dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 

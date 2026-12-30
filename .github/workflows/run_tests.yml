@@ -128,7 +128,7 @@ jobs:
           done
 
       # The netstandard2.1 builds (core, MongoDB, OpenSearch) and the net8.0 builds
-      # (Aerospike, Couchbase, Postgres) only run here: the suites execute on the
+      # (Aerospike, Couchbase, Postgres, SqlServer) only run here: the suites execute on the
       # .NET 8 runtime and resolve those assets, as a net8.0 consumer would.
       - name: Unit tests on .NET 8 (netstandard2.1 and net8.0 assets)
         if: matrix.framework == 'net10.0'
@@ -177,7 +177,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [postgres, mongodb, opensearch, aerospike, multi-provider]
+        provider: [postgres, mongodb, opensearch, aerospike, sqlserver, multi-provider]
         include:
           - provider: postgres
             providers-only: Postgres
@@ -191,6 +191,9 @@ jobs:
           - provider: aerospike
             providers-only: Aerospike
             filter: "FullyQualifiedName~Aerospike"
+          - provider: sqlserver
+            providers-only: SqlServer
+            filter: "FullyQualifiedName~SqlServer"
           - provider: multi-provider
             providers-only: Postgres,MongoDb
             filter: "FullyQualifiedName~MultiProviderHost"

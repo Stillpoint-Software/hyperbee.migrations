@@ -25,6 +25,7 @@
     <None Include="$(MSBuildThisFileDirectory)resource-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)runners.md" />
     <None Include="$(MSBuildThisFileDirectory)sqlite.md" />
+    <None Include="$(MSBuildThisFileDirectory)sqlserver.md" />
     <None Include="$(MSBuildThisFileDirectory)squashing-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)supported-versions.md" />
     <None Include="$(MSBuildThisFileDirectory)troubleshooting.md" />

@@ -6,7 +6,7 @@
 
 `Hyperbee.Migrations` runs versioned database migrations for .NET applications. You write each change as a C# class or an embedded
 script, and the runner applies it once per environment, in order. It supports Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL,
-and SQLite.
+SQL Server, and SQLite.
 
 ```
 dotnet add package Hyperbee.Migrations.Providers.Sqlite
@@ -57,8 +57,8 @@ CREATE TABLE users
 
 The first run creates the `users` table and records version 1000. The next run finds the record and does nothing.
 
-Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, and Postgres packages have a `net8.0` build instead of
-`netstandard2.1`. MIT licensed. [Read the documentation](https://stillpoint-software.github.io/hyperbee.migrations/).
+Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, Postgres, and SQL Server packages have a `net8.0` build
+instead of `netstandard2.1`. MIT licensed. [Read the documentation](https://stillpoint-software.github.io/hyperbee.migrations/).
 
 ## When to use it
 
@@ -72,7 +72,7 @@ Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, an
 **Use something else when:**
 
 - **You use EF Core and want migrations generated from your model.** Use [EF Core migrations](https://learn.microsoft.com/ef/core/managing-schemas/migrations/). Hyperbee.Migrations does not generate schema changes.
-- **You use SQL Server, MySQL, or Oracle.** There is no provider for them. [FluentMigrator](https://github.com/fluentmigrator/fluentmigrator) and [DbUp](https://github.com/DbUp/DbUp) cover more relational databases.
+- **You use MySQL or Oracle.** There is no provider for them. [FluentMigrator](https://github.com/fluentmigrator/fluentmigrator) and [DbUp](https://github.com/DbUp/DbUp) cover more relational databases.
 
 ## Supported providers
 
@@ -83,20 +83,21 @@ Targets `net11.0`, `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, an
 | **MongoDB**    | `Hyperbee.Migrations.Providers.MongoDB`    | shell-like       | document conditional write      |
 | **OpenSearch** | `Hyperbee.Migrations.Providers.OpenSearch` | OpenSearch DSL   | `op_type=create` + realtime GET |
 | **PostgreSQL** | `Hyperbee.Migrations.Providers.Postgres`   | raw `.sql` files | lock table with expiry          |
+| **SQL Server** | `Hyperbee.Migrations.Providers.SqlServer`  | raw `.sql` files | lock table with expiry          |
 | **SQLite**     | `Hyperbee.Migrations.Providers.Sqlite`     | raw `.sql` files | lock table with expiry          |
 
-Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 applications. The Aerospike, Couchbase and Postgres providers ship a **net8.0** build instead of netstandard2.1, because their database clients publish no netstandard build. Each package has its own version on NuGet.
+Targets **.NET 11 and 10**, plus **netstandard2.1** for .NET 8 and 9 applications. The Aerospike, Couchbase, Postgres and SQL Server providers ship a **net8.0** build instead of netstandard2.1, because their database clients publish no usable netstandard build. Each package has its own version on NuGet.
 
 The core `Hyperbee.Migrations` package comes with every provider. Install it directly only to write your own provider.
 
 To set up a provider, see [Getting started](https://stillpoint-software.github.io/hyperbee.migrations/getting-started.html) and the page for your database:
 [Aerospike](https://stillpoint-software.github.io/hyperbee.migrations/aerospike.html), [Couchbase](https://stillpoint-software.github.io/hyperbee.migrations/couchbase.html), [MongoDB](https://stillpoint-software.github.io/hyperbee.migrations/mongodb.html), [OpenSearch](https://stillpoint-software.github.io/hyperbee.migrations/opensearch.html),
-[PostgreSQL](https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html), or [SQLite](https://stillpoint-software.github.io/hyperbee.migrations/sqlite.html). For how migrations work, see [Concepts](https://stillpoint-software.github.io/hyperbee.migrations/concepts.html).
+[PostgreSQL](https://stillpoint-software.github.io/hyperbee.migrations/postgresql.html), [SQL Server](https://stillpoint-software.github.io/hyperbee.migrations/sqlserver.html), or [SQLite](https://stillpoint-software.github.io/hyperbee.migrations/sqlite.html). For how migrations work, see [Concepts](https://stillpoint-software.github.io/hyperbee.migrations/concepts.html).
 
 ## Squash old migrations
 
 A squash collapses a range of old migrations into one. Environments that already ran the range record the squash without running it. New
-environments run only the squash. Each provider has a `.Squash` package, such as `Hyperbee.Migrations.Providers.Postgres.Squash`, and the
+environments run only the squash. Each provider except SQL Server has a `.Squash` package, such as `Hyperbee.Migrations.Providers.Postgres.Squash`, and the
 `hyperbee-migrations` CLI in [`runners/`](runners/Hyperbee.Migrations.Cli/) generates the script. The CLI is built from this repository. It is not a NuGet
 tool.
 

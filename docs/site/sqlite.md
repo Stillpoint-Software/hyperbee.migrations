@@ -2,7 +2,7 @@
 layout: default
 title: SQLite Provider
 description: "Set up the SQLite provider: connection registration, options, embedded SQL files, transactions, foreign keys, locking, and squash support."
-nav_order: 14
+nav_order: 15
 ---
 
 # SQLite Provider

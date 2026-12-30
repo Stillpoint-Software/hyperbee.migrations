@@ -183,6 +183,10 @@ choices are specific to it:
   SQLite's default would create an empty file, which the fleet gate would read
   as an environment with nothing applied.
 
+SQL Server is an exception to the rule. Its first release has no codegen, so the
+CLI cannot squash it. The runtime half is complete: `Replaces`, auto-mark and
+`IntersectWithSquashedAsync` work, so a hand-written squash applies as usual.
+
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper
 versions to rot. Docker socket access is a documented prerequisite;

@@ -21,7 +21,7 @@ Resource-based migrations load and execute embedded resource files instead of in
 1. Create resource files in a `Resources/{version}-{ClassName}/` folder
 2. Add them as `EmbeddedResource` in the .csproj
 3. Inject the provider's resource runner into your migration
-4. Call `StatementsFromAsync` or `DocumentsFromAsync` (or `SqlFromAsync`/`AllSqlFromAsync` for Postgres and SQLite)
+4. Call `StatementsFromAsync` or `DocumentsFromAsync` (or `SqlFromAsync`/`AllSqlFromAsync` for Postgres, SQL Server and SQLite)
 
 ## Folder Convention
 
@@ -74,14 +74,14 @@ using Hyperbee.Migrations.Resources;
 [assembly: ResourceLocation( "MyProject.Resources" )]
 ```
 
-Without the attribute, PostgreSQL and SQLite look in the namespace of the migration class. The other providers throw
+Without the attribute, PostgreSQL, SQL Server and SQLite look in the namespace of the migration class. The other providers throw
 `NotSupportedException`.
 
 ## Statements (StatementsFromAsync)
 
 Execute database-specific statements from a resource file. The four NoSQL
 providers (Aerospike, Couchbase, MongoDB, OpenSearch) accept two file
-formats; PostgreSQL and SQLite use plain `.sql` files via `AllSqlFromAsync` /
+formats; PostgreSQL, SQL Server and SQLite use plain `.sql` files via `AllSqlFromAsync` /
 `SqlFromAsync` instead.
 
 ### Script form (`.pql`) -- recommended
@@ -90,7 +90,7 @@ The script form is the recommended shape for new migrations. Statements are
 written one-per-line (or multi-line) inside a plain text file with the
 `.pql` extension (*Provider Query Language* -- the extension is
 grammar-neutral; the statement grammar itself is provider-specific).
-Postgres and SQLite also accept their native `.sql`:
+Postgres, SQL Server and SQLite also accept their native `.sql`:
 
 ```
 -- Secondary indexes for the application's queries.
@@ -183,6 +183,7 @@ inside each statement is provider-specific:
 - **MongoDB**: SQL-flavored DSL -- `CREATE UNIQUE INDEX idx_users_email ON sample.users (email)`. The grammar is intentionally narrow; for arbitrary MongoDB commands (aggregation pipelines, schema validation rules, time-series options) inject `IMongoClient` and use a code migration instead.
 - **OpenSearch**: OpenSearch DSL -- `CREATE INDEX logs_v1 WITH BODY @logs_v1.json`, `ALIAS SWAP app FROM logs_v1 TO logs_v2`, `WAIT FOR YELLOW ON logs_v2`
 - **PostgreSQL**: plain SQL -- `.sql` files invoked via `AllSqlFromAsync` (see below)
+- **SQL Server**: plain T-SQL with `GO` batches -- the same methods as PostgreSQL, on `SqlServerResourceRunner<T>`. See [SQL Server](sqlserver.html)
 - **SQLite**: plain SQL -- the same methods as PostgreSQL, on `SqliteResourceRunner<T>`. See [SQLite](sqlite.html)
 
 ## Documents (DocumentsFromAsync)
@@ -252,7 +253,7 @@ Methods:
 - `AllSqlFromAsync()` -- executes ALL .sql files in the migration's resource folder
 - `SqlFromAsync(["CreateSchema.sql"])` -- executes specific named SQL files
 
-SQLite works the same way through `SqliteResourceRunner<T>`.
+SQL Server and SQLite work the same way through `SqlServerResourceRunner<T>` and `SqliteResourceRunner<T>`.
 
 ## Example: Complete Resource Migration
 

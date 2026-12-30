@@ -2,7 +2,7 @@
 layout: default
 title: Advanced Topics
 description: "Write a custom Hyperbee.Migrations provider, change record IDs and activation, use retry strategies, and handle its exceptions."
-nav_order: 18
+nav_order: 19
 ---
 
 # Advanced Topics
@@ -188,13 +188,13 @@ Each provider implements locking at the database layer using native primitives:
 
 ### Provider Lock Options
 
-| Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQLite |
-|---------------------|-----------|-----------|---------|------------|------------|--------|
-| LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockExpireInterval  | Yes       | Yes       | No      | No         | No         | No     |
-| LockRenewInterval   | Yes       | Yes       | No      | Yes        | No         | No     |
-| LockStaleAfter      | No        | No        | No      | Yes        | No         | No     |
+| Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQL Server | SQLite |
+|---------------------|-----------|-----------|---------|------------|------------|------------|--------|
+| LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes        | Yes    |
+| LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        | Yes        | Yes    |
+| LockExpireInterval  | Yes       | Yes       | No      | No         | No         | No         | No     |
+| LockRenewInterval   | Yes       | Yes       | No      | Yes        | No         | No         | No     |
+| LockStaleAfter      | No        | No        | No      | Yes        | No         | No         | No     |
 
 Aerospike, Couchbase, and OpenSearch have additional lock options because their
 lock implementations use renewal loops to extend the lock during long-running

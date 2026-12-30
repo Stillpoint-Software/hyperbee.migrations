@@ -2,7 +2,7 @@
 layout: default
 title: Squashing Migrations
 description: "Collapse a long migration history into one migration with the squash CLI: fleet manifest, review, safety checks, and recovery."
-nav_order: 15
+nav_order: 16
 ---
 
 # Squashing Migrations
@@ -15,10 +15,9 @@ fast-applying migration.
 the migration ledger has accumulated many entries, a squash compresses a
 contiguous range into one synthetic migration whose body recreates the
 equivalent end state. Mature environments auto-mark the squash without
-running its body; fresh installs run it once. **Every provider (Aerospike,
-Couchbase, MongoDB, OpenSearch, Postgres, SQLite) ships squash codegen** --
-being able to squash every provider is the proof that the strategy
-abstraction is correct.
+running its body; fresh installs run it once. **Every provider except
+SQL Server ships squash codegen** (Aerospike, Couchbase, MongoDB, OpenSearch,
+Postgres, SQLite). On SQL Server you write the squash script yourself.
 
 ---
 
@@ -245,7 +244,9 @@ migration was manually marked applied. Three documented recovery paths:
 
 ## Provider coverage
 
-All six providers ship squash codegen. Each provider's strategy
+Six of the seven providers ship squash codegen. SQL Server does not yet: the CLI
+cannot generate a squash for it, but the runner applies one you write by hand.
+See [SQL Server](sqlserver.html#squash-support). Each other provider's strategy
 canonicalizes the snapshot in its own way (pg_dump for Postgres;
 `sqlite_schema` for SQLite; index +
 mapping + template + ISM-policy diff for OpenSearch; collection +
@@ -262,10 +263,8 @@ verification round, ledger-record shape, recovery semantics -- is identical.
 | MongoDB | `listCollections` + per-collection `Indexes.List` admin commands | `IntrospectionSnapshotStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 | Couchbase | `system:keyspaces` + `system:indexes` (N1QL) + `/pools/default/buckets/<name>` (REST) | `HybridStrategy` | JSON-section form (`ContentKind.CanonicalJson`) |
 
-Shipping codegen for every provider is deliberate: the strategy abstraction
-is validated by every provider's implementation, not just one. The
-5-interface contract held intact across all six providers without
-modification.
+The strategy abstraction is validated by six implementations, not just one. The
+5-interface contract held intact across all of them without modification.
 
 ### Ephemeral database provisioning
 
@@ -310,7 +309,7 @@ override enables transitive squash auto-mark: a v3 application can apply
 a squash that *itself* replaces an earlier squash, and the runner will
 correctly recognize the intermediate squash as satisfied.
 **Every provider ships the full transitive override** -- Postgres,
-Aerospike, MongoDB, OpenSearch, Couchbase, and SQLite. The
+Aerospike, MongoDB, OpenSearch, Couchbase, SQL Server, and SQLite. The
 `IMigrationRecordStore` DIM default for this method is fail-loud (it
 throws rather than silently returning an empty set), so a future
 third-party provider that forgets the override fails visibly instead of

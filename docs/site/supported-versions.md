@@ -2,7 +2,7 @@
 layout: default
 title: Supported Versions
 description: "The .NET runtimes, database servers, and client SDK versions that Hyperbee.Migrations is built and tested against."
-nav_order: 17
+nav_order: 18
 ---
 
 # Supported Versions
@@ -26,9 +26,9 @@ central package list in `Directory.Packages.props`.
 | .NET 8.0 (LTS)   | Works     | `netstandard2.1` or `net8.0`   |
 
 The core library and the MongoDB, OpenSearch, and SQLite packages target `net11.0`,
-`net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, and Postgres
-packages target `net11.0`, `net10.0`, and `net8.0`, because their database
-clients publish no netstandard build. .NET 8.0 and 9.0 reached end of
+`net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, Postgres,
+and SQL Server packages target `net11.0`, `net10.0`, and `net8.0`, because their
+database clients publish no usable netstandard build. .NET 8.0 and 9.0 reached end of
 support on 2026-11-10; applications on them keep working through those
 downlevel builds.
 
@@ -52,13 +52,14 @@ the floor as a soft guarantee and validate against their own fixtures.
 | MongoDB    | `mongo:6.0`                             | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
 | OpenSearch | `opensearchproject/opensearch:2.18.0`   | 2.0               | AWS Managed OpenSearch is supported via the AWS extension package using SigV4 auth. The bootstrap probes `_plugins/_ism` vs `_opendistro/_ism` for AWS domain compatibility. |
 | PostgreSQL | `postgres:15.1`                         | 14                | The configured role needs `CREATE` on the target schema during `InitializeAsync` so the runner can create its ledger table.                                        |
+| SQL Server | `mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04` | 2016 | The database must exist. The login needs `CREATE SCHEMA` and `CREATE TABLE` on the first run. Azure SQL uses the same client and T-SQL, but CI does not test against it. |
 | SQLite     | 3.53.4 and 3.54.0, bundled              | 3.24              | There is no server: `Microsoft.Data.Sqlite` brings the engine. 3.24 is the first version with `ON CONFLICT DO UPDATE`, and matters only if you replace the bundled engine. |
 
 ## Client SDK package versions
 
 These are the central-managed versions in `Directory.Packages.props`,
-except Npgsql 11, which the two Postgres packages set in their own project
-files.
+except Npgsql 11 and the `net8.0` SqlClient, which the packages that use them
+set in their own project files.
 Override at the project level only when a specific consumer constraint
 requires it; mismatches between the runner and the provider library are
 not supported.
@@ -79,6 +80,8 @@ not supported.
 | Npgsql (`net10.0`, `net11.0`)                 | 11.0.0    |
 | Npgsql (`net8.0`)                             | 10.0.4    |
 | Npgsql.DependencyInjection (`net8.0` only)    | 10.0.4    |
+| Microsoft.Data.SqlClient (`net10.0`, `net11.0`) | 8.0.0   |
+| Microsoft.Data.SqlClient (`net8.0`)           | 7.1.2     |
 | Microsoft.Data.Sqlite (`net10.0`, `net11.0`)  | 11.0.1    |
 | Microsoft.Data.Sqlite (`netstandard2.1`)      | 10.0.16   |
 
