@@ -82,6 +82,8 @@ internal sealed class WalConnectionFactory( string connectionString )
 }
 ```
 
+In WAL mode, a migration that opens its own transaction and reads before it writes should call `connection.BeginTransaction()`, not `BeginTransaction( deferred: true )`. A deferred transaction fails with `database is locked` if the lock is renewed between the read and the write.
+
 ## Resource layout
 
 A migration's resources live in a folder named `{version}-{ClassName}`. Each `.sql` file inside it is an executable resource. `.pql` files are accepted too, and mean the same thing here.
