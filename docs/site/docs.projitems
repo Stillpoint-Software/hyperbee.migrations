@@ -20,6 +20,7 @@
     <None Include="$(MSBuildThisFileDirectory)mongodb.md" />
     <None Include="$(MSBuildThisFileDirectory)multi-provider-hosts.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch-template-propagation-faq.md" />
+    <None Include="$(MSBuildThisFileDirectory)mysql.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch.md" />
     <None Include="$(MSBuildThisFileDirectory)postgresql.md" />
     <None Include="$(MSBuildThisFileDirectory)resource-migrations.md" />

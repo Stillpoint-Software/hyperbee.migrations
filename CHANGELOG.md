@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`Hyperbee.Migrations.Providers.MySql`**, a provider for MySQL and MariaDB, built on
+  `MySqlConnector`. It has a ledger table, a lock table with atomic takeover of expired locks, and
+  `.sql` and `.pql` resources through `MySqlResourceRunner`. Both engines commit each DDL statement
+  by itself, so a failed migration is not rolled back: the next run stops with
+  `MigrationInterruptedException` (ADR-0027). Targets `net11.0;net10.0;netstandard2.1`.
+- A standalone runner and a sample project for MySQL.
+- The MySQL page shows how to replace columns on a large table in batches, with integration tests
+  for a stopped copy, an expired lock, and writes during the copy.
+- This provider has no squash package yet, so `hyperbee-migrations squash` does not support it
+  (ADR-0019, ADR-0025).
+
 ### Fixed
 
 - **A `StartMethod` or `StopMethod` name that matches no usable method made the runner repeat

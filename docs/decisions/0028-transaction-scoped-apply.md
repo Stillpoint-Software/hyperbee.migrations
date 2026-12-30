@@ -16,6 +16,7 @@ transaction (three of them physically cannot wrap a DDL-heavy migration):
 | MongoDB    | Tier 1 (for now) | Multi-doc transactions need a replica set and DDL-in-transaction is version-limited; Testcontainers (4.10) has no replica-set helper to verify against. The `ITransactionalRecordStore` seam is ready for a future replica-set-gated opt-in. Until then, the Tier-1 sentinel applies. |
 | Couchbase  | Tier 1 | KV/N1QL transactions exist but **DDL (bucket/scope/collection/index) is not transactional** — migrations are DDL-heavy, so no transaction can wrap them. |
 | Aerospike  | Tier 1 | No multi-record transactions in this client usage. |
+| MySQL, MariaDB | Tier 1 | Both commit the open transaction before each DDL statement. |
 | OpenSearch | Tier 1 | No transactions in the engine. |
 | SQLite     | **Tier 2 (fail-clean)** | `SqliteRecordStore : ITransactionalRecordStore`; one `SqliteConnection`+`SqliteTransaction` enrolled by the resource runner and the record store. The transaction is **deferred**: SQLite has a single write lock, and an immediate transaction would block a code migration that writes on its own connection. Such a body is not enrolled, as with Postgres. |
 

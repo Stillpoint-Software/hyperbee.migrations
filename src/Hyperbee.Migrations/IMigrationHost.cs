@@ -23,7 +23,7 @@
 /// </para>
 /// <para>
 /// Same interface for every first-party provider (Postgres, Aerospike,
-/// OpenSearch, MongoDB, Couchbase, SQLite) and any future third-party provider.
+/// OpenSearch, MongoDB, MySQL, Couchbase, SQLite) and any future third-party provider.
 /// Multi-provider hosts implement the same interface and wire multiple
 /// <c>Add{Provider}Migrations</c> calls; the CLI's <c>--provider</c> flag
 /// selects which typed runner to invoke from the returned service
