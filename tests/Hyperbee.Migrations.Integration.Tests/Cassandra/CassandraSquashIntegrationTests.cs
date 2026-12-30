@@ -162,7 +162,7 @@ public class CassandraSquashIntegrationTests
     [TestMethod]
     public async Task A_project_that_ignores_the_scratch_database_is_stopped()
     {
-        var elsewhere = await CassandraTestServer.Cassandra.ConnectAsync();
+        using var elsewhere = await CassandraTestServer.Cassandra.ConnectAsync();
         await CassandraTestServer.ClearAsync( elsewhere );
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>( () => RunSquashAsync( Cassandra, 1000, 1000, elsewhere, typeof( CreateStore ) ) );
@@ -226,7 +226,14 @@ public class CassandraSquashIntegrationTests
         services.AddSingleton<IConfiguration>( new ConfigurationBuilder().Build() );
         services.AddLogging();
         services.AddSingleton<ICluster>( _ => CassandraClusterFactory.Create( connectionString ) );
-        services.AddSingleton( provider => session ?? provider.GetRequiredService<ICluster>().Connect() );
+
+        // A session that the test passes in stays open: two builds share it, and the container
+        // disposes only what it creates.
+        if ( session != null )
+            services.AddSingleton( session );
+        else
+            services.AddSingleton( provider => provider.GetRequiredService<ICluster>().Connect() );
+
         services.AddCassandraMigrations( options =>
         {
             options.Keyspace = keyspace;
