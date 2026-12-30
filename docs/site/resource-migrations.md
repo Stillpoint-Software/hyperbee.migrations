@@ -185,7 +185,7 @@ inside each statement is provider-specific. For every statement, see the page fo
 - **MongoDB**: SQL-flavored DSL -- `CREATE UNIQUE INDEX idx_users_email ON sample.users (email)`. For everything else, such as validators, views, and time-series collections, `RUN COMMAND ON <db> { ... }` sends any database command.
 - **OpenSearch**: OpenSearch DSL -- `CREATE INDEX logs_v1 WITH BODY @logs_v1.json`, `ALIAS SWAP app FROM logs_v1 TO logs_v2`, `WAIT FOR YELLOW ON logs_v2`
 - **PostgreSQL**: plain SQL -- `.sql` files invoked via `AllSqlFromAsync` (see below)
-- **SQL Server**: plain T-SQL with `GO` batches -- the same methods as PostgreSQL, on `SqlServerResourceRunner<T>`. See [SQL Server](sqlserver.html)
+- **SQL Server**: plain T-SQL with `GO` batches -- the same methods as PostgreSQL, on `SqlServerResourceRunner<T>`. See [SQL Server](sqlserver/resource-migrations.html)
 - **SQLite**: plain SQL -- the same methods as PostgreSQL, on `SqliteResourceRunner<T>`. See [SQLite](sqlite.html)
 
 ## Documents (DocumentsFromAsync)

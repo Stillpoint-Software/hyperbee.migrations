@@ -169,7 +169,7 @@ Runs plain SQL files. If a script fails, the database is rolled back to where it
 
 Runs plain T-SQL files with `GO` batches, on SQL Server and Azure SQL. If a script fails, the database is rolled back to where it was.
 
-[Overview](sqlserver.html)
+[Overview](sqlserver.html) · [Resources](sqlserver/resource-migrations.html) · [Squash](sqlserver/squash.html) · [Reference](sqlserver/reference.html)
 
 </div>
 <div>

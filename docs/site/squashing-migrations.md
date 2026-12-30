@@ -50,7 +50,7 @@ Use a squash when **one of the following is true**:
 This section uses Postgres as the example. For the package, the command, and the
 manifest settings of your database, see its page: [Aerospike](aerospike/squash.html),
 [Couchbase](couchbase/squash.html), [MongoDB](mongodb/squash.html),
-[OpenSearch](opensearch/squash.html), [PostgreSQL](postgresql/squash.html), [SQL Server](sqlserver.html#squash-support), or
+[OpenSearch](opensearch/squash.html), [PostgreSQL](postgresql/squash.html), [SQL Server](sqlserver/squash.html), or
 [SQLite](sqlite/squash.html).
 
 > The CLI is not published as a NuGet tool. Build it from the [repository](https://github.com/Stillpoint-Software/hyperbee.migrations):
@@ -148,7 +148,7 @@ For SQLite, steps 3 to 5 use temp files instead of a container and read
 [Squash SQLite migrations](sqlite/squash.html).
 
 For SQL Server, DacFx computes the difference in steps 3 to 5. See
-[SQL Server](sqlserver.html#squash-support).
+[SQL Server](sqlserver/squash.html).
 
 ### 4. Author the squash migration class
 

@@ -37,4 +37,4 @@ Every provider has these options:
 
 Each provider adds options for its ledger, its lock, and its connection. See the reference page for
 [Aerospike](aerospike/reference.html), [Couchbase](couchbase/reference.html), [MongoDB](mongodb/reference.html),
-[OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), [SQL Server](sqlserver.html), or [SQLite](sqlite/reference.html).
+[OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), [SQL Server](sqlserver/reference.html), or [SQLite](sqlite/reference.html).
