@@ -116,6 +116,11 @@ public class SqlServerResourceRunner<TMigration>
                         await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
                     }
                 }
+                catch ( SqlException ex ) when ( cancellationToken.IsCancellationRequested )
+                {
+                    // SqlClient reports a canceled command as a failed one.
+                    throw new OperationCanceledException( ex.Message, ex, cancellationToken );
+                }
                 catch ( Exception ex )
                 {
                     // The server counts lines from the start of the batch, not of the file.
