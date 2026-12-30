@@ -61,7 +61,6 @@ public class OpenSearchRecordStoreIntegrationTests
             // Tighter TTLs for tests so we don't wait forever
             LockRenewInterval = TimeSpan.FromSeconds( 10 ),
             LockStaleAfter = TimeSpan.FromSeconds( 30 ),
-            LockMaxLifetime = TimeSpan.FromMinutes( 5 )
         };
     }
 

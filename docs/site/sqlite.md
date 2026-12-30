@@ -27,7 +27,6 @@ services.AddSqliteConnection( connectionString );
 services.AddSqliteMigrations( options =>
 {
     options.Assemblies.Add( typeof( CreateInitialSchema ).Assembly );
-    options.LockMaxLifetime = TimeSpan.FromMinutes( 15 );
 } );
 ```
 
@@ -46,7 +45,7 @@ await runner.RunAsync( cancellationToken );
 | ReplacesName | string | "migration_ledger_replaces" | Table holding the versions each squash replaces. |
 | LockName | string | "migration_ledger_lock" | Table holding the single lock row. |
 | LockingEnabled | bool | true | Take the lock before running. Turn off only for tests that own their database file. |
-| LockMaxLifetime | TimeSpan | 1 hour | How long a lock stays valid before another runner may take it over. |
+| LockMaxLifetime | TimeSpan | 1 hour | How long the lock of a dead runner blocks the next one. A running migration renews it. |
 
 Table names may contain letters, digits and underscores only. There is no `SchemaName` option, because SQLite has no schemas: the database file is the namespace. Change the table names if they would collide with application tables in the same file.
 
@@ -82,6 +81,8 @@ internal sealed class WalConnectionFactory( string connectionString )
     }
 }
 ```
+
+In WAL mode, a migration that opens its own transaction and reads before it writes should call `connection.BeginTransaction()`, not `BeginTransaction( deferred: true )`. A deferred transaction fails with `database is locked` if the lock is renewed between the read and the write.
 
 ## Resource layout
 
@@ -220,9 +221,9 @@ End the script with a check, and review its result in a test: `PRAGMA foreign_ke
 The lock is a single row with an expiry time. SQLite allows one writer at a time, but that protects one write, not a whole run, so the lock is still needed when two processes share a file.
 
 - **Taking the lock is one statement.** It inserts the row, or takes it over if its `release_on` has passed. Two runners that both see an expired lock cannot both win.
-- **Each lock has an owner.** A runner that outlived its lock cannot delete the lock of the runner that replaced it.
+- **Each lock has an owner.** A runner that could not renew its lock cannot delete the lock of the runner that replaced it.
 - **A runner that cannot get the lock skips its run.** It logs a warning and returns. If the first runner is in the middle of a write, the second waits up to the connection's `Default Timeout` (30 seconds) before it skips.
-- **The lock is not renewed.** Set `LockMaxLifetime` longer than your longest run, or a second runner can start before the first finishes.
+- **The lock is held until the migrations finish**, however long they take. If the runner dies, the lock expires after `LockMaxLifetime`.
 
 To release a lock left by a crashed runner without waiting, confirm that no runner is active, then run `DELETE FROM migration_ledger_lock;`.
 

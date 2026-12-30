@@ -14,6 +14,7 @@ public class CouchbaseMigrationOptions : MigrationOptions
 
     public string LockName { get; set; }
     public TimeSpan LockExpireInterval { get; set; }
+    [Obsolete( "The lock is held until the migrations finish. This setting has no effect." )]
     public TimeSpan LockMaxLifetime { get; set; }
     public TimeSpan LockRenewInterval { get; set; }
 
@@ -32,7 +33,6 @@ public class CouchbaseMigrationOptions : MigrationOptions
         ProvisionRetryInterval = TimeSpan.FromSeconds( 1 );
         ProvisionAttempts = 30;
 
-        LockMaxLifetime = TimeSpan.FromHours( 1 );
         LockExpireInterval = TimeSpan.FromMinutes( 5 );
         LockRenewInterval = TimeSpan.FromMinutes( 2 );
     }

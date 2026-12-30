@@ -9,6 +9,10 @@ public class PostgresMigrationOptions : MigrationOptions
     public string SchemaName { get; set; }
     public string TableName { get; set; }
     public string LockName { get; set; }
+    /// <summary>
+    /// How long the lock outlives a runner that stopped without releasing it. The lock is
+    /// renewed while migrations run, so it does not limit how long they may take.
+    /// </summary>
     public TimeSpan LockMaxLifetime { get; set; }
 
     public PostgresMigrationOptions()

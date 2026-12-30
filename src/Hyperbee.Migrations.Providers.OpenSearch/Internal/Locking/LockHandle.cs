@@ -9,10 +9,6 @@ namespace Hyperbee.Migrations.Providers.OpenSearch.Internal.Locking;
 //     primitives; tracked across renewals)
 //   - Realtime GET on takeover decisions (NF-1 from assessment 0002 —
 //     refresh-lag would otherwise produce false-positive takeovers)
-//   - LockMaxLifetime cancellation contract (PM-12): on ceiling, signals
-//     LockExpired CT and stops renewing. Surfacing the cancellation to the
-//     in-flight migration is the consumer's responsibility (link
-//     LockExpired to the migration CT at the call site)
 //
 // Disposal stops the renewal loop and best-effort deletes the lock document.
 
@@ -20,9 +16,7 @@ internal sealed class LockHandle : IDisposable
 {
     private readonly OpenSearchRecordStore _store;
     private readonly string _lockId;
-    private readonly DateTimeOffset _deadline;
     private readonly CancellationTokenSource _renewCts;
-    private readonly CancellationTokenSource _expiredCts;
     private readonly Task _renewTask;
 
     private long _seqNo;
@@ -40,20 +34,9 @@ internal sealed class LockHandle : IDisposable
         _seqNo = seqNo;
         _primaryTerm = primaryTerm;
 
-        _deadline = _store.TimeProvider.GetUtcNow() + _store.Options.LockMaxLifetime;
         _renewCts = new CancellationTokenSource();
-        _expiredCts = new CancellationTokenSource();
         _renewTask = RenewLockLoopAsync( _renewCts.Token );
     }
-
-    /// <summary>
-    /// Cancelled when the lock's max-lifetime ceiling is hit OR when renewal
-    /// fails terminally (CAS conflict — another runner has taken the lock).
-    /// Per R-05 / PM-12: the consumer should link this CT to the in-flight
-    /// migration's cancellation token so statements abort cleanly when the
-    /// lock is no longer held.
-    /// </summary>
-    public CancellationToken LockExpired => _expiredCts.Token;
 
     private async Task RenewLockLoopAsync( CancellationToken cancellationToken )
     {
@@ -68,18 +51,6 @@ internal sealed class LockHandle : IDisposable
                 }
                 catch ( OperationCanceledException )
                 {
-                    return;
-                }
-
-                if ( _store.TimeProvider.GetUtcNow() >= _deadline )
-                {
-                    _store.Logger.LogCritical(
-                        "Lock {lockId} reached LockMaxLifetime ({lifetime}); renewals stopped. " +
-                        "In-flight migration should observe LockExpired and abort. Per R-05 / PM-12, " +
-                        "another runner may take over the lock after LockStaleAfter elapses.",
-                        _lockId, _store.Options.LockMaxLifetime );
-
-                    SignalExpired();
                     return;
                 }
 
@@ -100,10 +71,8 @@ internal sealed class LockHandle : IDisposable
                 {
                     // CAS conflict during renewal — another runner has taken over the lock
                     _store.Logger.LogCritical(
-                        "Lock {lockId} renewal failed: another runner has taken the lock. " +
-                        "Cancelling in-flight migration via LockExpired.", _lockId );
+                        "Lock {lockId} renewal failed: another runner has taken the lock.", _lockId );
 
-                    SignalExpired();
                     return;
                 }
                 catch ( OperationCanceledException )
@@ -126,12 +95,6 @@ internal sealed class LockHandle : IDisposable
         }
     }
 
-    private void SignalExpired()
-    {
-        try { _expiredCts.Cancel(); }
-        catch ( ObjectDisposedException ) { /* race with Dispose */ }
-    }
-
     public void Dispose()
     {
         if ( Interlocked.CompareExchange( ref _disposed, 1, 0 ) != 0 )
@@ -152,7 +115,6 @@ internal sealed class LockHandle : IDisposable
         finally
         {
             _renewCts.Dispose();
-            _expiredCts.Dispose();
         }
 
         // Best-effort delete with current CAS values. If 409 (someone else has the lock now),
