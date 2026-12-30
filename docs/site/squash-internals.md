@@ -20,6 +20,7 @@ gate, verification round, ledger-record shape, recovery semantics -- is identica
 | Provider | Snapshot mechanism | Strategy class | Body output |
 |---|---|---|---|
 | Postgres | `pg_dump --schema-only` against an ephemeral container | `PgDumpSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
+| CockroachDB | `SHOW CREATE` against an ephemeral container | `PgDumpSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | Cassandra | `DESCRIBE SCHEMA` | `CassandraSquashProvider` | `.cql` text (`ContentKind.SqlText`) |
 | SQLite | `sqlite_schema`, read from a temp-file database | `SchemaSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | Aerospike | `info` commands: `namespaces`, `sindex/<ns>`, `udf-list` | `InfoSnapshotStrategy` | `CREATE INDEX` statements (`ContentKind.SqlText`) |

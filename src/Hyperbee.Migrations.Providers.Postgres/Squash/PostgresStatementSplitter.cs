@@ -77,13 +77,21 @@ public static class PostgresStatementSplitter
                 continue;
             }
 
-            // Single-quoted string with '' escape
+            // Single-quoted string with '' escape, and in an E'...' string also \'
             if ( c == '\'' )
             {
+                var backslashEscapes = i > 0 && preprocessed[i - 1] is 'e' or 'E'
+                    && (i == 1 || !(char.IsLetterOrDigit( preprocessed[i - 2] ) || preprocessed[i - 2] is '_' or '$'));
                 sb.Append( '\'' );
                 i++;
                 while ( i < n )
                 {
+                    if ( backslashEscapes && preprocessed[i] == '\\' && i + 1 < n )
+                    {
+                        sb.Append( preprocessed, i, 2 );
+                        i += 2;
+                        continue;
+                    }
                     if ( preprocessed[i] == '\'' )
                     {
                         if ( i + 1 < n && preprocessed[i + 1] == '\'' )

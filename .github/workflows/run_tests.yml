@@ -177,11 +177,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [postgres, cassandra, mongodb, opensearch, aerospike, multi-provider]
+        provider: [postgres, postgres-compatible, cassandra, mongodb, opensearch, aerospike, multi-provider]
         include:
           - provider: postgres
             providers-only: Postgres
             filter: "FullyQualifiedName~Postgres"
+          # CockroachDB and YugabyteDB. The tests start their own containers.
+          - provider: postgres-compatible
+            providers-only: None
+            filter: "FullyQualifiedName~WireCompatible"
           # The tests start their own container.
           - provider: cassandra
             providers-only: None

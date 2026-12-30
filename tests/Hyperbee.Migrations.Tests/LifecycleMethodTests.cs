@@ -86,13 +86,11 @@ public class LifecycleMethodTests
     }
 
     [TestMethod]
-    public async Task Bad_name_after_a_cron_target_that_is_not_due_throws()
+    public async Task Bad_name_after_a_cron_target_that_is_not_due_is_ignored()
     {
-        // the run goes on past a target that it skips, so the check before the run misses 221
         var store = new Store( "record.216.cron-with-unused-name-migration" ) { RunOn = DateTimeOffset.UtcNow.AddHours( 1 ) };
 
-        await Assert.ThrowsExactlyAsync<MigrationLoadException>( () =>
-            Run( [typeof( Cron_With_Unused_Name_Migration ), typeof( Missing_Start_After_Cron_Migration )], store, toVersion: 216 ) );
+        await Run( [typeof( Cron_With_Unused_Name_Migration ), typeof( Missing_Start_After_Cron_Migration )], store, toVersion: 216 );
 
         AssertRan();
     }

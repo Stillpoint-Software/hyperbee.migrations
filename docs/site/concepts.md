@@ -110,6 +110,10 @@ than running all available migrations:
 options.ToVersion = 2000; // stop after version 2000
 ```
 
+The version itself is included. The run stops there even if that migration is already applied.
+With `Direction.Down`, nothing below it is undone. The log says how many migrations the setting
+holds back.
+
 ## Direction (Up and Down)
 
 Every migration run has a direction:
