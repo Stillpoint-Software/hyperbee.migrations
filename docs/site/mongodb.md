@@ -3,7 +3,7 @@ layout: default
 title: MongoDB Provider
 nav_label: MongoDB
 description: "Run versioned MongoDB migrations from .NET: install the package, register the client, create indexes, seed documents, and write C# migrations."
-parent: Providers
+section: Providers
 nav_order: 3
 ---
 

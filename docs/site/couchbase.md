@@ -3,7 +3,7 @@ layout: default
 title: Couchbase Provider
 nav_label: Couchbase
 description: "Run versioned Couchbase migrations from .NET: install the package, register the cluster, create indexes, seed documents, and write C# migrations."
-parent: Providers
+section: Providers
 nav_order: 2
 ---
 

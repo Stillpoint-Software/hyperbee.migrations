@@ -109,7 +109,7 @@ dotnet Hyperbee.MigrationRunner.Couchbase.dll \
 | `--scope` | `-s` | `Migrations:ScopeName` |
 | `--collection` | `-c` | `Migrations:CollectionName` |
 
-The runner logs a failed migration and still exits with code 0, so a pipeline has to check the log. See [Runners](../runners.html) for Docker and environment variables.
+The runner logs a failed migration and still exits with code 0, so a pipeline has to check the log. See [Standalone Runners](../standalone-runners.html) for Docker and environment variables.
 
 ## Locking
 

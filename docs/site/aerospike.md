@@ -3,7 +3,7 @@ layout: default
 title: Aerospike Provider
 nav_label: Aerospike
 description: "Run versioned Aerospike migrations from .NET: install the package, register the client, create indexes, seed records, and write C# migrations."
-parent: Providers
+section: Providers
 nav_order: 1
 ---
 

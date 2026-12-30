@@ -121,7 +121,7 @@ dotnet Hyperbee.MigrationRunner.Sqlite.dll \
 | `--connection` | `-cs` | `Sqlite:ConnectionString` |
 | `--table` | `-t` | `Migrations:TableName` |
 
-The runner exits with code 1 if a migration fails. It creates the database file if there is none at that path, so check the path first. See [Runners](../runners.html) for Docker and environment variables.
+The runner exits with code 1 if a migration fails. It creates the database file if there is none at that path, so check the path first. See [Standalone Runners](../standalone-runners.html) for Docker and environment variables.
 
 ## Locking
 

@@ -2,7 +2,8 @@
 layout: default
 title: Resource Migrations
 description: "Run embedded SQL, N1QL, AQL, MongoDB, and OpenSearch files as migrations, and seed documents from JSON files."
-nav_order: 6
+section: Writing migrations
+nav_order: 2
 ---
 
 # Resource Migrations
@@ -250,6 +251,6 @@ public class CreateInitialSchema(AerospikeResourceRunner<CreateInitialSchema> re
 |---|---|---|
 | Schema/DDL changes | Preferred -- declarative, reviewable | Works but verbose |
 | Data seeding | Good for static seed data | Better for computed/dynamic data |
-| Complex logic | Not suitable | Required |
+| Complex logic | Combine with a code migration | Full C# |
 | Database client access | Not available | Full DI access |
 | Reviewability | SQL/JSON files are easy to diff | C# code requires more context |

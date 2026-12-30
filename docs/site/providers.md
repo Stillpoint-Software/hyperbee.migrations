@@ -1,8 +1,10 @@
 ---
 layout: default
 title: Providers
+nav_label: Compare Providers
 description: "Compare the Hyperbee.Migrations providers for Aerospike, Couchbase, MongoDB, OpenSearch, PostgreSQL, and SQLite, and find the pages for yours."
-nav_order: 9
+section: Providers
+nav_order: 0
 ---
 
 # Providers
@@ -48,4 +50,4 @@ Every provider has the same pages:
 
 ## More than one provider
 
-One application can use several providers. See [Multi-provider hosts](multi-provider-hosts.html). To write a provider for another database, see [Advanced topics](advanced.html).
+One application can use several providers. See [Multi-provider hosts](multi-provider-hosts.html). To write a provider for another database, see [Extending the Library](advanced.html).

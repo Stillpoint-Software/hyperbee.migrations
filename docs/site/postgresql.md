@@ -3,7 +3,7 @@ layout: default
 title: PostgreSQL Provider
 nav_label: PostgreSQL
 description: "Run versioned PostgreSQL migrations from .NET: install the package, register Npgsql, and write your first SQL and C# migrations."
-parent: Providers
+section: Providers
 nav_order: 5
 ---
 

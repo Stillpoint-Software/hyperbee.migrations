@@ -23,8 +23,12 @@
     <None Include="$(MSBuildThisFileDirectory)couchbase\resource-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)couchbase\squash.md" />
     <None Include="$(MSBuildThisFileDirectory)couchbase\statements.md" />
+    <None Include="$(MSBuildThisFileDirectory)exceptions.md" />
     <None Include="$(MSBuildThisFileDirectory)getting-started.md" />
     <None Include="$(MSBuildThisFileDirectory)index.md" />
+    <None Include="$(MSBuildThisFileDirectory)locking.md" />
+    <None Include="$(MSBuildThisFileDirectory)migration-attribute.md" />
+    <None Include="$(MSBuildThisFileDirectory)migration-options.md" />
     <None Include="$(MSBuildThisFileDirectory)mongodb.md" />
     <None Include="$(MSBuildThisFileDirectory)mongodb\reference.md" />
     <None Include="$(MSBuildThisFileDirectory)mongodb\resource-migrations.md" />
@@ -37,6 +41,7 @@
     <None Include="$(MSBuildThisFileDirectory)opensearch\resource-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch\squash.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch\statements.md" />
+    <None Include="$(MSBuildThisFileDirectory)overview.md" />
     <None Include="$(MSBuildThisFileDirectory)postgresql.md" />
     <None Include="$(MSBuildThisFileDirectory)postgresql\reference.md" />
     <None Include="$(MSBuildThisFileDirectory)postgresql\resource-migrations.md" />
@@ -48,8 +53,13 @@
     <None Include="$(MSBuildThisFileDirectory)sqlite\reference.md" />
     <None Include="$(MSBuildThisFileDirectory)sqlite\resource-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)sqlite\squash.md" />
+    <None Include="$(MSBuildThisFileDirectory)squash-command.md" />
+    <None Include="$(MSBuildThisFileDirectory)squash-internals.md" />
+    <None Include="$(MSBuildThisFileDirectory)squash-safety.md" />
     <None Include="$(MSBuildThisFileDirectory)squashing-migrations.md" />
+    <None Include="$(MSBuildThisFileDirectory)standalone-runners.md" />
     <None Include="$(MSBuildThisFileDirectory)supported-versions.md" />
+    <None Include="$(MSBuildThisFileDirectory)troubleshooting-providers.md" />
     <None Include="$(MSBuildThisFileDirectory)troubleshooting.md" />
     <None Include="$(MSBuildThisFileDirectory)llms-intro.txt" />
   </ItemGroup>

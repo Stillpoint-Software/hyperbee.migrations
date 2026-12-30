@@ -1,11 +1,15 @@
 ---
 layout: default
-title: Advanced Topics
-description: "Write a custom Hyperbee.Migrations provider, change record IDs and activation, use retry strategies, and handle its exceptions."
-nav_order: 18
+title: Extending the Library
+description: "Write a custom Hyperbee.Migrations provider, change record IDs and activation, and use the retry strategies."
+section: Reference
+nav_order: 6
 ---
 
-# Advanced Topics
+# Extending the Library
+
+Write a provider for another database, or replace parts of the runner. For locks, see [Locking](locking.html). For the
+exceptions that the library throws, see [Exceptions](exceptions.html).
 
 ## Writing a Custom Provider
 
@@ -173,49 +177,3 @@ Two built-in retry strategies are available for polling operations:
 
 These are used by `WaitHelper` for polling operations such as waiting for
 Aerospike secondary index readiness.
-
-## Distributed Locking Details
-
-Each provider implements locking at the database layer using native primitives:
-
-- Locks have a maximum lifetime to prevent orphaned locks from blocking
-  future runs.
-- The lock is acquired in a `using` block and released automatically when
-  disposed.
-- If lock acquisition fails, the record store throws
-  `MigrationLockUnavailableException`. The runner catches it, logs a warning,
-  and skips the run, so `RunAsync` returns without an error.
-
-### Provider Lock Options
-
-| Option              | Aerospike | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQLite |
-|---------------------|-----------|-----------|---------|------------|------------|--------|
-| LockName            | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockMaxLifetime     | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockExpireInterval  | Yes       | Yes       | No      | No         | No         | No     |
-| LockRenewInterval   | Yes       | Yes       | No      | Yes        | No         | No     |
-| LockStaleAfter      | No        | No        | No      | Yes        | No         | No     |
-
-Aerospike, Couchbase, and OpenSearch have additional lock options because their
-lock implementations use renewal loops to extend the lock during long-running
-migrations. OpenSearch additionally exposes `LockStaleAfter` for forensic
-recovery from crashed runners (it uses a split lock index).
-
-## Error Handling
-
-The library defines these exceptions for migration failures:
-
-| Exception | Description |
-|-----------|-------------|
-| `MigrationException` | Base exception for all migration errors |
-| `DuplicateMigrationException` | Two migrations share the same version number |
-| `MigrationLockUnavailableException` | Distributed lock could not be acquired |
-| `MigrationTimeoutException` | A resource operation exceeded its timeout |
-| `MigrationInterruptedException` | An earlier run stopped partway through a migration |
-| `MidRangeSquashException` | The ledger has only some of the versions that a squash replaces |
-| `RetryTimeoutException` | Polling via WaitHelper exceeded its timeout |
-
-All of these except `RetryTimeoutException` derive from `MigrationException`.
-Errors from the database client, such as `NpgsqlException`, pass through unchanged,
-and so do the exceptions of the OpenSearch provider, which derive from
-`OpenSearchProviderException`.

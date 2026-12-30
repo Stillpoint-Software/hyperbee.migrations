@@ -3,7 +3,7 @@ layout: default
 title: SQLite Provider
 nav_label: SQLite
 description: "Run versioned SQLite migrations from .NET: install the package, register a connection, and write your first SQL and C# migrations."
-parent: Providers
+section: Providers
 nav_order: 6
 ---
 

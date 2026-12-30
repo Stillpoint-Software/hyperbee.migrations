@@ -92,7 +92,7 @@ dotnet Hyperbee.MigrationRunner.MongoDB.dll \
 | `--database` | `-d` | `Migrations:DatabaseName` |
 | `--collection` | `-v` | `Migrations:CollectionName` |
 
-The runner logs a failed migration and still exits with code 0, so a pipeline has to check the log. See [Runners](../runners.html) for Docker and environment variables.
+The runner logs a failed migration and still exits with code 0, so a pipeline has to check the log. See [Standalone Runners](../standalone-runners.html) for Docker and environment variables.
 
 ## Locking
 

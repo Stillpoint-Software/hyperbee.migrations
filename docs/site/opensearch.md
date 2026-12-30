@@ -3,7 +3,7 @@ layout: default
 title: OpenSearch Provider
 nav_label: OpenSearch
 description: "Run versioned OpenSearch migrations from .NET: install the package, register the client, create indices and templates, and write C# migrations."
-parent: Providers
+section: Providers
 nav_order: 4
 ---
 

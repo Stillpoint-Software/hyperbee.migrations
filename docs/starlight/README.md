@@ -14,7 +14,7 @@ npm run dev
 ```
 
 Open http://localhost:4321/hyperbee.migrations/. Pages reload as you edit.
-Restart the server after changing `title`, `parent`, `nav_label`, or `nav_order`, because the sidebar is built at startup.
+Restart the server after changing `title`, `section`, `parent`, `nav_label`, or `nav_order`, because the sidebar is built at startup.
 
 Search works only in a production build:
 
@@ -31,13 +31,14 @@ Add a Markdown file under `docs/site` with this front matter:
 ---
 title: My Page
 description: One sentence that says what the page answers.
-parent: Overview   # optional: the title of the parent page
+section: Reference   # one of the headings in sidebar.mjs
 nav_order: 5
 nav_label: Short   # optional: a shorter name for the sidebar
 ---
 ```
 
-`parent` must match the parent's `title`, so titles must be unique.
+To put a page under another page, replace `section` with `parent` and the title of that page. Titles must be unique.
+A page without either one is listed after the sections.
 
 The build fails if `title` or `description` is missing.
 

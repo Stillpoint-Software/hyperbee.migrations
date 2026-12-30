@@ -2,7 +2,8 @@
 layout: default
 title: Getting Started
 description: "Add Hyperbee.Migrations to a .NET project: install a provider, write a migration, register the services, and run it at startup."
-nav_order: 3
+section: Start here
+nav_order: 2
 ---
 
 # Getting Started
