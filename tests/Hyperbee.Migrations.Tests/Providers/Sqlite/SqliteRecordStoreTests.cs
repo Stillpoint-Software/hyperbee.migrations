@@ -363,6 +363,29 @@ public class SqliteRecordStoreTests
         database.ScalarCount( "SELECT count(*) FROM migration_ledger_lock" ).Should().Be( 0 );
     }
 
+    // SQLite allows one writer, so a lock can expire while a migration's transaction is
+    // open. The transaction that records the migration renews it, so that the commit does
+    // not let a waiting runner in.
+    [TestMethod]
+    public async Task WriteAsync_RenewsTheHeldLockInTheSameTransaction()
+    {
+        using var database = new SqliteTempDatabase();
+        var store = CreateStore( database );
+        await store.InitializeAsync();
+        using var held = await store.CreateLockAsync();
+
+        await using ( var connection = await database.Factory.OpenConnectionAsync() )
+        await using ( var command = connection.CreateCommand() )
+        {
+            command.CommandText = "UPDATE migration_ledger_lock SET release_on = '2000-01-01T00:00:00.0000000Z'";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await store.WriteAsync( new MigrationRecord { Id = "record.1", RunOn = DateTimeOffset.UtcNow }, WritePrecondition.None );
+
+        await Assert.ThrowsExactlyAsync<MigrationLockUnavailableException>( () => CreateStore( database ).CreateLockAsync() );
+    }
+
     // Release is scoped to the acquisition's own owner token, so a runner that
     // outlived its lock cannot delete the row its successor now holds.
     //

@@ -39,7 +39,6 @@ services.AddAerospikeMigrations( options =>
 | LockName | string | "migration_lock" |
 | LockExpireInterval | TimeSpan | 60 seconds |
 | LockRenewInterval | TimeSpan | 30 seconds |
-| LockMaxLifetime | TimeSpan | 1 hour |
 | LockingEnabled | bool | true |
 
 ### Locking
@@ -49,9 +48,8 @@ The provider uses a distributed lock stored as an Aerospike record to prevent si
 ```csharp
 services.AddAerospikeMigrations( options =>
 {
-    options.LockingEnabled  = true;                            // default
-    options.LockName        = "migration_lock";                // lock record key
-    options.LockMaxLifetime = TimeSpan.FromHours( 1 );         // longest total hold
+    options.LockingEnabled = true;                // default
+    options.LockName       = "migration_lock";    // lock record key
 } );
 ```
 
@@ -278,7 +276,7 @@ The resource runner discovers documents by walking the `<namespace>/<set>` path 
 
 ## Locking semantics
 
-The provider uses a single Aerospike record as a distributed lock. Acquisition uses a generation-aware put so two runners cannot both claim the lock; the holder's heartbeat refreshes the record TTL. `LockMaxLifetime` caps total wall-clock hold so a hung migration cannot lock forever -- when reached, the in-flight migration is canceled cleanly via the cancellation token.
+The provider uses a single Aerospike record as a distributed lock. Acquisition uses a generation-aware put so two runners cannot both claim the lock; the holder's heartbeat refreshes the record TTL until its migrations finish, however long they take. If the runner dies, the record expires after `LockExpireInterval`.
 
 ## Squash support
 
