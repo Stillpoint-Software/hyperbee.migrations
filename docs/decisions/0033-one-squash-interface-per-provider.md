@@ -17,14 +17,14 @@ Nothing used them as abstractions. The CLI never resolved the bundle, and each p
 
 **A provider implements `ISquashProvider` and no other squash interface, except `ITopologySignature` for the value it reports.** How it divides the work behind `ISquashProvider` is its own choice.
 
-- Removed from core: `ISquashStrategy`, `ISnapshotCanonicalizer`, `ISquashVerifier`, `IDataOpClassifier`, `ISquashGenerationContext`, `SquashStrategyDescriptor` and `NullSquashStrategy`.
+- Obsolete and hidden in core: `ISquashStrategy`, `ISnapshotCanonicalizer`, `ISquashVerifier`, `IDataOpClassifier`, `ISquashGenerationContext`, `SquashStrategyDescriptor` and `NullSquashStrategy`. Nothing in the repository uses them. They stay until the next major version, because provider packages before 4.2 load them at startup.
 - `ITopologySignature` stays. `SquashGenerationResult.Generated` carries one, so it is part of what a provider returns.
 - `VerificationResult` and `DataOpClassification` stay, as plain result types that providers can share.
 - The strategy, canonicalizer, verifier and classifier classes of the existing providers stay, without the interfaces and without a `ProviderId`. Their methods take the provider's own context type, so a wrong context is a compile error and no longer a `Failed` result.
 - `Add{Provider}Migrations` no longer registers squash classes.
 - A provider that cannot squash yet returns `SquashGenerationResult.Failed` from `ISquashProvider.GenerateAsync`, or ships no squash package.
 
-This breaks public API in core and in every provider. Every package takes a new minor version in the same change: 4.2, and 5.1 for the two Postgres packages. This is a recorded exception to ADR-0032 Rule 4, which asks for a new major version.
+Core keeps its public API, so it takes a new minor version, 4.2. The squash classes of the provider packages do change. They are public, but only the provider's own `.Squash` package uses them, so the provider packages also take a minor version: 4.2, and 5.1 for the two Postgres packages.
 
 ## Consequences
 
@@ -33,8 +33,8 @@ This breaks public API in core and in every provider. Every package takes a new 
 - Applications that only run migrations no longer register squash classes.
 
 **Negative:**
-- Code that used the removed types, or resolved a squash class from the container, must change. Create the class with `new` instead.
-- A provider package from before this change does not work with core 4.2, and NuGet does not prevent the combination. Upgrade the packages together.
+- Code that used a provider's squash classes through these interfaces, or resolved them from the container, must change. Create the class with `new` instead.
+- A `.Squash` package from before this change does not work with the new provider package, and NuGet does not prevent the combination. Upgrade the two together.
 
 **Neutral:**
 - The squash output, the CLI and the migration ledger do not change.
@@ -42,4 +42,4 @@ This breaks public API in core and in every provider. Every package takes a new 
 ## Alternatives Considered
 
 - **Require the full set from every provider.** Symmetric too, but it spreads code that nothing uses.
-- **Mark the types obsolete first.** The six providers would keep implementing them, and the two patterns would remain until the next major version.
+- **Remove the types from core.** Provider packages before 4.2 then fail at startup with `TypeLoadException` when an application upgrades only core, and NuGet does not warn about it. That needs a new major version.

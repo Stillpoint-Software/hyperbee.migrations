@@ -33,8 +33,6 @@ Nerdbank.GitVersioning then computes the patch number from the commits that touc
 
 Rule 4 exists because of how the dependency floor is written. A provider's package declares the version of core it was built against as a minimum, for example `Hyperbee.Migrations >= 4.1.3`. NuGet satisfies that minimum with 5.0. If 5.0 is binary-incompatible, the 4.x provider then fails at runtime.
 
-**Exception, 2026-12-30: core 4.2 breaks public API without a new major version.** ADR-0033 removed squash types that nothing outside the providers used. Rule 4 would have moved every package to 5.0, and the Postgres packages to 6.0, for a change that most applications never see. Every package takes a new minor version in the same change instead: 4.2, and 5.1 for the two Postgres packages. Packages published before it do not work with core 4.2, and their dependency floor does not say so, so the CHANGELOG tells users to upgrade all packages together. The exception covers this release only. Rule 4 still applies to the next breaking change.
-
 ## Consequences
 
 **Positive:**

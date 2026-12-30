@@ -16,16 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking
 
-- **A provider now implements one squash interface, `ISquashProvider`** (ADR-0033). These types are
-  removed from `Hyperbee.Migrations.Squash`, because nothing outside a provider used them:
+- **A provider now implements one squash interface, `ISquashProvider`** (ADR-0033). These types in
+  `Hyperbee.Migrations.Squash` are obsolete and hidden, because nothing outside a provider used them.
+  They stay so that earlier provider packages still work:
   `ISquashStrategy`, `ISnapshotCanonicalizer`, `ISquashVerifier`, `IDataOpClassifier`,
   `ISquashGenerationContext`, `SquashStrategyDescriptor` and `NullSquashStrategy`.
 - **`Add{Provider}Migrations` no longer registers squash classes.** Create them with `new` if you
   used them directly. They no longer have a `ProviderId`, and their methods take the provider's own
   context type.
-- **Upgrade all Hyperbee.Migrations packages together:** to 4.2, and to 5.1 for the two Postgres
-  packages. An earlier provider package does not work with `Hyperbee.Migrations` 4.2, and NuGet does
-  not warn about it. A project that only runs migrations needs no code change.
+- **Upgrade a provider and its `.Squash` package together.** An earlier `.Squash` package does not
+  work with the new provider package. Earlier provider packages do work with `Hyperbee.Migrations`
+  4.2, and a project that only runs migrations needs no code change.
 
 ### Changed
 
