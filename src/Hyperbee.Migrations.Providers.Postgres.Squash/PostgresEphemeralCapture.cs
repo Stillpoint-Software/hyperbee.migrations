@@ -18,7 +18,8 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
     private readonly Func<string, long, CancellationToken, Task> _applyMigrations;
 
     /// <param name="applyMigrations">
-    /// Apply-through-upper-bound callback. Receives the ephemeral container's
+    /// Apply-through-upper-bound callback. Creates the migration ledger, also when no migration is
+    /// within the bound, because a new database has one before the squash runs. Receives the ephemeral container's
     /// connection string (verbatim, with credentials) and the upper-bound
     /// version. Typically wraps the discovered <see cref="IMigrationHost"/>.
     /// IMPORTANT: the connection string must be passed through verbatim --
@@ -38,13 +39,37 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
         _provisioner = provisioner ?? new PostgresEphemeralProvisioner();
     }
 
-    public async Task<SnapshotCaptureResult> CaptureAsync(
+    /// <summary>Applies the migrations through a version and reads the schema.</summary>
+    public Task<SnapshotCaptureResult> CaptureAsync(
         SnapshotCaptureRequest request,
+        CancellationToken cancellationToken )
+    {
+        ArgumentNullException.ThrowIfNull( request );
+        return BuildAsync( request.UpToVersion, request.RequiredTopology, script: null, cancellationToken );
+    }
+
+    /// <summary>
+    /// Applies the migrations before the squashed range, then the generated squash, which is what
+    /// a new database does, and reads the schema.
+    /// </summary>
+    public Task<SnapshotCaptureResult> CaptureFromGeneratedAsync(
+        SquashGenerationResult.Generated generated,
+        CancellationToken cancellationToken )
+    {
+        ArgumentNullException.ThrowIfNull( generated );
+        return BuildAsync(
+            generated.Replaces[0] - 1, (PostgresTopologySignature) generated.Topology, generated.Content, cancellationToken );
+    }
+
+    private async Task<SnapshotCaptureResult> BuildAsync(
+        long upToVersion,
+        PostgresTopologySignature topology,
+        string script,
         CancellationToken cancellationToken )
     {
         var hints = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase )
         {
-            ["server-major"] = request.RequiredTopology.ServerMajor.ToString()
+            ["server-major"] = topology.ServerMajor.ToString()
         };
 
         await using var rawFixture = await _provisioner.ProvisionAsync( hints, cancellationToken )
@@ -65,8 +90,15 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
         // Apply migrations through the connection string verbatim. See
         // the docstring on _applyMigrations for the Npgsql 10 password-
         // stripping rationale.
-        await _applyMigrations( pgFixture.ConnectionString, request.UpToVersion, cancellationToken )
+        await _applyMigrations( pgFixture.ConnectionString, upToVersion, cancellationToken )
             .ConfigureAwait( false );
+
+        if ( script != null )
+        {
+            await using var dataSource = new NpgsqlDataSourceBuilder( pgFixture.ConnectionString ).Build();
+            await using var command = dataSource.CreateCommand( script );
+            await command.ExecuteNonQueryAsync( cancellationToken ).ConfigureAwait( false );
+        }
 
         var dump = await DumpSchemaAsync( pgFixture, cancellationToken ).ConfigureAwait( false );
         var sequenceLastValues = await CaptureSequencesAsync( pgFixture, cancellationToken )
@@ -104,7 +136,7 @@ public sealed class PostgresEphemeralCapture : IAsyncDisposable
         await using var conn = await dataSource.OpenConnectionAsync( cancellationToken ).ConfigureAwait( false );
 
         const string sql =
-            "SELECT schemaname || '.' || sequencename AS qualified_name, last_value " +
+            "SELECT quote_ident(schemaname) || '.' || quote_ident(sequencename) AS qualified_name, last_value " +
             "FROM pg_sequences " +
             "WHERE schemaname NOT IN ('pg_catalog', 'information_schema') " +
             "ORDER BY qualified_name";

@@ -22,6 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A generated Postgres squash failed on a new database** with `schema "migration" already exists`,
+  because it contained the migration ledger and every migration before the range. It now holds only
+  what the range adds. Generate again any Postgres squash that you have not deployed yet.
+- **The Postgres squash command now checks its result before it writes a file,** as ADR-0019 requires.
+  It applies the squash to a new database and compares it with the original migrations.
+- **A Postgres squash could change a function.** Lines in a function body that started with `SET`,
+  `RESET` or a backslash were removed.
+- **The Postgres fleet check read the table `migration.migrations`,** and the ledger is
+  `migration.ledger`. The missing table counted as "nothing applied", so an environment in the middle
+  of the range passed. Set `table-name` in the manifest only if you changed the ledger name.
+
 - **An app did not start after the originals of a squash were deleted.** The runner threw
   `MigrationLoadException` for every replaced version that had no class. `Replaces` now takes the
   versions as written, and the runner finds the deleted ones in the ledger. A custom

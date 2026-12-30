@@ -123,14 +123,15 @@ The CLI, using Postgres as the example:
    mid-range members).
 2. Captures the operator's live topology signature (server major +
    extensions + locale + encoding).
-3. Spins an ephemeral `postgres:<major>-alpine` container matching the
-   topology, applies the migrations through the upper bound via the
-   `IMigrationHost` discovered in the migration assembly's reference
-   closure, and runs `pg_dump --schema-only`.
-4. Canonicalizes the dump (strips preamble, normalizes line endings,
-   refuses `CREATE INDEX CONCURRENTLY`).
-5. Captures `pg_sequences` last-values for a deterministic `setval(...)`
-   post-block.
+3. Builds two databases in ephemeral `postgres:<major>-alpine` containers,
+   through the `IMigrationHost` in your migration assembly: one with the
+   migrations before the range, and one that also has the range. Dumps both
+   with `pg_dump --schema-only`.
+4. Writes the statements that the range added, and a `setval(...)` for each
+   sequence that it moved. A range that alters or drops something from an
+   earlier migration is refused, and so is `CREATE INDEX CONCURRENTLY`.
+5. Applies the result to a new database and compares it with the original
+   migrations. If they differ, the command fails and writes nothing.
 6. Emits three artifacts in `--output`:
    - `<name>.sql` -- the canonical squash content.
    - `<name>.metadata.json` -- sidecar metadata with topology, fleet versions, overrides, generation timestamp.

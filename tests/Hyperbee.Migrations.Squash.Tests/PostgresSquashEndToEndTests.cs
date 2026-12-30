@@ -148,80 +148,105 @@ public class PostgresSquashEndToEndTests
         act.Should().Throw<MigrationException>().WithMessage( "*CONCURRENTLY*ADR-0019*A2*" );
     }
 
+    // ---- the script: only what the range adds --------------------------------
+
+    private const string Before = """
+        SET statement_timeout = 0;
+        CREATE SCHEMA migration;
+        CREATE TABLE migration.ledger (record_id text NOT NULL);
+        CREATE TABLE app.users (id int);
+        ALTER TABLE ONLY app.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+        """;
+
+    private static SnapshotCaptureResult Snapshot( string dump, params (string Name, long Value)[] sequences ) =>
+        new( dump, sequences.ToDictionary( s => s.Name, s => s.Value ) );
+
+    // The runner has already created the ledger when a new database reaches the squash.
     [TestMethod]
-    public async Task Strategy_HappyPath_EmitsCanonicalSquash()
+    public void Script_LeavesOutTheLedgerAndEarlierMigrations()
     {
-        var topology = new PostgresTopologySignature
-        {
-            ServerMajor = 16,
-            ServerMinor = 13,
-            Extensions = new[] { "pgcrypto" },
-            CollationProvider = "C",
-            LocaleProvider = "libc",
-            ServerEncoding = "UTF8"
-        };
+        var script = PostgresSnapshotScript.Difference(
+            Snapshot( Before, ("app.old_seq", 5), ("app.\"Odd'Seq\"", 1) ),
+            Snapshot( Before + "\nCREATE TABLE app.orders (id int);", ("app.old_seq", 5), ("app.\"Odd'Seq\"", 9), ("app.new_seq", 3) ) );
 
-        // Synthetic capture: returns canned dump bytes regardless of input.
-        var dumpText = """
-            --
-            -- PostgreSQL database dump
-            --
+        script.Should().Be(
+            "CREATE TABLE app.orders (id int);\n\n" +
+            "SELECT setval('app.\"Odd''Seq\"', 9, true);\n\n" +
+            "SELECT setval('app.new_seq', 3, true);\n" );
+    }
 
-            \restrict tok
+    [TestMethod]
+    public void Script_RangeThatChangesAnEarlierObject_IsRefused()
+    {
+        var act = () => PostgresSnapshotScript.Difference(
+            Snapshot( Before ), Snapshot( Before.Replace( "users (id int)", "users (id int, email text)" ) ) );
 
-            SET statement_timeout = 0;
+        act.Should().Throw<MigrationException>().WithMessage( "*Start the range*CREATE TABLE app.users*" );
+    }
 
-            CREATE SCHEMA app;
-            CREATE TABLE app.t (id int PRIMARY KEY, name text);
-            CREATE INDEX idx_t_name ON app.t (name);
+    [TestMethod]
+    public void Script_RangeThatAddsNothing_IsEmpty() =>
+        PostgresSnapshotScript.Difference( Snapshot( Before ), Snapshot( Before ) ).Should().BeEmpty();
+
+    [TestMethod]
+    public void Script_WithAFunction_TurnsBodyChecksOffAndBackOn()
+    {
+        var script = PostgresSnapshotScript.Difference(
+            Snapshot( Before ), Snapshot( Before + "\nCREATE FUNCTION app.f() RETURNS int LANGUAGE sql AS $$SELECT 1$$;" ) );
+
+        script.Should().StartWith( "SET check_function_bodies = false;" ).And.EndWith( "RESET check_function_bodies;\n" );
+    }
+
+    // Lines in a body can look like the lines that pg_dump adds around the schema.
+    [TestMethod]
+    public void Canonicalizer_KeepsFunctionBodiesWhole()
+    {
+        const string function = """
+            CREATE FUNCTION app.f() RETURNS text
+                LANGUAGE plpgsql
+                AS $$
+            BEGIN
+            SET LOCAL lock_timeout = '1s';
+            RESET lock_timeout;
+            -- a comment; with a semicolon
+            RETURN '
+            \d is not a psql command here
+            ';
+            END;
+            $$
             """;
+        var expected = function.ReplaceLineEndings( "\n" ) + ";\n";
 
-        var capture = new Func<SnapshotCaptureRequest, CancellationToken, Task<SnapshotCaptureResult>>(
-            ( req, ct ) => Task.FromResult( new SnapshotCaptureResult(
-                DumpText: dumpText,
-                SequenceLastValues: new Dictionary<string, long>
-                {
-                    ["app.s_id_seq"] = 1042
-                } ) ) );
+        new PostgresSnapshotCanonicalizer().Canonicalize( "SET row_security = off;\n" + function + ";\n" ).Should().Be( expected );
+    }
 
-        // The strategy needs a NpgsqlDataSource for topology capture; override
-        // by using a derived context that pre-loads the topology. For this
-        // unit test we build an NpgsqlDataSource pointed at a non-existent
-        // host but never call CaptureAsync — so we use a derived strategy
-        // that bypasses topology capture.
-        var dataSource = NpgsqlDataSource.Create( "Host=localhost;Port=1;Database=none;Username=none;Password=none" );
+    [TestMethod]
+    public void Canonicalizer_RefusesAtomicFunctionBodies()
+    {
+        var act = () => new PostgresSnapshotCanonicalizer().Canonicalize(
+            "CREATE FUNCTION app.one() RETURNS integer\n    LANGUAGE sql\n    BEGIN ATOMIC\n SELECT 1;\nEND;" );
 
-        var ctx = new PostgresSquashGenerationContext(
+        act.Should().Throw<MigrationException>().WithMessage( "*BEGIN ATOMIC*app.one*" );
+    }
+
+    [TestMethod]
+    public async Task Verifier_DifferentSequencePosition_Fails()
+    {
+        var context = new PostgresSquashGenerationContext(
             squashName: "Squash_5000",
             squashVersion: 5000L,
-            dataSource: dataSource,
-            captureSnapshotAsync: capture );
+            dataSource: NpgsqlDataSource.Create( "Host=localhost;Port=1;Database=none;Username=none;Password=none" ),
+            captureSnapshotAsync: ( _, _ ) => Task.FromResult( Snapshot( Before, ("app.s", 7) ) ) );
 
-        var descriptors = new[]
+        var verifier = new PostgresSquashVerifier( new PostgresSnapshotCanonicalizer() )
         {
-            DescriptorFor<MigrationA1>(),
-            DescriptorFor<MigrationA2>(),
-            DescriptorFor<MigrationA3>()
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( Snapshot( Before, ("app.s", 1) ) )
         };
 
-        var strategy = new PgDumpSnapshotStrategyTestable(
-            new PostgresSnapshotCanonicalizer(),
-            new PostgresDataOpClassifier(),
-            preCapturedTopology: topology );
+        var result = await verifier.VerifyAsync( context, new SquashGenerationResult.Generated(
+            "", ContentKind.SqlText, ContentEncoding.Utf8, [1L], [], new PostgresTopologySignature { ServerMajor = 16 } ) );
 
-        var result = await strategy.GenerateAsync( ctx, descriptors, new SquashGenerationOptions() );
-
-        var generated = result.Should().BeOfType<SquashGenerationResult.Generated>().Subject;
-        generated.Kind.Should().Be( ContentKind.SqlText );
-        generated.Encoding.Should().Be( ContentEncoding.Utf8 );
-        generated.Replaces.Should().BeEquivalentTo( new[] { 1L, 2L, 3L } );
-
-        // Canonicalized + setval block emitted
-        generated.Content.Should().Contain( "CREATE SCHEMA app" );
-        generated.Content.Should().Contain( "CREATE TABLE app.t" );
-        generated.Content.Should().NotContain( "\\restrict" );
-        generated.Content.Should().Contain( "setval('app.s_id_seq', 1042, true)" );
-        generated.Content.Should().Contain( "Sequence post-emission" );
+        result.Should().BeOfType<VerificationResult.Failed>().Which.DiffSummary.Should().Contain( "app.s" );
     }
 
     [TestMethod]
@@ -256,7 +281,7 @@ public class PostgresSquashEndToEndTests
 
         var verifier = new PostgresSquashVerifier( new PostgresSnapshotCanonicalizer() )
         {
-            CaptureFromGeneratedAsync = ( content, topo, ct ) => Task.FromResult( new SnapshotCaptureResult(
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult(
                 DumpText: dumpText,
                 SequenceLastValues: new Dictionary<string, long>() ) )
         };
@@ -299,7 +324,7 @@ public class PostgresSquashEndToEndTests
 
         var verifier = new PostgresSquashVerifier( new PostgresSnapshotCanonicalizer() )
         {
-            CaptureFromGeneratedAsync = ( content, topo, ct ) => Task.FromResult( new SnapshotCaptureResult(
+            CaptureFromGeneratedAsync = ( _, _ ) => Task.FromResult( new SnapshotCaptureResult(
                 DumpText: generatedDump,
                 SequenceLastValues: new Dictionary<string, long>() ) )
         };
@@ -309,68 +334,6 @@ public class PostgresSquashEndToEndTests
         var failed = result.Should().BeOfType<VerificationResult.Failed>().Subject;
         failed.Detail.Should().Contain( "byte-equal" );
         failed.DiffSummary.Should().Contain( "extra text" );
-    }
-
-    private static MigrationDescriptor DescriptorFor<T>() where T : Migration =>
-        new( typeof( T ), typeof( T ).GetCustomAttributes( typeof( MigrationAttribute ), false ).Cast<MigrationAttribute>().Single(), Array.Empty<long>() );
-
-    private sealed class PgDumpSnapshotStrategyTestable
-    {
-        private readonly PostgresSnapshotCanonicalizer _canonicalizer;
-        private readonly PostgresDataOpClassifier _dataOpClassifier;
-        private readonly PostgresTopologySignature _topology;
-
-        public PgDumpSnapshotStrategyTestable(
-            PostgresSnapshotCanonicalizer canonicalizer,
-            PostgresDataOpClassifier dataOpClassifier,
-            PostgresTopologySignature preCapturedTopology )
-        {
-            _canonicalizer = canonicalizer;
-            _dataOpClassifier = dataOpClassifier;
-            _topology = preCapturedTopology;
-        }
-
-        public async Task<SquashGenerationResult> GenerateAsync(
-            PostgresSquashGenerationContext context,
-            IReadOnlyList<MigrationDescriptor> descriptors,
-            SquashGenerationOptions options,
-            CancellationToken cancellationToken = default )
-        {
-            // Mirrors PgDumpSnapshotStrategy but uses a pre-captured topology so we
-            // don't need a live Postgres connection in unit tests.
-            var lowerBound = options?.LowerBound ?? descriptors.Min( d => d.Attribute.Version );
-            var upperBound = options?.UpperBound ?? descriptors.Max( d => d.Attribute.Version );
-
-            var replaces = descriptors
-                .Where( d => d.Attribute.Version >= lowerBound && d.Attribute.Version <= upperBound )
-                .Select( d => d.Attribute.Version )
-                .OrderBy( v => v )
-                .ToArray();
-
-            var capture = await context.CaptureSnapshotAsync(
-                new SnapshotCaptureRequest( "snapshot-B", upperBound, _topology ),
-                cancellationToken );
-
-            var canon = _canonicalizer.Canonicalize( capture.DumpText );
-
-            var content = canon;
-            if ( capture.SequenceLastValues is { Count: > 0 } seqs )
-            {
-                var setvalBlock = string.Join(
-                    Environment.NewLine,
-                    seqs.OrderBy( kv => kv.Key, StringComparer.Ordinal )
-                        .Select( kv => $"SELECT setval('{kv.Key}', {kv.Value}, true);" ) );
-                content = content.TrimEnd( '\n' ) + "\n\n-- Sequence post-emission\n" + setvalBlock + "\n";
-            }
-
-            return new SquashGenerationResult.Generated(
-                Content: _canonicalizer.EmitScript( content ),
-                Kind: ContentKind.SqlText,
-                Encoding: ContentEncoding.Utf8,
-                Replaces: replaces,
-                Diagnostics: Array.Empty<string>(),
-                Topology: _topology );
-        }
     }
 }
 
