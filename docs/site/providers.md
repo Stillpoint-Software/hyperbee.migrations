@@ -2,7 +2,7 @@
 layout: default
 title: Providers
 nav_label: Compare Providers
-description: "Compare the Hyperbee.Migrations providers for Aerospike, Couchbase, MongoDB, MySQL, OpenSearch, PostgreSQL, SQL Server, and SQLite, and find the pages for yours."
+description: "Compare the Hyperbee.Migrations providers for Aerospike, Couchbase, DynamoDB, MongoDB, MySQL, OpenSearch, PostgreSQL, SQL Server, and SQLite, and find the pages for yours."
 section: Providers
 nav_order: 0
 ---
@@ -17,6 +17,7 @@ A provider connects Hyperbee.Migrations to one database. It keeps the ledger and
 |----------|---------|-------------------|
 | [Aerospike](aerospike.html) | `Hyperbee.Migrations.Providers.Aerospike` | `AerospikeMigrationRunner` |
 | [Couchbase](couchbase.html) | `Hyperbee.Migrations.Providers.Couchbase` | `CouchbaseMigrationRunner` |
+| [DynamoDB](dynamodb.html) | `Hyperbee.Migrations.Providers.DynamoDB` | `DynamoDBMigrationRunner` |
 | [MongoDB](mongodb.html) | `Hyperbee.Migrations.Providers.MongoDB` | `MongoDBMigrationRunner` |
 | [MySQL](mysql.html) | `Hyperbee.Migrations.Providers.MySql` | `MySqlMigrationRunner` |
 | [OpenSearch](opensearch.html) | `Hyperbee.Migrations.Providers.OpenSearch` | `OpenSearchMigrationRunner` |
@@ -33,6 +34,7 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 |----------|---------|---------------------------|----------------------|
 | Aerospike | [Its own statements](aerospike/statements.html) | Yes | Changes stay |
 | Couchbase | [SQL++ and its own statements](couchbase/statements.html) | Yes | Changes stay |
+| DynamoDB | [Its own statements and PartiQL](dynamodb/statements.html) | Yes | Changes stay |
 | MongoDB | [Its own statements](mongodb/statements.html) | Yes | Changes stay |
 | MySQL | SQL | No | Changes stay |
 | OpenSearch | [Its own statements](opensearch/statements.html) | No | Changes stay |

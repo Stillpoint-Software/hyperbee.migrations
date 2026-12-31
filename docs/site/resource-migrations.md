@@ -77,7 +77,7 @@ using Hyperbee.Migrations.Resources;
 [assembly: ResourceLocation( "MyProject.Resources" )]
 ```
 
-Without the attribute, PostgreSQL, MySQL, SQL Server and SQLite look in the namespace of the migration class. The other providers throw
+Without the attribute, DynamoDB, PostgreSQL, MySQL, SQL Server and SQLite look in the namespace of the migration class. The other providers throw
 `NotSupportedException`.
 
 ## Statements (StatementsFromAsync)
@@ -85,7 +85,7 @@ Without the attribute, PostgreSQL, MySQL, SQL Server and SQLite look in the name
 Execute database-specific statements from a resource file. The four NoSQL
 providers (Aerospike, Couchbase, MongoDB, OpenSearch) accept two file
 formats; PostgreSQL, MySQL, SQL Server and SQLite use plain `.sql` files via `AllSqlFromAsync` /
-`SqlFromAsync` instead.
+`SqlFromAsync` instead. DynamoDB accepts the script form only.
 
 ### Script form (`.pql`) -- recommended
 
@@ -182,6 +182,7 @@ inside each statement is provider-specific. For every statement, see the page fo
 
 - **Aerospike**: AQL-like grammar -- `CREATE INDEX WAIT idx_users_email ON test.users (email) STRING`
 - **Couchbase**: N1QL grammar -- `CREATE INDEX idx_users_email ON sample(email) USING GSI`
+- **DynamoDB**: `CREATE TABLE users { ... }` with the JSON parameters of the AWS API call, and PartiQL for items. See [DynamoDB](dynamodb/statements.html)
 - **MongoDB**: SQL-flavored DSL -- `CREATE UNIQUE INDEX idx_users_email ON sample.users (email)`. For everything else, such as validators, views, and time-series collections, `RUN COMMAND ON <db> { ... }` sends any database command.
 - **OpenSearch**: OpenSearch DSL -- `CREATE INDEX logs_v1 WITH BODY @logs_v1.json`, `ALIAS SWAP app FROM logs_v1 TO logs_v2`, `WAIT FOR YELLOW ON logs_v2`
 - **PostgreSQL**: plain SQL -- `.sql` files invoked via `AllSqlFromAsync` (see below)
@@ -207,6 +208,15 @@ Each provider reads the path and the key in its own way:
 | [MongoDB](mongodb/resource-migrations.html#seed-documents) | database | collection | The `_id` field. Without one, MongoDB assigns a key |
 
 The file name is only a label. MySQL, OpenSearch, PostgreSQL, SQL Server, and SQLite have no `DocumentsFromAsync`.
+
+**DynamoDB:**
+
+```
+Resources/1000-CreateInitialSchema/users/user1.json
+                                   |     |
+                                   |     +-- item
+                                   +-- table
+```
 
 ## PostgreSQL Resource Migrations
 

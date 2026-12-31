@@ -56,6 +56,7 @@ Each provider exposes its own client type:
 | MySQL      | `MySqlDataSource`                    |
 | SQL Server | `SqlServerConnectionFactory`         |
 | SQLite     | `SqliteConnectionFactory`            |
+| DynamoDB   | `IAmazonDynamoDB`                    |
 | MongoDB    | `IMongoClient`                       |
 | Aerospike  | `IAsyncClient`, `IAerospikeClient`   |
 | Couchbase  | `IClusterProvider`                   |

@@ -39,6 +39,8 @@
     <Compile Include="..\Hyperbee.Migrations.Integration.Tests\LongRun\LongRunTests.cs" Link="LongRun\LongRunTests.cs" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Couchbase\Hyperbee.Migrations.Providers.Couchbase.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Aerospike\Hyperbee.Migrations.Providers.Aerospike.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB\Hyperbee.Migrations.Providers.DynamoDB.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB.Squash\Hyperbee.Migrations.Providers.DynamoDB.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MongoDB\Hyperbee.Migrations.Providers.MongoDB.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch\Hyperbee.Migrations.Providers.OpenSearch.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch.Aws\Hyperbee.Migrations.Providers.OpenSearch.Aws.csproj" />

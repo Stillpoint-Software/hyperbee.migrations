@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`Hyperbee.Migrations.Providers.DynamoDB`**, a provider for Amazon DynamoDB, built on
+  `AWSSDK.DynamoDBv2`. One table holds the ledger and the lock. `.pql` scripts create and change
+  tables with the JSON parameters of the AWS API, and run PartiQL for items. DynamoDB cannot undo
+  a table change, so a failed migration makes the next run stop with
+  `MigrationInterruptedException` (ADR-0027). Targets `net11.0;net10.0;netstandard2.1`.
+- **`Hyperbee.Migrations.Providers.DynamoDB.Squash`**, which adds DynamoDB to
+  `hyperbee-migrations squash`. It builds and checks the squash in DynamoDB Local containers.
+- A standalone runner and a sample project for DynamoDB.
 - **`Hyperbee.Migrations.Providers.MySql`**, a provider for MySQL and MariaDB, built on
   `MySqlConnector`. It has a ledger table, a lock table with atomic takeover of expired locks, and
   `.sql` and `.pql` resources through `MySqlResourceRunner`. Both engines commit each DDL statement

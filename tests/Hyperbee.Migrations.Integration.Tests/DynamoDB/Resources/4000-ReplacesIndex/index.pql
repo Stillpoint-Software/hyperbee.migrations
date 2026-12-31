@@ -1,0 +1,12 @@
+UPDATE TABLE users { "GlobalSecondaryIndexUpdates": [{ "Delete": { "IndexName": "by_email" } }] };
+UPDATE TABLE users {
+  "AttributeDefinitions": [{ "AttributeName": "full_name", "AttributeType": "S" }],
+  "GlobalSecondaryIndexUpdates": [{ "Create": {
+    "IndexName": "by_full_name",
+    "KeySchema": [{ "AttributeName": "full_name", "KeyType": "HASH" }],
+    "Projection": { "ProjectionType": "ALL" }
+  } }]
+};
+CREATE TABLE temporary { "AttributeDefinitions": [{ "AttributeName": "id", "AttributeType": "S" }], "KeySchema": [{ "AttributeName": "id", "KeyType": "HASH" }], "BillingMode": "PAY_PER_REQUEST" };
+DROP TABLE temporary;
+DROP TABLE never_there;

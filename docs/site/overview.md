@@ -13,7 +13,7 @@ library runs every step once in each environment, in order, and records what it 
 
 ## What makes it strong
 
-- **NoSQL databases are first-class.** [Aerospike, Couchbase, MongoDB, and OpenSearch](providers.html) each have a script
+- **NoSQL databases are first-class.** [Aerospike, Couchbase, DynamoDB, MongoDB, and OpenSearch](providers.html) each have a script
   language for what that database needs, such as secondary indexes, scopes, index templates, and alias swaps.
   MySQL, PostgreSQL, SQL Server, and SQLite run plain SQL.
 - **Changes can be files.** A [resource migration](resource-migrations.html) runs embedded scripts and loads documents from

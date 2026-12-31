@@ -64,7 +64,7 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine( "Verbs:" );
         Console.WriteLine( "  squash    Generate a destructive squash migration that subsumes a contiguous range." );
-        Console.WriteLine( "            Codegen ships for every provider: Postgres, Aerospike, OpenSearch, MongoDB, Couchbase, SQLite, MySQL, SQL Server." );
+        Console.WriteLine( "            Codegen ships for every provider: Postgres, Aerospike, OpenSearch, MongoDB, Couchbase, SQLite, DynamoDB, MySQL, SQL Server." );
         Console.WriteLine( "  recover   Last-resort recovery from a mid-range squash state. Requires a deterministic" );
         Console.WriteLine( "            acknowledgement token derived from (env-name, squash-version, missing-versions)." );
         Console.WriteLine();

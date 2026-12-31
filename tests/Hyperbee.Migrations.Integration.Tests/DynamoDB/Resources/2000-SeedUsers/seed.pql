@@ -1,0 +1,2 @@
+INSERT INTO "users" VALUE {'id': '3', 'email': 'semi;colon'};
+UPDATE "users" SET age = 7 WHERE id = '3';

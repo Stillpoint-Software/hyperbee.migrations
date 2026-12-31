@@ -44,3 +44,5 @@ SQLite, the sixth provider, also ships a real strategy (`SchemaSnapshotStrategy`
 The same holds for SQL Server, the seventh provider (`SqlServerSchemaStrategy`).
 
 The same holds for MySQL, which ships its codegen as an `ISquashProvider` alone.
+
+The same holds for DynamoDB, which ships its codegen as an `ISquashProvider` alone.
