@@ -42,3 +42,5 @@ The contract test stays as-is — it is the guarantee that the extension point k
 SQLite, the sixth provider, also ships a real strategy (`SchemaSnapshotStrategy`), so it is still true that no first-party provider uses `NullSquashStrategy`.
 
 The same holds for SQL Server, the seventh provider (`SqlServerSchemaStrategy`).
+
+The same holds for MySQL, which ships its codegen as an `ISquashProvider` alone.

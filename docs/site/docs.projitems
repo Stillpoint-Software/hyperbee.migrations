@@ -36,6 +36,10 @@
     <None Include="$(MSBuildThisFileDirectory)mongodb\statements.md" />
     <None Include="$(MSBuildThisFileDirectory)multi-provider-hosts.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch-template-propagation-faq.md" />
+    <None Include="$(MSBuildThisFileDirectory)mysql.md" />
+    <None Include="$(MSBuildThisFileDirectory)mysql\reference.md" />
+    <None Include="$(MSBuildThisFileDirectory)mysql\resource-migrations.md" />
+    <None Include="$(MSBuildThisFileDirectory)mysql\squash.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch\reference.md" />
     <None Include="$(MSBuildThisFileDirectory)opensearch\resource-migrations.md" />

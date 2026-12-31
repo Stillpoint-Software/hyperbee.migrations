@@ -177,7 +177,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [postgres, postgres-compatible, mongodb, opensearch, aerospike, sqlserver, multi-provider]
+        provider: [postgres, postgres-compatible, mysql, mongodb, opensearch, aerospike, sqlserver, multi-provider]
         include:
           - provider: postgres
             providers-only: Postgres
@@ -186,6 +186,10 @@ jobs:
           - provider: postgres-compatible
             providers-only: None
             filter: "FullyQualifiedName~WireCompatible"
+          # MySQL and MariaDB. The tests start their own containers.
+          - provider: mysql
+            providers-only: None
+            filter: "FullyQualifiedName~MySql"
           - provider: mongodb
             providers-only: MongoDb
             filter: "FullyQualifiedName~MongoDB"
@@ -197,7 +201,7 @@ jobs:
             filter: "FullyQualifiedName~Aerospike"
           - provider: sqlserver
             providers-only: SqlServer
-            filter: "FullyQualifiedName~SqlServer"
+            filter: "FullyQualifiedName~.SqlServer"
           - provider: multi-provider
             providers-only: Postgres,MongoDb
             filter: "FullyQualifiedName~MultiProviderHost"

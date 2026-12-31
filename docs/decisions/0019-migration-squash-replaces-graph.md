@@ -198,6 +198,15 @@ comparison, computes the A->B delta:
 - Verification runs inside `GenerateAsync` on every squash. DacFx must find
   nothing to change between the original schema and the squashed one.
 
+MySQL, added later, follows the same rule, for MariaDB too. It implements
+`ISquashProvider`, the one interface of a provider (ADR-0033):
+
+- The body is the A->B delta of what `SHOW CREATE` returns. A changed table becomes
+  `ALTER TABLE` statements that keep the rows from before the range.
+- Accounts, privileges and the character set of the database are refused, because they
+  do not belong to the schema.
+- Verification runs inside `GenerateAsync` on every squash.
+
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper
 versions to rot. Docker socket access is a documented prerequisite;

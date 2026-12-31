@@ -67,6 +67,7 @@ This is expected when two pods or containers start at the same time. It is unexp
    | OpenSearch | 60 seconds         | `LockStaleAfter`     |
    | PostgreSQL | 1 hour             | `LockMaxLifetime`    |
    | MongoDB    | 1 hour             | `LockMaxLifetime`    |
+   | MySQL      | 1 hour             | `LockMaxLifetime`    |
    | SQL Server | 1 hour             | `LockMaxLifetime`    |
    | SQLite     | 1 hour             | `LockMaxLifetime`    |
 
@@ -77,6 +78,7 @@ This is expected when two pods or containers start at the same time. It is unexp
    - PostgreSQL: `DELETE FROM migration.ledger_lock;`
    - OpenSearch: `DELETE /.migrations-lock/_doc/migration_lock`
    - MongoDB: in the `migration` database, `db.ledger.deleteOne({ _id: 1 })`
+   - MySQL: `UPDATE migration_ledger_lock SET owner = NULL;`
    - SQL Server: `DELETE FROM migration.ledger_lock;`
    - SQLite: `DELETE FROM migration_ledger_lock;`
 
@@ -207,6 +209,6 @@ See [Squashing Migrations](squashing-migrations.html) and [Code Migrations](code
 
 ## Still stuck?
 
-- Re-read the relevant provider page: [Aerospike](aerospike.html), [Couchbase](couchbase.html), [PostgreSQL](postgresql.html), [OpenSearch](opensearch.html), [MongoDB](mongodb.html), [SQL Server](sqlserver.html), [SQLite](sqlite.html).
+- Re-read the relevant provider page: [Aerospike](aerospike.html), [Couchbase](couchbase.html), [PostgreSQL](postgresql.html), [OpenSearch](opensearch.html), [MongoDB](mongodb.html), [MySQL](mysql.html), [SQL Server](sqlserver.html), [SQLite](sqlite.html).
 - Review [Concepts](concepts.html) for the lock/ledger model and runner lifecycle.
 - File an issue at the [Hyperbee.Migrations repository](https://github.com/Stillpoint-Software/hyperbee.migrations) with the full exception message, the provider, and the migration class involved.

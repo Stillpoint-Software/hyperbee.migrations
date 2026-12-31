@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`Hyperbee.Migrations.Providers.MySql`**, a provider for MySQL and MariaDB, built on
+  `MySqlConnector`. It has a ledger table, a lock table with atomic takeover of expired locks, and
+  `.sql` and `.pql` resources through `MySqlResourceRunner`. Both engines commit each DDL statement
+  by itself, so a failed migration is not rolled back: the next run stops with
+  `MigrationInterruptedException` (ADR-0027). Targets `net11.0;net10.0;netstandard2.1`.
+- A standalone runner and a sample project for MySQL.
+- **`Hyperbee.Migrations.Providers.MySql.Squash`**, which adds MySQL and MariaDB to
+  `hyperbee-migrations squash`. The script is verified on an empty database before the CLI writes it.
 - **`Hyperbee.Migrations.Providers.SqlServer`**, a provider for SQL Server and Azure SQL, built on
   `Microsoft.Data.SqlClient`. It has a ledger table, a lock table with atomic takeover of expired
   locks, `.sql` and `.pql` resources through `SqlServerResourceRunner` with `GO` batches, and

@@ -26,7 +26,7 @@ central package list in `Directory.Packages.props`.
 | .NET 9.0 (STS)   | Works     | `netstandard2.1` or `net8.0`   |
 | .NET 8.0 (LTS)   | Works     | `netstandard2.1` or `net8.0`   |
 
-The core library and the MongoDB, OpenSearch, and SQLite packages target `net11.0`,
+The core library and the MongoDB, MySQL, OpenSearch, and SQLite packages target `net11.0`,
 `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, Postgres,
 and SQL Server packages target `net11.0`, `net10.0`, and `net8.0`, because their
 database clients publish no usable netstandard build. .NET 8.0 and 9.0 reached end of
@@ -51,6 +51,8 @@ the floor as a soft guarantee and validate against their own fixtures.
 | Aerospike  | `aerospike/aerospike-server:latest` (CE 7+) | 6.x               | Lock and ledger sets are created on first run. The namespace must allow records with TTL -- set `DEFAULT_TTL > 0` if using the official Docker image (see test container).         |
 | Couchbase  | `couchbase:community-7.6.2`             | 7.0               | Provider creates bucket / scope / collection on first run. The configured user needs roles with bucket-create and collection-create.                               |
 | MongoDB    | `mongo:6.0`                             | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
+| MariaDB    | `mariadb:11.8`                          | 10.6              | Uses the MySQL provider. The database must exist. |
+| MySQL      | `mysql:8.4`                             | 8.0               | The database must exist. |
 | OpenSearch | `opensearchproject/opensearch:2.18.0`   | 2.0               | AWS Managed OpenSearch is supported via the AWS extension package using SigV4 auth. The bootstrap probes `_plugins/_ism` vs `_opendistro/_ism` for AWS domain compatibility. |
 | PostgreSQL | `postgres:15.1`                         | 14                | The configured role needs `CREATE` on the target schema during `InitializeAsync` so the runner can create its ledger table.                                        |
 | CockroachDB | `cockroachdb/cockroach:v26.4.3`      | 25.4              | Uses the PostgreSQL provider. Failed migrations are not rolled back. See [PostgreSQL](postgresql.html#cockroachdb-and-yugabytedb).                                 |
@@ -85,6 +87,7 @@ version they need.
 | Npgsql (`net10.0`, `net11.0`)                 | 11.0.0    |
 | Npgsql (`net8.0`)                             | 10.0.4    |
 | Npgsql.DependencyInjection (`net8.0` only)    | 10.0.4    |
+| MySqlConnector                                | 3.1.0     |
 | Microsoft.Data.SqlClient (`net10.0`, `net11.0`) | 8.0.0   |
 | Microsoft.Data.SqlClient (`net8.0`)           | 7.1.2     |
 | Microsoft.Data.Sqlite (`net10.0`, `net11.0`)  | 11.0.1    |
