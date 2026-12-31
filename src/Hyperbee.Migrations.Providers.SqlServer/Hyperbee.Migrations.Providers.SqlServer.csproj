@@ -1,0 +1,93 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Hyperbee.Migrations.Providers.SqlServer</PackageId>
+    <IsPackable>true</IsPackable>
+    <Authors>Stillpoint Software, Inc.</Authors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>migrations;database-migrations;sqlserver;mssql;azure-sql;tsql;sql</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.migrations/</PackageProjectUrl>
+    <PackageReleaseNotes>https://github.com/Stillpoint-Software/Hyperbee.Migrations/releases/latest</PackageReleaseNotes>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Stillpoint Software, Inc.</Copyright>
+    <Title>Hyperbee Migrations SQL Server Provider</Title>
+    <Description>Versioned, journaled SQL Server and Azure SQL migrations for .NET. Run embedded .sql files, with GO separators, or C# classes. Each script and its ledger row commit in one transaction, and a lock lets only one instance run them.</Description>
+    <RepositoryUrl>https://github.com/Stillpoint-Software/Hyperbee.Migrations</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Not used directly: raises SqlClient's vulnerable floor. See Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The record store, transaction scope and batch splitter are internal. -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Hyperbee.Migrations.Providers.SqlServer.Squash</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Hyperbee.Migrations.Tests</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Hyperbee.Migrations.Squash.Tests</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Hyperbee.Migrations.Integration.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\assets\icon.png" Pack="true" Visible="false" PackagePath="/" />
+    <None Include="..\..\LICENSE">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Include="README.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <PackageReference Update="Microsoft.SourceLink.GitHub">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!--
+    Overrides the repo-wide net11.0;net10.0;netstandard2.1. The netstandard2.0 assembly in
+    Microsoft.Data.SqlClient is a stub without an implementation, so a netstandard2.1 build
+    would compile and then fail at runtime. This package ships net8.0 instead, for net8.0
+    and net9.0 consumers.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!-- Build-only packages warn on net8.0. Check the net8.0 dependency group by hand when
+         adding a runtime package here. -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
+  <!-- net8.0: pins the newest lines that still declare net8.0 support. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!-- See Hyperbee.Migrations.Providers.Postgres.csproj: 11.x would define a second TimeProvider (CS0433). -->
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Data.SqlClient" VersionOverride="7.1.2" />
+    <PackageReference Update="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Hosting" VersionOverride="10.0.16" />
+    <PackageReference Update="Microsoft.Extensions.Logging.Abstractions" VersionOverride="10.0.16" />
+  </ItemGroup>
+
+</Project>

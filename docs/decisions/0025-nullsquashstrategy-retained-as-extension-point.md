@@ -40,3 +40,5 @@ The contract test stays as-is — it is the guarantee that the extension point k
 ## Amendment (2026-12-24)
 
 SQLite, the sixth provider, also ships a real strategy (`SchemaSnapshotStrategy`), so it is still true that no first-party provider uses `NullSquashStrategy`.
+
+The same holds for SQL Server, the seventh provider (`SqlServerSchemaStrategy`).

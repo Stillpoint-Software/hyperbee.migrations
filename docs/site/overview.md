@@ -15,7 +15,7 @@ library runs every step once in each environment, in order, and records what it 
 
 - **NoSQL databases are first-class.** [Aerospike, Couchbase, MongoDB, and OpenSearch](providers.html) each have a script
   language for what that database needs, such as secondary indexes, scopes, index templates, and alias swaps.
-  PostgreSQL and SQLite run plain SQL.
+  PostgreSQL, SQL Server, and SQLite run plain SQL.
 - **Changes can be files.** A [resource migration](resource-migrations.html) runs embedded scripts and loads documents from
   JSON. The files are easy to review, and they ship inside your assembly.
 - **A long history can become one migration.** The [squash tool](squashing-migrations.html) runs your migrations on a

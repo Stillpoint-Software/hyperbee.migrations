@@ -5,6 +5,7 @@ using Hyperbee.Migrations.Providers.MongoDB.Squash;
 using Hyperbee.Migrations.Providers.OpenSearch.Squash;
 using Hyperbee.Migrations.Providers.Postgres.Squash;
 using Hyperbee.Migrations.Providers.Sqlite.Squash;
+using Hyperbee.Migrations.Providers.SqlServer.Squash;
 using Hyperbee.Migrations.Squash;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -66,6 +67,16 @@ public class SquashProviderContractTests
         var provider = new CouchbaseSquashProvider();
         provider.ProviderId.Should().Be( "couchbase" );
         provider.SquashFileExtension.Should().Be( ".pql" );
+        provider.ScanSource( null! ).Should().BeEmpty();
+        provider.ScanSource( "" ).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void SqlServerProvider_ContractValues()
+    {
+        var provider = new SqlServerSquashProvider();
+        provider.ProviderId.Should().Be( "sqlserver" );
+        provider.SquashFileExtension.Should().Be( ".sql" );
         provider.ScanSource( null! ).Should().BeEmpty();
         provider.ScanSource( "" ).Should().BeEmpty();
     }
