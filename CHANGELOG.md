@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A standalone runner and a sample project for MySQL.
 - **`Hyperbee.Migrations.Providers.MySql.Squash`**, which adds MySQL and MariaDB to
   `hyperbee-migrations squash`. The script is verified on an empty database before the CLI writes it.
+- **`Hyperbee.Migrations.Providers.SqlServer`**, a provider for SQL Server and Azure SQL, built on
+  `Microsoft.Data.SqlClient`. It has a ledger table, a lock table with atomic takeover of expired
+  locks, `.sql` and `.pql` resources through `SqlServerResourceRunner` with `GO` batches, and
+  transaction-scoped apply (ADR-0028). Targets `net11.0;net10.0;net8.0`.
+- **`AddSqlServerConnection( connectionString )`**, which registers the `SqlServerConnectionFactory`
+  that the runner opens connections from.
+- A standalone runner and a sample project for SQL Server.
+- **`Hyperbee.Migrations.Providers.SqlServer.Squash`**, which adds SQL Server and Azure SQL to
+  `hyperbee-migrations squash`. The script is the schema difference that DacFx computes, and it is
+  verified on an empty database before the CLI writes it.
 - **CockroachDB and YugabyteDB support in `Hyperbee.Migrations.Providers.Postgres`.** On CockroachDB
   the provider used to fail while it created its ledger. Neither database reliably rolls back DDL,
   so there the runner marks a migration as in progress (ADR-0027) instead of running it in a
