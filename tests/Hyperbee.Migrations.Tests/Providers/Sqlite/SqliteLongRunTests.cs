@@ -38,7 +38,9 @@ public class SqliteLongRunTests : LongRunTests
             await transaction.CommitAsync( cancellationToken );
         }
 
-        await Task.Delay( 10, cancellationToken );
+        // A renewal that finds the database busy tries again after 150 ms. A shorter pause than that
+        // could keep it waiting until the lock expires, as it did on a machine with a busy disk.
+        await Task.Delay( 200, cancellationToken );
     }
 
     protected override void Register( IServiceCollection services, string run, Action<MigrationOptions> configure )
