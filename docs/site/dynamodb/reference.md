@@ -97,7 +97,6 @@ dotnet Hyperbee.MigrationRunner.DynamoDB.dll \
 | `--assembly` | `-a` | `Migrations:FromAssemblies` (repeatable) |
 | `--profile` | `-p` | `Migrations:Profiles` (repeatable) |
 | `--connection` | `-cs` | `DynamoDB:ConnectionString` |
-
 | `--table` | `-t` | `Migrations:TableName` |
 
 The runner exits with code 1 if a migration fails. See [Standalone Runners](../standalone-runners.html) for Docker and environment variables.
