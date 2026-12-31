@@ -17,7 +17,7 @@ the migration ledger has accumulated many entries, a squash compresses a
 contiguous range into one synthetic migration whose body recreates the
 equivalent end state. Mature environments auto-mark the squash without
 running its body; fresh installs run it once. **Every provider (Aerospike,
-Couchbase, DynamoDB, MongoDB, OpenSearch, Postgres, SQLite) ships squash codegen** --
+Couchbase, DynamoDB, MongoDB, MySQL, OpenSearch, Postgres, SQL Server, SQLite) ships squash codegen** --
 being able to squash every provider is the proof that the strategy
 abstraction is correct.
 
@@ -49,8 +49,8 @@ Use a squash when **one of the following is true**:
 
 This section uses Postgres as the example. For the package, the command, and the
 manifest settings of your database, see its page: [Aerospike](aerospike/squash.html),
-[Couchbase](couchbase/squash.html), [DynamoDB](dynamodb/squash.html), [MongoDB](mongodb/squash.html),
-[OpenSearch](opensearch/squash.html), [PostgreSQL](postgresql/squash.html), or
+[Couchbase](couchbase/squash.html), [DynamoDB](dynamodb/squash.html), [MongoDB](mongodb/squash.html), [MySQL](mysql/squash.html),
+[OpenSearch](opensearch/squash.html), [PostgreSQL](postgresql/squash.html), [SQL Server](sqlserver/squash.html), or
 [SQLite](sqlite/squash.html).
 
 > The CLI is not published as a NuGet tool. Build it from the [repository](https://github.com/Stillpoint-Software/hyperbee.migrations):
@@ -149,6 +149,12 @@ For SQLite, steps 3 to 5 use temp files instead of a container and read
 
 For DynamoDB, the containers run DynamoDB Local and the file is `<name>.pql`. See
 [DynamoDB](dynamodb/squash.html).
+
+For MySQL, steps 3 to 5 read `SHOW CREATE` statements. See
+[MySQL](mysql/squash.html).
+
+For SQL Server, DacFx computes the difference in steps 3 to 5. See
+[SQL Server](sqlserver/squash.html).
 
 ### 4. Author the squash migration class
 

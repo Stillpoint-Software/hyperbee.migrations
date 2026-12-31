@@ -36,6 +36,14 @@
     <!-- Microsoft.Data.Sqlite 11.0.1 publishes net10.0 only; the netstandard2.1 build of
          the provider pins 10.0.16, the newest line with a netstandard2.0 asset. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <!-- SQL Server Provider -->
+    <!-- Microsoft.Data.SqlClient 8 publishes net10.0 and a netstandard2.0 stub; the net8.0
+         build of the provider pins 7.1.2, the newest line with a net8.0 asset. -->
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <!-- Transitive through SqlClient 8.0.0, whose floor, 10.0.15, has a high-severity
+         advisory (GHSA-jhxf-6qff-p2jg). Drop this once SqlClient raises it. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.SqlServer.DacFx" Version="170.6.60" />
     <!-- Logging (Serilog) -->
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.1" />
@@ -91,12 +99,17 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageVersion>
+    <!-- MySQL Provider -->
+    <PackageVersion Include="MySqlConnector" Version="3.1.0" />
     <!-- Testcontainers -->
     <PackageVersion Include="System.Linq" Version="4.3.0" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Couchbase" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.DynamoDb" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.MariaDb" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.MySql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MongoDb" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
   </ItemGroup>
 </Project>

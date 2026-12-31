@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Database migrations for .NET
-description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, DynamoDB, MongoDB, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, or SQLite."
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, DynamoDB, MongoDB, MySQL, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, SQL Server, or SQLite."
 nav_order: 1
 tableOfContents: false
 hero:
@@ -28,7 +28,7 @@ hero:
 
 ### NoSQL is a first-class citizen
 
-Aerospike, Couchbase, DynamoDB, MongoDB, and OpenSearch each have their own script language for indexes, collections, templates, and more. PostgreSQL and SQLite run plain SQL.
+Aerospike, Couchbase, DynamoDB, MongoDB, and OpenSearch each have their own script language for indexes, collections, templates, and more. MySQL, PostgreSQL, SQL Server, and SQLite run plain SQL.
 
 [See the providers](providers.html)
 
@@ -156,6 +156,15 @@ Creates collections and indexes from short scripts, and loads documents from JSO
 </div>
 <div>
 
+### MySQL
+
+Runs plain SQL files on MySQL and MariaDB.
+
+[Overview](mysql.html) · [Resources](mysql/resource-migrations.html) · [Squash](mysql/squash.html) · [Reference](mysql/reference.html)
+
+</div>
+<div>
+
 ### OpenSearch
 
 Manages indices, mappings, templates, aliases, and ISM policies, including on AWS.
@@ -170,6 +179,15 @@ Manages indices, mappings, templates, aliases, and ISM policies, including on AW
 Runs plain SQL files. If a script fails, the database is rolled back to where it was. Also runs on [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb).
 
 [Overview](postgresql.html) · [Resources](postgresql/resource-migrations.html) · [Squash](postgresql/squash.html) · [Reference](postgresql/reference.html)
+
+</div>
+<div>
+
+### SQL Server
+
+Runs plain T-SQL files with `GO` batches, on SQL Server and Azure SQL. If a script fails, the database is rolled back to where it was.
+
+[Overview](sqlserver.html) · [Resources](sqlserver/resource-migrations.html) · [Squash](sqlserver/squash.html) · [Reference](sqlserver/reference.html)
 
 </div>
 <div>
@@ -234,8 +252,10 @@ dotnet add package Hyperbee.Migrations.Providers.Aerospike
 dotnet add package Hyperbee.Migrations.Providers.Couchbase
 dotnet add package Hyperbee.Migrations.Providers.DynamoDB
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
+dotnet add package Hyperbee.Migrations.Providers.MySql
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
+dotnet add package Hyperbee.Migrations.Providers.SqlServer
 dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 

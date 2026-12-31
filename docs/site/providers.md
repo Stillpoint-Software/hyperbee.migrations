@@ -2,7 +2,7 @@
 layout: default
 title: Providers
 nav_label: Compare Providers
-description: "Compare the Hyperbee.Migrations providers for Aerospike, Couchbase, DynamoDB, MongoDB, OpenSearch, PostgreSQL, and SQLite, and find the pages for yours."
+description: "Compare the Hyperbee.Migrations providers for Aerospike, Couchbase, DynamoDB, MongoDB, MySQL, OpenSearch, PostgreSQL, SQL Server, and SQLite, and find the pages for yours."
 section: Providers
 nav_order: 0
 ---
@@ -19,9 +19,11 @@ A provider connects Hyperbee.Migrations to one database. It keeps the ledger and
 | [Couchbase](couchbase.html) | `Hyperbee.Migrations.Providers.Couchbase` | `CouchbaseMigrationRunner` |
 | [DynamoDB](dynamodb.html) | `Hyperbee.Migrations.Providers.DynamoDB` | `DynamoDBMigrationRunner` |
 | [MongoDB](mongodb.html) | `Hyperbee.Migrations.Providers.MongoDB` | `MongoDBMigrationRunner` |
+| [MySQL](mysql.html) | `Hyperbee.Migrations.Providers.MySql` | `MySqlMigrationRunner` |
 | [OpenSearch](opensearch.html) | `Hyperbee.Migrations.Providers.OpenSearch` | `OpenSearchMigrationRunner` |
 | [PostgreSQL](postgresql.html) | `Hyperbee.Migrations.Providers.Postgres` | `PostgresMigrationRunner` |
 | [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb) | `Hyperbee.Migrations.Providers.Postgres` | `PostgresMigrationRunner` |
+| [SQL Server](sqlserver.html) | `Hyperbee.Migrations.Providers.SqlServer` | `SqlServerMigrationRunner` |
 | [SQLite](sqlite.html) | `Hyperbee.Migrations.Providers.Sqlite` | `SqliteMigrationRunner` |
 
 Each package brings the core library with it. For OpenSearch on AWS, also add `Hyperbee.Migrations.Providers.OpenSearch.Aws`.
@@ -34,9 +36,11 @@ Each package brings the core library with it. For OpenSearch on AWS, also add `H
 | Couchbase | [SQL++ and its own statements](couchbase/statements.html) | Yes | Changes stay |
 | DynamoDB | [Its own statements and PartiQL](dynamodb/statements.html) | Yes | Changes stay |
 | MongoDB | [Its own statements](mongodb/statements.html) | Yes | Changes stay |
+| MySQL | SQL | No | Changes stay |
 | OpenSearch | [Its own statements](opensearch/statements.html) | No | Changes stay |
 | PostgreSQL | SQL | No | A resource migration is rolled back |
 | [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb) | SQL | No | Changes stay |
+| SQL Server | SQL | No | A resource migration is rolled back |
 | SQLite | SQL | No | A resource migration is rolled back |
 
 - **Changes stay** means that the next run stops with `MigrationInterruptedException`, so that nothing is applied twice by accident. See [Troubleshooting](troubleshooting.html#symptom-migrationinterruptedexception).
@@ -48,7 +52,7 @@ Every provider has the same pages:
 
 - **Introduction:** install the package, register it, write a first migration, and run it.
 - **Resource migrations:** folders, scripts, seed documents, and undo scripts.
-- **Statements:** every statement that a script can use. PostgreSQL and SQLite use plain SQL, so they don't have this page.
+- **Statements:** every statement that a script can use. MySQL, PostgreSQL, SQL Server, and SQLite use plain SQL, so they don't have this page.
 - **Squash:** replace a long history with one migration.
 - **Reference:** options, configuration keys, the standalone runner, the lock, the ledger, and failures.
 

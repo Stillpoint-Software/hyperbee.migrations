@@ -24,7 +24,7 @@ This page covers what the providers share. For complete examples, see the page f
 1. Create resource files in a `Resources/{version}-{ClassName}/` folder
 2. Add them as `EmbeddedResource` in the .csproj
 3. Inject the provider's resource runner into your migration
-4. Call `StatementsFromAsync` or `DocumentsFromAsync` (or `SqlFromAsync`/`AllSqlFromAsync` for Postgres and SQLite)
+4. Call `StatementsFromAsync` or `DocumentsFromAsync` (or `SqlFromAsync`/`AllSqlFromAsync` for Postgres, MySQL, SQL Server and SQLite)
 
 ## Folder Convention
 
@@ -77,14 +77,14 @@ using Hyperbee.Migrations.Resources;
 [assembly: ResourceLocation( "MyProject.Resources" )]
 ```
 
-Without the attribute, DynamoDB, PostgreSQL and SQLite look in the namespace of the migration class. The other providers throw
+Without the attribute, DynamoDB, PostgreSQL, MySQL, SQL Server and SQLite look in the namespace of the migration class. The other providers throw
 `NotSupportedException`.
 
 ## Statements (StatementsFromAsync)
 
 Execute database-specific statements from a resource file. The four NoSQL
 providers (Aerospike, Couchbase, MongoDB, OpenSearch) accept two file
-formats; PostgreSQL and SQLite use plain `.sql` files via `AllSqlFromAsync` /
+formats; PostgreSQL, MySQL, SQL Server and SQLite use plain `.sql` files via `AllSqlFromAsync` /
 `SqlFromAsync` instead. DynamoDB accepts the script form only.
 
 ### Script form (`.pql`) -- recommended
@@ -93,7 +93,7 @@ The script form is the recommended shape for new migrations. Statements are
 written one-per-line (or multi-line) inside a plain text file with the
 `.pql` extension (*Provider Query Language* -- the extension is
 grammar-neutral; the statement grammar itself is provider-specific).
-Postgres and SQLite also accept their native `.sql`:
+Postgres, MySQL, SQL Server and SQLite also accept their native `.sql`:
 
 ```
 -- Secondary indexes for the application's queries.
@@ -186,6 +186,8 @@ inside each statement is provider-specific. For every statement, see the page fo
 - **MongoDB**: SQL-flavored DSL -- `CREATE UNIQUE INDEX idx_users_email ON sample.users (email)`. For everything else, such as validators, views, and time-series collections, `RUN COMMAND ON <db> { ... }` sends any database command.
 - **OpenSearch**: OpenSearch DSL -- `CREATE INDEX logs_v1 WITH BODY @logs_v1.json`, `ALIAS SWAP app FROM logs_v1 TO logs_v2`, `WAIT FOR YELLOW ON logs_v2`
 - **PostgreSQL**: plain SQL -- `.sql` files invoked via `AllSqlFromAsync` (see below)
+- **MySQL**: plain SQL -- the same methods as PostgreSQL, on `MySqlResourceRunner<T>`. See [MySQL](mysql/resource-migrations.html)
+- **SQL Server**: plain T-SQL with `GO` batches -- the same methods as PostgreSQL, on `SqlServerResourceRunner<T>`. See [SQL Server](sqlserver/resource-migrations.html)
 - **SQLite**: plain SQL -- the same methods as PostgreSQL, on `SqliteResourceRunner<T>`. See [SQLite](sqlite.html)
 
 ## Documents (DocumentsFromAsync)
@@ -205,7 +207,7 @@ Each provider reads the path and the key in its own way:
 | [Couchbase](couchbase/resource-migrations.html#seed-documents) | bucket | collection, or `scope/collection` | The `id` field |
 | [MongoDB](mongodb/resource-migrations.html#seed-documents) | database | collection | The `_id` field. Without one, MongoDB assigns a key |
 
-The file name is only a label. OpenSearch, PostgreSQL, and SQLite have no `DocumentsFromAsync`.
+The file name is only a label. MySQL, OpenSearch, PostgreSQL, SQL Server, and SQLite have no `DocumentsFromAsync`.
 
 **DynamoDB:**
 
@@ -236,7 +238,7 @@ Methods:
 - `AllSqlFromAsync()` -- executes ALL .sql files in the migration's resource folder
 - `SqlFromAsync(["CreateSchema.sql"])` -- executes specific named SQL files
 
-SQLite works the same way through `SqliteResourceRunner<T>`.
+MySQL, SQL Server, and SQLite work the same way through `MySqlResourceRunner<T>`, `SqlServerResourceRunner<T>`, and `SqliteResourceRunner<T>`.
 
 ## Example: Complete Resource Migration
 

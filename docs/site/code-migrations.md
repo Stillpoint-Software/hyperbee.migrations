@@ -53,6 +53,8 @@ Each provider exposes its own client type:
 | Provider   | Client Type                          |
 |------------|--------------------------------------|
 | PostgreSQL | `NpgsqlDataSource`                   |
+| MySQL      | `MySqlDataSource`                    |
+| SQL Server | `SqlServerConnectionFactory`         |
 | SQLite     | `SqliteConnectionFactory`            |
 | DynamoDB   | `IAmazonDynamoDB`                    |
 | MongoDB    | `IMongoClient`                       |

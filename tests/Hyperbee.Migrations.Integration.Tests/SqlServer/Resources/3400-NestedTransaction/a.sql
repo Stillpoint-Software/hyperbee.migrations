@@ -1,0 +1,3 @@
+BEGIN TRANSACTION;
+CREATE TABLE nested (id int);
+COMMIT;

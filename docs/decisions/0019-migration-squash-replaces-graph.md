@@ -186,6 +186,27 @@ choices are specific to it:
   SQLite's default would create an empty file, which the fleet gate would read
   as an environment with nothing applied.
 
+SQL Server, added later, follows the same rule. DacFx, Microsoft's own schema
+comparison, computes the A->B delta:
+
+- What DacFx adds for `sqlcmd` is removed, so the body runs through
+  `SqlServerResourceRunner`.
+- A constraint without a name gets one from the server, and it differs in every
+  database. The body finds such a constraint by what it is.
+- Logins and settings of the database itself are refused, because they do not
+  belong to the schema.
+- Verification runs inside `GenerateAsync` on every squash. DacFx must find
+  nothing to change between the original schema and the squashed one.
+
+MySQL, added later, follows the same rule, for MariaDB too. It implements
+`ISquashProvider`, the one interface of a provider (ADR-0033):
+
+- The body is the A->B delta of what `SHOW CREATE` returns. A changed table becomes
+  `ALTER TABLE` statements that keep the rows from before the range.
+- Accounts, privileges and the character set of the database are refused, because they
+  do not belong to the schema.
+- Verification runs inside `GenerateAsync` on every squash.
+
 DynamoDB, added later, follows the same rule. It implements
 `ISquashProvider`, the one interface of a provider (ADR-0033). These choices are specific to it:
 

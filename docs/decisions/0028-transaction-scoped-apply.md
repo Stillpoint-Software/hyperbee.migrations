@@ -17,9 +17,11 @@ transaction (three of them physically cannot wrap a DDL-heavy migration):
 | DynamoDB   | Tier 1 | Transactions cover items, not tables. |
 | Couchbase  | Tier 1 | KV/N1QL transactions exist but **DDL (bucket/scope/collection/index) is not transactional** — migrations are DDL-heavy, so no transaction can wrap them. |
 | Aerospike  | Tier 1 | No multi-record transactions in this client usage. |
+| MySQL, MariaDB | Tier 1 | Both commit the open transaction before each DDL statement. |
 | OpenSearch | Tier 1 | No transactions in the engine. |
 | SQLite     | **Tier 2 (fail-clean)** | `SqliteRecordStore : ITransactionalRecordStore`; one `SqliteConnection`+`SqliteTransaction` enrolled by the resource runner and the record store. The transaction is **deferred**: SQLite has a single write lock, and an immediate transaction would block a code migration that writes on its own connection. Such a body is not enrolled, as with Postgres. |
 | CockroachDB, YugabyteDB | Tier 1 | They use the Postgres provider, whose `BeginTransactionAsync` returns null when `version()` names either one. By default CockroachDB commits the open transaction before each DDL statement, and YugabyteDB commits each DDL statement by itself, so a rollback would leave tables behind with nothing to record it. |
+| SQL Server | **Tier 2 (fail-clean)** | `SqlServerRecordStore : ITransactionalRecordStore`; one `SqlConnection`+`SqlTransaction` enrolled by the resource runner and the record store. A script that ends the transaction itself fails the migration, because SqlClient would otherwise run the later commands, journal row included, outside any transaction. |
 
 Tier-1 (ADR-0027) is the universal, tested safety net for every provider; Tier-2 is
 a fail-clean *upgrade* layered on top only where the engine can honor it. The runner
