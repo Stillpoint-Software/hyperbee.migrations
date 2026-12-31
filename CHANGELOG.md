@@ -5,7 +5,14 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.2 / Postgres 5.1] — 2026-12-31 — Four new providers
+
+Adds providers for SQL Server, MySQL and MariaDB, DynamoDB, and Cassandra and ScyllaDB, each
+with its squash package, standalone runner and sample project. The Postgres provider now also
+runs on CockroachDB and YugabyteDB.
+Every package moves to 4.2, except `Hyperbee.Migrations.Providers.Postgres` and
+`Hyperbee.Migrations.Providers.Postgres.Squash`, which move to 5.1. Patch numbers differ
+between packages (ADR-0032).
 
 ### Added
 
