@@ -218,6 +218,16 @@ DynamoDB, added later, follows the same rule. It implements
   before it is sent. The default AWS credentials would otherwise lead it to a real account.
 - Verification runs inside `GenerateAsync` on every squash.
 
+Cassandra, added later, follows the same rule, for ScyllaDB too. It implements
+`ISquashProvider`, the one interface of a provider (ADR-0033). These choices are specific to it:
+
+- The body is the A->B delta of what `DESCRIBE SCHEMA` returns. Changes that Cassandra cannot
+  make in place are refused.
+- Table options that have the default value of the scratch server are left out.
+- The migration project's session must be connected to the scratch server. The provider
+  compares host ids before it runs a migration.
+- Verification runs inside `GenerateAsync` on every squash.
+
 `pg_dump` runs *inside* a server-version-matched ephemeral Postgres
 container (via `docker exec`), so the CLI image carries no bundled dumper
 versions to rot. Docker socket access is a documented prerequisite;

@@ -20,6 +20,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Aerospike\Hyperbee.Migrations.Providers.Aerospike.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra\Hyperbee.Migrations.Providers.Cassandra.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra.Squash\Hyperbee.Migrations.Providers.Cassandra.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Couchbase\Hyperbee.Migrations.Providers.Couchbase.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB\Hyperbee.Migrations.Providers.DynamoDB.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB.Squash\Hyperbee.Migrations.Providers.DynamoDB.Squash.csproj" />

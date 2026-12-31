@@ -26,7 +26,7 @@ central package list in `Directory.Packages.props`.
 | .NET 9.0 (STS)   | Works     | `netstandard2.1` or `net8.0`   |
 | .NET 8.0 (LTS)   | Works     | `netstandard2.1` or `net8.0`   |
 
-The core library and the DynamoDB, MongoDB, MySQL, OpenSearch, and SQLite packages target `net11.0`,
+The core library and the Cassandra, DynamoDB, MongoDB, MySQL, OpenSearch, and SQLite packages target `net11.0`,
 `net10.0`, and `netstandard2.1`. The Aerospike, Couchbase, Postgres,
 and SQL Server packages target `net11.0`, `net10.0`, and `net8.0`, because their
 database clients publish no usable netstandard build. .NET 8.0 and 9.0 reached end of
@@ -50,6 +50,7 @@ the floor as a soft guarantee and validate against their own fixtures.
 |------------|-----------------------------------------|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Aerospike  | `aerospike/aerospike-server:latest` (CE 7+) | 6.x               | Lock and ledger sets are created on first run. The namespace must allow records with TTL -- set `DEFAULT_TTL > 0` if using the official Docker image (see test container).         |
 | Couchbase  | `couchbase:community-7.6.2`             | 7.0               | Provider creates bucket / scope / collection on first run. The configured user needs roles with bucket-create and collection-create.                               |
+| Cassandra  | `cassandra:5.0`, `scylladb/scylla:2025.1` | 4.0             | ScyllaDB is supported through the same package. |
 | DynamoDB   | `amazon/dynamodb-local:3.3.2`           | n/a               | A managed service without versions. CI tests against DynamoDB Local, not against AWS. |
 | MongoDB    | `mongo:6.0`                             | 6.0               | Replica set or standalone are both fine. The provider does not require multi-document transactions.                                                                |
 | MariaDB    | `mariadb:11.8`                          | 10.6              | Uses the MySQL provider. The database must exist. |
@@ -79,6 +80,7 @@ version they need.
 | CouchbaseNetClient                            | 3.10.2    |
 | Couchbase.Extensions.DependencyInjection      | 3.10.2    |
 | Couchbase.Extensions.Locks                    | 5.0.1     |
+| CassandraCSharpDriver                         | 3.23.0    |
 | AWSSDK.DynamoDBv2                             | 4.1.100.1 |
 | MongoDB.Driver                                | 3.14.2    |
 | MongoDB.Bson                                  | 3.14.2    |

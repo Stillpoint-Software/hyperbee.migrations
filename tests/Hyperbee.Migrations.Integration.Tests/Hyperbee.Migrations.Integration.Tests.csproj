@@ -16,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CassandraCSharpDriver" />
     <PackageReference Include="Couchbase.Extensions.DependencyInjection" />
     <PackageReference Include="CouchbaseNetClient" />
     <PackageReference Include="coverlet.collector">
@@ -60,6 +61,8 @@
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.SqlServer.Squash\Hyperbee.Migrations.Providers.SqlServer.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MongoDB\Hyperbee.Migrations.Providers.MongoDB.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Aerospike\Hyperbee.Migrations.Providers.Aerospike.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra\Hyperbee.Migrations.Providers.Cassandra.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra.Squash\Hyperbee.Migrations.Providers.Cassandra.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Couchbase\Hyperbee.Migrations.Providers.Couchbase.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch\Hyperbee.Migrations.Providers.OpenSearch.csproj" />
     <!--
@@ -82,6 +85,7 @@
          triggers MSBuild build ordering (samples build before this test
          project) without bringing their compile-time types into our
          namespace lookup scope. -->
+    <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.Cassandra.Samples\Hyperbee.Migrations.Cassandra.Samples.csproj" />
     <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.DynamoDB.Samples\Hyperbee.Migrations.DynamoDB.Samples.csproj" />
     <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.MySql.Samples\Hyperbee.Migrations.MySql.Samples.csproj" />
     <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.SqlServer.Samples\Hyperbee.Migrations.SqlServer.Samples.csproj" />
@@ -103,6 +107,7 @@
     <!-- Explicit LogicalName: ResourceHelper looks the resource up as
          {migration namespace}.{sanitized versioned name}.*, and MSBuild's default
          logical name does not sanitize the file name the same way. -->
+    <EmbeddedResource Include="Cassandra\Resources\**\*.cql" />
     <EmbeddedResource Include="Resources\sleep.sql"
                       LogicalName="Hyperbee.Migrations.Integration.Tests._9201_PostgresTimeoutMigration.sleep.sql" />
     <EmbeddedResource Include="DynamoDB\Resources\**\*.pql;DynamoDB\Resources\**\*.json" />

@@ -12,7 +12,7 @@ nav_order: 5
 
 Every provider ships squash codegen. Each provider's strategy
 canonicalizes the snapshot in its own way (pg_dump for Postgres;
-`sqlite_schema` for SQLite; `DescribeTable` for DynamoDB; `SHOW CREATE` for MySQL; a DacFx package for SQL Server;
+`sqlite_schema` for SQLite; `DESCRIBE SCHEMA` for Cassandra; `DescribeTable` for DynamoDB; `SHOW CREATE` for MySQL; a DacFx package for SQL Server;
 pipeline + index + template + ISM-policy diff for
 OpenSearch; collection + secondary-index diff for Couchbase / MongoDB;
 secondary-index diff for Aerospike), but the orchestration -- fleet readiness
@@ -22,6 +22,7 @@ gate, verification round, ledger-record shape, recovery semantics -- is identica
 |---|---|---|---|
 | Postgres | `pg_dump --schema-only` against an ephemeral container | `PgDumpSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
 | CockroachDB | `SHOW CREATE` against an ephemeral container | `PgDumpSnapshotStrategy` | `.sql` text (`ContentKind.SqlText`) |
+| Cassandra | `DESCRIBE SCHEMA` | `CassandraSquashProvider` | `.cql` text (`ContentKind.SqlText`) |
 | DynamoDB | `DescribeTable`, plus the requests for settings that DynamoDB Local does not store | `DynamoDBSquashProvider` | `.pql` statements (`ContentKind.SqlText`) |
 | MySQL | `SHOW CREATE` for each object | `MySqlSquashProvider` | `.sql` text (`ContentKind.SqlText`) |
 | SQL Server | DacFx package, extracted from an ephemeral container | `SqlServerSchemaStrategy` | `.sql` text with `GO` (`ContentKind.SqlText`) |
@@ -77,7 +78,7 @@ override enables transitive squash auto-mark: a v3 application can apply
 a squash that *itself* replaces an earlier squash, and the runner will
 correctly recognize the intermediate squash as satisfied.
 **Every provider ships the full transitive override** -- Postgres,
-Aerospike, MongoDB, OpenSearch, Couchbase, DynamoDB, MySQL, SQL Server, and SQLite. The
+Aerospike, MongoDB, OpenSearch, Couchbase, Cassandra, DynamoDB, MySQL, SQL Server, and SQLite. The
 `IMigrationRecordStore` DIM default for this method is fail-loud (it
 throws rather than silently returning an empty set), so a future
 third-party provider that forgets the override fails visibly instead of

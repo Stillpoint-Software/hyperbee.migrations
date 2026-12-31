@@ -177,7 +177,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [postgres, postgres-compatible, dynamodb, mysql, mongodb, opensearch, aerospike, sqlserver, multi-provider]
+        provider: [postgres, postgres-compatible, cassandra, dynamodb, mysql, mongodb, opensearch, aerospike, sqlserver, multi-provider]
         include:
           - provider: postgres
             providers-only: Postgres
@@ -187,6 +187,9 @@ jobs:
             providers-only: None
             filter: "FullyQualifiedName~WireCompatible"
           # The tests start their own container.
+          - provider: cassandra
+            providers-only: None
+            filter: "FullyQualifiedName~Cassandra"
           - provider: dynamodb
             providers-only: None
             filter: "FullyQualifiedName~DynamoDB"

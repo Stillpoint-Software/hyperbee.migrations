@@ -56,6 +56,7 @@ Each provider exposes its own client type:
 | MySQL      | `MySqlDataSource`                    |
 | SQL Server | `SqlServerConnectionFactory`         |
 | SQLite     | `SqliteConnectionFactory`            |
+| Cassandra  | `ISession`                           |
 | DynamoDB   | `IAmazonDynamoDB`                    |
 | MongoDB    | `IMongoClient`                       |
 | Aerospike  | `IAsyncClient`, `IAerospikeClient`   |

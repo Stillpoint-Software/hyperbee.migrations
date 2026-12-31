@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Database migrations for .NET
-description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Couchbase, DynamoDB, MongoDB, MySQL, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, SQL Server, or SQLite."
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Cassandra, Couchbase, DynamoDB, MongoDB, MySQL, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, SQL Server, or SQLite."
 nav_order: 1
 tableOfContents: false
 hero:
@@ -28,7 +28,7 @@ hero:
 
 ### NoSQL is a first-class citizen
 
-Aerospike, Couchbase, DynamoDB, MongoDB, and OpenSearch each have their own script language for indexes, collections, templates, and more. MySQL, PostgreSQL, SQL Server, and SQLite run plain SQL.
+Aerospike, Couchbase, DynamoDB, MongoDB, and OpenSearch each have their own script language for indexes, collections, templates, and more. MySQL, PostgreSQL, SQL Server, and SQLite run plain SQL, and Cassandra runs plain CQL.
 
 [See the providers](providers.html)
 
@@ -125,6 +125,15 @@ The migration classes are the same everywhere. Each provider has its own guide a
 Creates secondary indexes with short AQL-style scripts and loads records from JSON files.
 
 [Overview](aerospike.html) · [Resources](aerospike/resource-migrations.html) · [Statements](aerospike/statements.html) · [Squash](aerospike/squash.html) · [Reference](aerospike/reference.html)
+
+</div>
+<div>
+
+### Cassandra
+
+Runs plain CQL files on Apache Cassandra and ScyllaDB.
+
+[Overview](cassandra.html) · [Resources](cassandra/resource-migrations.html) · [Squash](cassandra/squash.html) · [Reference](cassandra/reference.html)
 
 </div>
 <div>
@@ -250,6 +259,7 @@ Install the provider package that matches your database:
 ```bash
 dotnet add package Hyperbee.Migrations.Providers.Aerospike
 dotnet add package Hyperbee.Migrations.Providers.Couchbase
+dotnet add package Hyperbee.Migrations.Providers.Cassandra
 dotnet add package Hyperbee.Migrations.Providers.DynamoDB
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.MySql

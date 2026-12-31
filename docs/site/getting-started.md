@@ -17,6 +17,7 @@ Install the NuGet package for your database provider:
 ```bash
 dotnet add package Hyperbee.Migrations.Providers.Aerospike
 dotnet add package Hyperbee.Migrations.Providers.Couchbase
+dotnet add package Hyperbee.Migrations.Providers.Cassandra
 dotnet add package Hyperbee.Migrations.Providers.DynamoDB
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
 dotnet add package Hyperbee.Migrations.Providers.MySql
@@ -90,6 +91,18 @@ services.AddSqlServerMigrations(options =>
 services.AddSqliteConnection("Data Source=app.db");
 services.AddSqliteMigrations(options =>
 {
+    options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
+});
+```
+
+### Cassandra
+
+```csharp
+services.AddSingleton<ICluster>(_ => Cluster.Builder().AddContactPoint("127.0.0.1").Build());
+services.AddSingleton(provider => provider.GetRequiredService<ICluster>().Connect());
+services.AddCassandraMigrations(options =>
+{
+    options.Keyspace = "myapp_migrations";
     options.Assemblies.Add(typeof(CreateUsersTable).Assembly);
 });
 ```
@@ -174,4 +187,4 @@ For production environments you may prefer to run migrations outside your applic
 - [Concepts](concepts.html) -- Understand how the migration framework works
 - [Code Migrations](code-migrations.html) -- Write code-based migrations with full provider access
 - [Resource Migrations](resource-migrations.html) -- Use declarative, file-based migrations
-- [Providers](providers.html) -- A complete example, options, and squash steps for [Aerospike](aerospike.html), [Couchbase](couchbase.html), [DynamoDB](dynamodb.html), [MongoDB](mongodb.html), [MySQL](mysql.html), [OpenSearch](opensearch.html), [PostgreSQL](postgresql.html), [SQL Server](sqlserver.html), and [SQLite](sqlite.html)
+- [Providers](providers.html) -- A complete example, options, and squash steps for [Aerospike](aerospike.html), [Cassandra](cassandra.html), [Couchbase](couchbase.html), [DynamoDB](dynamodb.html), [MongoDB](mongodb.html), [MySQL](mysql.html), [OpenSearch](opensearch.html), [PostgreSQL](postgresql.html), [SQL Server](sqlserver.html), and [SQLite](sqlite.html)

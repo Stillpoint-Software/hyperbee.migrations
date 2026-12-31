@@ -53,6 +53,10 @@
     <None Include="$(MSBuildThisFileDirectory)providers.md" />
     <None Include="$(MSBuildThisFileDirectory)resource-migrations.md" />
     <None Include="$(MSBuildThisFileDirectory)runners.md" />
+    <None Include="$(MSBuildThisFileDirectory)cassandra.md" />
+    <None Include="$(MSBuildThisFileDirectory)cassandra\reference.md" />
+    <None Include="$(MSBuildThisFileDirectory)cassandra\resource-migrations.md" />
+    <None Include="$(MSBuildThisFileDirectory)cassandra\squash.md" />
     <None Include="$(MSBuildThisFileDirectory)dynamodb.md" />
     <None Include="$(MSBuildThisFileDirectory)dynamodb\reference.md" />
     <None Include="$(MSBuildThisFileDirectory)dynamodb\resource-migrations.md" />

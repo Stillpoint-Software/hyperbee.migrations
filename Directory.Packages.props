@@ -20,6 +20,7 @@
     <PackageVersion Include="Cronos" Version="0.13.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
     <!-- Couchbase Provider -->
+    <PackageVersion Include="CassandraCSharpDriver" Version="3.23.0" />
     <PackageVersion Include="Couchbase.Extensions.DependencyInjection" Version="3.10.2" />
     <PackageVersion Include="Couchbase.Extensions.Locks" Version="5.0.1" />
     <PackageVersion Include="CouchbaseNetClient" Version="3.10.2" />
