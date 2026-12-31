@@ -31,7 +31,7 @@ All standalone runners share the same `appsettings.json` structure:
 ```
 
 `MaxLifetime` is how many seconds the lock of a crashed runner blocks the next one. It
-applies to Cassandra, MongoDB, PostgreSQL, and SQLite.
+applies to Cassandra, DynamoDB, MongoDB, MySQL, PostgreSQL, SQL Server, and SQLite.
 
 ### Assembly Discovery
 
@@ -67,9 +67,9 @@ Migrations are discovered from multiple sources, and all sources are merged:
 | `-pwd` | `--password` | Couchbase | Password |
 | `-d` | `--database` | MongoDB | Database name |
 | `-v` | `--collection` | MongoDB | Collection name |
-| `-s` | `--schema` | Postgres | Schema name |
+| `-s` | `--schema` | Postgres, SQL Server | Schema name |
 | `-k` | `--keyspace` | Cassandra | Keyspace of the ledger and the lock |
-| `-t` | `--table` | Cassandra, Postgres, SQLite | Table name |
+| `-t` | `--table` | Cassandra, DynamoDB, Postgres, MySQL, SQL Server, SQLite | Table name |
 | `-u` | `--user` | OpenSearch | Username |
 | | `--password` | OpenSearch | Password |
 | | `--auth-mode` | OpenSearch | How to sign in |
@@ -79,7 +79,7 @@ Migrations are discovered from multiple sources, and all sources are merged:
 
 ## Exit Codes
 
-The Cassandra and SQLite runners exit with code 1 when a migration fails or the
+The Cassandra, DynamoDB, MySQL, SQL Server, and SQLite runners exit with code 1 when a migration fails or the
 configuration is unusable. The other runners log the failure and still exit with 0, so a
 pipeline that uses one of them has to check its log.
 

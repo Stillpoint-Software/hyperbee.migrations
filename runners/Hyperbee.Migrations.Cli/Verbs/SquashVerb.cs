@@ -625,7 +625,7 @@ internal static class SquashVerb
     {
         Console.WriteLine(
             "Usage: hyperbee-migrations squash \\\n" +
-            "         --provider <postgres|aerospike|mongodb|couchbase|opensearch|sqlite|cassandra> \\\n" +
+            "         --provider <postgres|aerospike|mongodb|couchbase|opensearch|sqlite|cassandra|dynamodb|mysql|sqlserver> \\\n" +
             "         --connection \"<provider-specific-connection-string>\" \\\n" +
             "         --range <fromVersion>-<toVersion> \\\n" +
             "         --output <directory> \\\n" +

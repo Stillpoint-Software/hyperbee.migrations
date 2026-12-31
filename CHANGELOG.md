@@ -17,6 +17,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Hyperbee.Migrations.Providers.Cassandra.Squash`**, which adds Cassandra and ScyllaDB to
   `hyperbee-migrations squash`. It builds and checks the squash in single-node containers.
 - A standalone runner and a sample project for Cassandra.
+- **`Hyperbee.Migrations.Providers.DynamoDB`**, a provider for Amazon DynamoDB, built on
+  `AWSSDK.DynamoDBv2`. One table holds the ledger and the lock. `.pql` scripts create and change
+  tables with the JSON parameters of the AWS API, and run PartiQL for items. DynamoDB cannot undo
+  a table change, so a failed migration makes the next run stop with
+  `MigrationInterruptedException` (ADR-0027). Targets `net11.0;net10.0;netstandard2.1`.
+- **`Hyperbee.Migrations.Providers.DynamoDB.Squash`**, which adds DynamoDB to
+  `hyperbee-migrations squash`. It builds and checks the squash in DynamoDB Local containers.
+- A standalone runner and a sample project for DynamoDB.
+- **`Hyperbee.Migrations.Providers.MySql`**, a provider for MySQL and MariaDB, built on
+  `MySqlConnector`. It has a ledger table, a lock table with atomic takeover of expired locks, and
+  `.sql` and `.pql` resources through `MySqlResourceRunner`. Both engines commit each DDL statement
+  by itself, so a failed migration is not rolled back: the next run stops with
+  `MigrationInterruptedException` (ADR-0027). Targets `net11.0;net10.0;netstandard2.1`.
+- A standalone runner and a sample project for MySQL.
+- **`Hyperbee.Migrations.Providers.MySql.Squash`**, which adds MySQL and MariaDB to
+  `hyperbee-migrations squash`. The script is verified on an empty database before the CLI writes it.
+- **`Hyperbee.Migrations.Providers.SqlServer`**, a provider for SQL Server and Azure SQL, built on
+  `Microsoft.Data.SqlClient`. It has a ledger table, a lock table with atomic takeover of expired
+  locks, `.sql` and `.pql` resources through `SqlServerResourceRunner` with `GO` batches, and
+  transaction-scoped apply (ADR-0028). Targets `net11.0;net10.0;net8.0`.
+- **`AddSqlServerConnection( connectionString )`**, which registers the `SqlServerConnectionFactory`
+  that the runner opens connections from.
+- A standalone runner and a sample project for SQL Server.
+- **`Hyperbee.Migrations.Providers.SqlServer.Squash`**, which adds SQL Server and Azure SQL to
+  `hyperbee-migrations squash`. The script is the schema difference that DacFx computes, and it is
+  verified on an empty database before the CLI writes it.
 - **CockroachDB and YugabyteDB support in `Hyperbee.Migrations.Providers.Postgres`.** On CockroachDB
   the provider used to fail while it created its ledger. Neither database reliably rolls back DDL,
   so there the runner marks a migration as in progress (ADR-0027) instead of running it in a

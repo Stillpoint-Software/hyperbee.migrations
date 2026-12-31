@@ -2,10 +2,13 @@
 using Hyperbee.Migrations.Providers.Aerospike.Squash;
 using Hyperbee.Migrations.Providers.Cassandra.Squash;
 using Hyperbee.Migrations.Providers.Couchbase.Squash;
+using Hyperbee.Migrations.Providers.DynamoDB.Squash;
 using Hyperbee.Migrations.Providers.MongoDB.Squash;
+using Hyperbee.Migrations.Providers.MySql.Squash;
 using Hyperbee.Migrations.Providers.OpenSearch.Squash;
 using Hyperbee.Migrations.Providers.Postgres.Squash;
 using Hyperbee.Migrations.Providers.Sqlite.Squash;
+using Hyperbee.Migrations.Providers.SqlServer.Squash;
 using Hyperbee.Migrations.Squash;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -62,6 +65,16 @@ public class SquashProviderContractTests
     }
 
     [TestMethod]
+    public void DynamoDBProvider_ContractValues()
+    {
+        var provider = new DynamoDBSquashProvider();
+        provider.ProviderId.Should().Be( "dynamodb" );
+        provider.SquashFileExtension.Should().Be( ".pql" );
+        provider.ScanSource( null! ).Should().BeEmpty();
+        provider.ScanSource( "" ).Should().BeEmpty();
+    }
+
+    [TestMethod]
     public void MongoDBProvider_ContractValues()
     {
         var provider = new MongoDBSquashProvider();
@@ -77,6 +90,26 @@ public class SquashProviderContractTests
         var provider = new CouchbaseSquashProvider();
         provider.ProviderId.Should().Be( "couchbase" );
         provider.SquashFileExtension.Should().Be( ".pql" );
+        provider.ScanSource( null! ).Should().BeEmpty();
+        provider.ScanSource( "" ).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void MySqlProvider_ContractValues()
+    {
+        var provider = new MySqlSquashProvider();
+        provider.ProviderId.Should().Be( "mysql" );
+        provider.SquashFileExtension.Should().Be( ".sql" );
+        provider.ScanSource( null! ).Should().BeEmpty();
+        provider.ScanSource( "" ).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void SqlServerProvider_ContractValues()
+    {
+        var provider = new SqlServerSquashProvider();
+        provider.ProviderId.Should().Be( "sqlserver" );
+        provider.SquashFileExtension.Should().Be( ".sql" );
         provider.ScanSource( null! ).Should().BeEmpty();
         provider.ScanSource( "" ).Should().BeEmpty();
     }

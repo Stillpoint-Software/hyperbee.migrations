@@ -87,7 +87,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, postgres, postgres-compatible, aerospike, mongodb, opensearch, couchbase, cassandra, multi-provider]
+        options: [all, postgres, postgres-compatible, aerospike, mongodb, opensearch, couchbase, cassandra, dynamodb, mysql, sqlserver, multi-provider]
       framework:
         description: Target framework
         required: true
@@ -123,6 +123,9 @@ jobs:
             {"provider":"opensearch","providers-only":"OpenSearch","filter":"FullyQualifiedName~OpenSearch"},
             {"provider":"couchbase","providers-only":"Couchbase","filter":"FullyQualifiedName~Couchbase"},
             {"provider":"cassandra","providers-only":"None","filter":"FullyQualifiedName~Cassandra"},
+            {"provider":"dynamodb","providers-only":"None","filter":"FullyQualifiedName~DynamoDB"},
+            {"provider":"mysql","providers-only":"None","filter":"FullyQualifiedName~MySql"},
+            {"provider":"sqlserver","providers-only":"SqlServer","filter":"FullyQualifiedName~.SqlServer"},
             {"provider":"multi-provider","providers-only":"Postgres,MongoDb","filter":"FullyQualifiedName~MultiProviderHost"}
           ]'
           if [ "$WANT" = "all" ]; then

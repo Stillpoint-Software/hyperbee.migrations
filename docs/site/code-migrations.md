@@ -53,8 +53,11 @@ Each provider exposes its own client type:
 | Provider   | Client Type                          |
 |------------|--------------------------------------|
 | PostgreSQL | `NpgsqlDataSource`                   |
+| MySQL      | `MySqlDataSource`                    |
+| SQL Server | `SqlServerConnectionFactory`         |
 | SQLite     | `SqliteConnectionFactory`            |
 | Cassandra  | `ISession`                           |
+| DynamoDB   | `IAmazonDynamoDB`                    |
 | MongoDB    | `IMongoClient`                       |
 | Aerospike  | `IAsyncClient`, `IAerospikeClient`   |
 | Couchbase  | `IClusterProvider`                   |

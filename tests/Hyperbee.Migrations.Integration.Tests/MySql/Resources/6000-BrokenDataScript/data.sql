@@ -1,0 +1,4 @@
+START TRANSACTION;
+INSERT INTO widget (name) VALUES ('half');
+INSERT INTO no_such_table VALUES (1);
+COMMIT;

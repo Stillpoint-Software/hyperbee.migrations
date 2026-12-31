@@ -30,10 +30,10 @@ If a runner crashes, its lock expires, so that it doesn't block the next one for
 |----------|--------|---------|
 | Aerospike | `LockExpireInterval` | 60 seconds |
 | Couchbase | `LockExpireInterval` | 5 minutes |
-| Cassandra, MongoDB, PostgreSQL, SQLite | `LockMaxLifetime` | 1 hour |
+| Cassandra, DynamoDB, MongoDB, MySQL, PostgreSQL, SQL Server, SQLite | `LockMaxLifetime` | 1 hour |
 | OpenSearch | `LockStaleAfter` | 60 seconds |
 
-They don't limit how long migrations may take. Cassandra, MongoDB, PostgreSQL, and SQLite renew the lock at a third of `LockMaxLifetime`, and at least once an hour.
+They don't limit how long migrations may take. Cassandra, DynamoDB, MongoDB, MySQL, PostgreSQL, SQL Server, and SQLite renew the lock at a third of `LockMaxLifetime`, and at least once an hour.
 
 - **A migration that hangs keeps the lock** until you stop its process.
 - **`LockMaxLifetime` has no effect on Aerospike, Couchbase, and OpenSearch.** It is marked obsolete there, so remove it from your settings.
@@ -51,14 +51,14 @@ options.LockingEnabled = false;
 
 ## Options by provider
 
-| Option              | Aerospike | Cassandra | Couchbase | MongoDB | OpenSearch | PostgreSQL | SQLite |
-|---------------------|-----------|-----------|-----------|---------|------------|------------|--------|
-| LockName            | Yes       | Yes       | Yes       | Yes     | Yes        | Yes        | Yes    |
-| LockMaxLifetime     | No        | Yes       | No        | Yes     | No         | Yes        | Yes    |
-| LockExpireInterval  | Yes       | No        | Yes       | No      | No         | No         | No     |
-| LockRenewInterval   | Yes       | No        | Yes       | No      | Yes        | No         | No     |
-| LockStaleAfter      | No        | No        | No        | No      | Yes        | No         | No     |
+| Option              | Aerospike | Cassandra | Couchbase | DynamoDB | MongoDB | MySQL | OpenSearch | PostgreSQL | SQL Server | SQLite |
+|---------------------|-----------|-----------|-----------|----------|---------|-------|------------|------------|------------|--------|
+| LockName            | Yes       | Yes       | Yes       | Yes      | Yes     | Yes   | Yes        | Yes        | Yes        | Yes    |
+| LockMaxLifetime     | No        | Yes       | No        | Yes      | Yes     | Yes   | No         | Yes        | Yes        | Yes    |
+| LockExpireInterval  | Yes       | No        | Yes       | No       | No      | No    | No         | No         | No         | No     |
+| LockRenewInterval   | Yes       | No        | Yes       | No       | No      | No    | Yes        | No         | No         | No     |
+| LockStaleAfter      | No        | No        | No        | No       | No      | No    | Yes        | No         | No         | No     |
 
-For the defaults, see the reference page for [Aerospike](aerospike/reference.html), [Cassandra](cassandra/reference.html), [Couchbase](couchbase/reference.html),
-[MongoDB](mongodb/reference.html), [OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), or
+For the defaults, see the reference page for [Aerospike](aerospike/reference.html), [Cassandra](cassandra/reference.html), [Couchbase](couchbase/reference.html), [DynamoDB](dynamodb/reference.html),
+[MongoDB](mongodb/reference.html), [MySQL](mysql/reference.html), [OpenSearch](opensearch/reference.html), [PostgreSQL](postgresql/reference.html), [SQL Server](sqlserver/reference.html), or
 [SQLite](sqlite/reference.html).

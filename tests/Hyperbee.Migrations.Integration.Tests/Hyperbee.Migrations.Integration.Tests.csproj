@@ -33,7 +33,11 @@
     <PackageReference Include="OpenSearch.Net" />
     <PackageReference Include="Testcontainers"  />
     <PackageReference Include="Testcontainers.Couchbase"  />
+    <PackageReference Include="Testcontainers.DynamoDb" />
+    <PackageReference Include="Testcontainers.MariaDb" />
     <PackageReference Include="Testcontainers.MongoDb"/>
+    <PackageReference Include="Testcontainers.MySql" />
+    <PackageReference Include="Testcontainers.MsSql"  />
     <PackageReference Include="Testcontainers.PostgreSql"  />
   </ItemGroup>
 
@@ -49,6 +53,12 @@
     <ProjectReference Include="..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Postgres\Hyperbee.Migrations.Providers.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Sqlite\Hyperbee.Migrations.Providers.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB\Hyperbee.Migrations.Providers.DynamoDB.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB.Squash\Hyperbee.Migrations.Providers.DynamoDB.Squash.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MySql\Hyperbee.Migrations.Providers.MySql.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MySql.Squash\Hyperbee.Migrations.Providers.MySql.Squash.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.SqlServer\Hyperbee.Migrations.Providers.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.SqlServer.Squash\Hyperbee.Migrations.Providers.SqlServer.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MongoDB\Hyperbee.Migrations.Providers.MongoDB.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Aerospike\Hyperbee.Migrations.Providers.Aerospike.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra\Hyperbee.Migrations.Providers.Cassandra.csproj" />
@@ -76,6 +86,9 @@
          project) without bringing their compile-time types into our
          namespace lookup scope. -->
     <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.Cassandra.Samples\Hyperbee.Migrations.Cassandra.Samples.csproj" />
+    <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.DynamoDB.Samples\Hyperbee.Migrations.DynamoDB.Samples.csproj" />
+    <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.MySql.Samples\Hyperbee.Migrations.MySql.Samples.csproj" />
+    <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.SqlServer.Samples\Hyperbee.Migrations.SqlServer.Samples.csproj" />
     <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.Postgres.Samples\Hyperbee.Migrations.Postgres.Samples.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.Aerospike.Samples\Hyperbee.Migrations.Aerospike.Samples.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\runners\samples\Hyperbee.Migrations.OpenSearch.Samples\Hyperbee.Migrations.OpenSearch.Samples.csproj" ReferenceOutputAssembly="false" />
@@ -97,5 +110,8 @@
     <EmbeddedResource Include="Cassandra\Resources\**\*.cql" />
     <EmbeddedResource Include="Resources\sleep.sql"
                       LogicalName="Hyperbee.Migrations.Integration.Tests._9201_PostgresTimeoutMigration.sleep.sql" />
+    <EmbeddedResource Include="DynamoDB\Resources\**\*.pql;DynamoDB\Resources\**\*.json" />
+    <EmbeddedResource Include="MySql\Resources\*\*.sql" />
+    <EmbeddedResource Include="SqlServer\Resources\*\*.*" />
   </ItemGroup>
 </Project>

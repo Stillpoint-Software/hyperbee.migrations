@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Database migrations for .NET
-description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Cassandra, Couchbase, MongoDB, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, or SQLite."
+description: "Versioned, journaled database migrations for .NET. Write each change as a C# class or an embedded script, and run it once per environment on Aerospike, Cassandra, Couchbase, DynamoDB, MongoDB, MySQL, OpenSearch, PostgreSQL, CockroachDB, YugabyteDB, SQL Server, or SQLite."
 nav_order: 1
 tableOfContents: false
 hero:
@@ -28,7 +28,7 @@ hero:
 
 ### NoSQL is a first-class citizen
 
-Aerospike, Couchbase, MongoDB, and OpenSearch each have their own script language for indexes, collections, templates, and more. PostgreSQL and SQLite run plain SQL, and Cassandra runs plain CQL.
+Aerospike, Couchbase, DynamoDB, MongoDB, and OpenSearch each have their own script language for indexes, collections, templates, and more. MySQL, PostgreSQL, SQL Server, and SQLite run plain SQL, and Cassandra runs plain CQL.
 
 [See the providers](providers.html)
 
@@ -147,11 +147,29 @@ Creates buckets, scopes, collections, and indexes with SQL++ scripts, and loads 
 </div>
 <div>
 
+### DynamoDB
+
+Creates and changes tables with the JSON of the AWS API, and changes items with PartiQL.
+
+[Overview](dynamodb.html) · [Resources](dynamodb/resource-migrations.html) · [Statements](dynamodb/statements.html) · [Squash](dynamodb/squash.html) · [Reference](dynamodb/reference.html)
+
+</div>
+<div>
+
 ### MongoDB
 
 Creates collections and indexes from short scripts, and loads documents from JSON files.
 
 [Overview](mongodb.html) · [Resources](mongodb/resource-migrations.html) · [Statements](mongodb/statements.html) · [Squash](mongodb/squash.html) · [Reference](mongodb/reference.html)
+
+</div>
+<div>
+
+### MySQL
+
+Runs plain SQL files on MySQL and MariaDB.
+
+[Overview](mysql.html) · [Resources](mysql/resource-migrations.html) · [Squash](mysql/squash.html) · [Reference](mysql/reference.html)
 
 </div>
 <div>
@@ -170,6 +188,15 @@ Manages indices, mappings, templates, aliases, and ISM policies, including on AW
 Runs plain SQL files. If a script fails, the database is rolled back to where it was. Also runs on [CockroachDB and YugabyteDB](postgresql.html#cockroachdb-and-yugabytedb).
 
 [Overview](postgresql.html) · [Resources](postgresql/resource-migrations.html) · [Squash](postgresql/squash.html) · [Reference](postgresql/reference.html)
+
+</div>
+<div>
+
+### SQL Server
+
+Runs plain T-SQL files with `GO` batches, on SQL Server and Azure SQL. If a script fails, the database is rolled back to where it was.
+
+[Overview](sqlserver.html) · [Resources](sqlserver/resource-migrations.html) · [Squash](sqlserver/squash.html) · [Reference](sqlserver/reference.html)
 
 </div>
 <div>
@@ -233,9 +260,12 @@ Install the provider package that matches your database:
 dotnet add package Hyperbee.Migrations.Providers.Aerospike
 dotnet add package Hyperbee.Migrations.Providers.Couchbase
 dotnet add package Hyperbee.Migrations.Providers.Cassandra
+dotnet add package Hyperbee.Migrations.Providers.DynamoDB
 dotnet add package Hyperbee.Migrations.Providers.MongoDB
+dotnet add package Hyperbee.Migrations.Providers.MySql
 dotnet add package Hyperbee.Migrations.Providers.OpenSearch
 dotnet add package Hyperbee.Migrations.Providers.Postgres
+dotnet add package Hyperbee.Migrations.Providers.SqlServer
 dotnet add package Hyperbee.Migrations.Providers.Sqlite
 ```
 

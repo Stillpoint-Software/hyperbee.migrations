@@ -41,11 +41,15 @@
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Cassandra.Squash\Hyperbee.Migrations.Providers.Cassandra.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Couchbase\Hyperbee.Migrations.Providers.Couchbase.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Aerospike\Hyperbee.Migrations.Providers.Aerospike.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB\Hyperbee.Migrations.Providers.DynamoDB.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.DynamoDB.Squash\Hyperbee.Migrations.Providers.DynamoDB.Squash.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MongoDB\Hyperbee.Migrations.Providers.MongoDB.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch\Hyperbee.Migrations.Providers.OpenSearch.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.OpenSearch.Aws\Hyperbee.Migrations.Providers.OpenSearch.Aws.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Postgres\Hyperbee.Migrations.Providers.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.Sqlite\Hyperbee.Migrations.Providers.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.MySql\Hyperbee.Migrations.Providers.MySql.csproj" />
+    <ProjectReference Include="..\..\src\Hyperbee.Migrations.Providers.SqlServer\Hyperbee.Migrations.Providers.SqlServer.csproj" />
     <ProjectReference Include="..\..\src\Hyperbee.Migrations\Hyperbee.Migrations.csproj" />
   </ItemGroup>
   <ItemGroup>
