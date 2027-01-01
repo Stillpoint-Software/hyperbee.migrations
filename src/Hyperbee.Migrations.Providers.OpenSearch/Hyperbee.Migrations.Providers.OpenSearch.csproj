@@ -19,7 +19,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="OpenSearch.Client" />
     <PackageReference Include="OpenSearch.Net" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />

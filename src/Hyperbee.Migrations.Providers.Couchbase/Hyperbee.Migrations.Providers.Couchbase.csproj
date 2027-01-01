@@ -31,7 +31,6 @@
     </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Couchbase.Extensions.DependencyInjection" />
     <PackageReference Include="Couchbase.Extensions.Locks" />
     <PackageReference Include="CouchbaseNetClient" />

@@ -208,6 +208,9 @@ The expected shape:
   including a `Dockerfile`.
 - Add a site doc page at `docs/site/<provider>.md` following the canonical
   shape used by existing provider pages.
+- Put all squash code, and the `Microsoft.CodeAnalysis.CSharp` reference, in the
+  provider's `.Squash` package. An application that only runs migrations must not
+  receive them.
 - Add a `version.json` next to each new package's `.csproj`, copied from an existing
   provider (ADR-0032). The `package-versions` CI job fails without it.
 - Add a package README following the canonical short shape used by existing
