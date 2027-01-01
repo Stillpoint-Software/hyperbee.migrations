@@ -5,7 +5,7 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.3 / Postgres 5.2] — Unreleased — Smaller provider packages
+## [4.3 / Postgres 5.2] — 2027-01-01 — Smaller provider packages
 
 Applies to the Aerospike, Couchbase, MongoDB, OpenSearch, Postgres and SQLite providers and their
 `.Squash` packages. The two Postgres packages move to 5.2, the others to 4.3.
