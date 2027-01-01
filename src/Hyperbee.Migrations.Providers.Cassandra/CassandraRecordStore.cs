@@ -36,7 +36,7 @@ internal class CassandraRecordStore : IMigrationRecordStore
 
         // Another runner may be creating the same things at this moment, and the schema lists a
         // keyspace or table a little before statements can use it. A node that does not have the
-        // table yet fails the read of the node that does.
+        // table yet fails the read of the node that does, or answers with a server error.
         for ( var waited = Stopwatch.StartNew(); ; await Task.Delay( 200, cancellationToken ).ConfigureAwait( false ) )
         {
             try
@@ -48,7 +48,7 @@ internal class CassandraRecordStore : IMigrationRecordStore
                 if ( await _session.Cluster.Metadata.CheckSchemaAgreementAsync().ConfigureAwait( false ) || waited.Elapsed > SchemaWait )
                     return;
             }
-            catch ( DriverException ex ) when ( ex is InvalidQueryException or ReadFailureException && waited.Elapsed < SchemaWait )
+            catch ( DriverException ex ) when ( ex is InvalidQueryException or ReadFailureException or ServerErrorException && waited.Elapsed < SchemaWait )
             {
                 _logger.LogDebug( ex, "The ledger cannot be used yet. Waiting." );
             }

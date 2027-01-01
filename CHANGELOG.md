@@ -5,6 +5,19 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Cassandra 4.2.1 / MySQL squash 4.2.3] — 2027-01-01 — Cassandra start-up and .NET 8 squash fixes
+
+Applies to `Hyperbee.Migrations.Providers.Cassandra` and its `.Squash` package, which move to 4.2.1,
+and `Hyperbee.Migrations.Providers.MySql.Squash`, which moves to 4.2.3.
+
+### Fixed
+
+- **The first Cassandra migration on a cluster of several nodes could fail with `Unknown CF`.** A node
+  that did not know the new ledger table yet answered with a server error, and the provider stopped.
+  It now waits up to 30 seconds, as it already did for the other errors of that moment.
+- **A .NET 8 or .NET 9 project could not change a property of `CassandraTopologySignature` or
+  `MySqlTopologySignature`**, for example in a `with` expression. The compiler reported CS7069.
+
 ## [4.3 / Postgres 5.2] — 2027-01-01 — Smaller provider packages
 
 Applies to the Aerospike, Couchbase, MongoDB, OpenSearch, Postgres and SQLite providers and their

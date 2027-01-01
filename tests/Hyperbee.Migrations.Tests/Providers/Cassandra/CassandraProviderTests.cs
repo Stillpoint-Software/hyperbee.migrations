@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using Cassandra;
 using FluentAssertions;
 using Hyperbee.Migrations.Providers.Cassandra;
@@ -6,6 +7,7 @@ using Hyperbee.Migrations.Providers.Cassandra.Parsers;
 using Hyperbee.Migrations.Providers.Postgres;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
 
@@ -49,6 +51,23 @@ public class CassandraProviderTests
         host.GetRequiredService<CassandraMigrationRunner>().Should().NotBeNull();
         host.Invoking( x => x.GetRequiredService<MigrationRunner>() )
             .Should().Throw<InvalidOperationException>().WithMessage( "*Cassandra*" ).WithMessage( "*Postgres*" );
+    }
+
+    // ---- ledger -------------------------------------------------------------
+
+    [TestMethod]
+    public async Task Start_up_waits_when_a_node_does_not_know_a_new_table_yet()
+    {
+        // The second error is one that start-up does not wait for, so it ends the test.
+        var session = Substitute.For<ISession>();
+        session.ExecuteAsync( Arg.Any<IStatement>() ).Returns<RowSet>(
+            _ => throw new ServerErrorException( "java.lang.IllegalArgumentException: Unknown CF 52baaf00-0577-11f2-a62e-a146fd91991c" ),
+            _ => throw new UnauthorizedException( "no permission" ) );
+        var store = new CassandraRecordStore( session, new CassandraMigrationOptions(), NullLogger<CassandraRecordStore>.Instance );
+
+        var act = () => store.InitializeAsync();
+
+        await act.Should().ThrowAsync<UnauthorizedException>();
     }
 
     // ---- connection string --------------------------------------------------
