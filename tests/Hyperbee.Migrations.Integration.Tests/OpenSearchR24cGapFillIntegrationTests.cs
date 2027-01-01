@@ -390,6 +390,8 @@ public class OpenSearchR24cGapFillIntegrationTests
 // — 3-JVM cluster does not fit GitHub-hosted runners. Run locally only.
 
 [TestClass]
+// The multi-node classes share one static cluster, so the cleanup of one stops the cluster of the other.
+[DoNotParallelize]
 [TestCategory( "LocalOnly" )]
 public class OpenSearchR24cMultiNodeIntegrationTests
 {
