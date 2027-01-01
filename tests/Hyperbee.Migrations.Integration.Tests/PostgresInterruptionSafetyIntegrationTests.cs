@@ -31,27 +31,15 @@ namespace Hyperbee.Migrations.Integration.Tests;
 [TestCategory( "Gating" )]
 public class PostgresInterruptionSafetyIntegrationTests
 {
-    private static Testcontainers.PostgreSql.PostgreSqlContainer _container;
     private static string _connectionString;
 
     [ClassInitialize( InheritanceBehavior.None )]
-    public static async Task ClassSetup( TestContext context )
+    public static void ClassSetup( TestContext context )
     {
-        _container = new Testcontainers.PostgreSql.PostgreSqlBuilder( "postgres:16-alpine" )
-            .WithDatabase( "isl" )
-            .WithUsername( "isl" )
-            .WithPassword( "isl" )
-            .WithCleanUp( true )
-            .Build();
-        await _container.StartAsync();
-        _connectionString = _container.GetConnectionString();
-    }
-
-    [ClassCleanup( InheritanceBehavior.None )]
-    public static async Task ClassCleanup()
-    {
-        if ( _container != null )
-            await _container.DisposeAsync();
+        // The shared assembly-fixture container, per ADR-0031 criterion 1. The
+        // per-test schemas below are what isolates the cases, so a database of
+        // this class's own bought nothing and cost a container start.
+        _connectionString = Container.Postgres.PostgresTestContainer.Connection.ConnectionString;
     }
 
     private static IMigrationRecordStore BuildStore( string schema )
@@ -86,7 +74,7 @@ public class PostgresInterruptionSafetyIntegrationTests
         return (
             provider.GetRequiredService<PostgresMigrationRunner>(),
             provider.GetRequiredService<IMigrationRecordStore>(),
-            provider.GetRequiredService<PostgresMigrationOptions>() );
+            provider.GetRequiredService<PostgresMigrationOptions>());
     }
 
     [TestMethod]
