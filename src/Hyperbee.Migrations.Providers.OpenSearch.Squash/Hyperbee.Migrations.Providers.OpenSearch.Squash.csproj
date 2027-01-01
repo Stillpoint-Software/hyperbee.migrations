@@ -64,9 +64,9 @@
     <PackageReference Include="PolySharp" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- NetstandardShims.cs compiles only into netstandard2.1; see the core project. -->
+  <!-- NetstandardShims.cs and IsExternalInit.cs compile only into netstandard2.1; see the core project. -->
   <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.1'">
-    <Compile Remove="NetstandardShims.cs" />
+    <Compile Remove="NetstandardShims.cs;IsExternalInit.cs" />
   </ItemGroup>
 
   <ItemGroup>
