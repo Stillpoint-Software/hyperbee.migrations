@@ -26,6 +26,12 @@ Applies to the Aerospike, Couchbase, MongoDB, OpenSearch, Postgres and SQLite pr
   runs migrations needs no code change, unless its own code uses `Microsoft.CodeAnalysis` without
   referencing it.
 
+### Fixed
+
+- **The first Couchbase migration on a new cluster could fail with `empty vBucketMap [12003]`.** The
+  provider took a bucket that has no nodes yet for a healthy one, so it created the ledger index too
+  early. It now waits until the bucket has nodes.
+
 ## [4.2 / Postgres 5.1] — 2026-12-31 — Four new providers
 
 Adds providers for SQL Server, MySQL and MariaDB, DynamoDB, and Cassandra and ScyllaDB, each

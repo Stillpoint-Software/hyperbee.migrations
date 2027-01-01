@@ -397,7 +397,8 @@ namespace Hyperbee.Migrations.Providers.Couchbase.Services
                 .Where( x => x != null )
                 .ToList();
 
-            return status.All( x => x == "healthy" ); // states: warmup, healthy, ??
+            // A new bucket has no nodes for the first seconds, and is not usable until it has them.
+            return status.Count > 0 && status.All( x => x == "healthy" ); // states: warmup, healthy, ??
         }
     }
 }
