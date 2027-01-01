@@ -103,11 +103,17 @@ public abstract partial class MySqlIntegrationTests
     [TestMethod]
     public async Task A_run_that_is_canceled_during_a_script_returns_and_stops_the_next_run()
     {
-        using var shutdown = new CancellationTokenSource( TimeSpan.FromSeconds( 3 ) );
+        using var shutdown = new CancellationTokenSource( TimeSpan.FromMinutes( 2 ) ); // only a limit, so a stuck run ends
+        var run = RunAsync( null, shutdown.Token, typeof( CanceledScript ) );
 
-        await RunAsync( null, shutdown.Token, typeof( CanceledScript ) );
+        // The time to reach the script depends on the machine, so wait until the server runs its SLEEP.
+        while ( !run.IsCompleted && await SleepingCountAsync() == 0 )
+            await Task.Delay( 50 );
 
-        Assert.IsTrue( shutdown.IsCancellationRequested );
+        Assert.IsFalse( run.IsCompleted, "the script must be running when the run is canceled" );
+        await shutdown.CancelAsync();
+        await run;
+
         Assert.AreEqual( 0, await TableCountAsync( "after_the_cancellation" ), "the rest of the script must not run" );
         Assert.AreEqual( 0, await LockCountAsync() );
         Assert.AreEqual( 0, _log.Count( x => x.Contains( "Error executing" ) ), "a shutdown is not a script error" );
@@ -435,6 +441,9 @@ public abstract partial class MySqlIntegrationTests
 
     private Task<long> TableCountAsync( string name ) =>
         ScalarAsync( $"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = '{name}'" );
+
+    private Task<long> SleepingCountAsync() =>
+        ScalarAsync( "SELECT COUNT(*) FROM information_schema.processlist WHERE db = DATABASE() AND state = 'User sleep'" );
 
     private async Task<long> ScalarAsync( string sql )
     {
