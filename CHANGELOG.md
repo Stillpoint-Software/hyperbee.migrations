@@ -5,6 +5,33 @@ All notable changes to **Hyperbee.Migrations** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3 / Postgres 5.2] — 2027-01-01 — Smaller provider packages
+
+Applies to the Aerospike, Couchbase, MongoDB, OpenSearch, Postgres and SQLite providers and their
+`.Squash` packages. The two Postgres packages move to 5.2, the others to 4.3.
+
+### Changed
+
+- **These six providers no longer depend on `Microsoft.CodeAnalysis.CSharp`**, about 10 MB that an
+  application never used to run migrations. Only the squash command needs it, so it is now a
+  dependency of the `.Squash` packages. The other four providers already worked this way.
+
+### Breaking
+
+- **The squash classes of these six providers moved to their `.Squash` packages**, for example
+  `PgDumpSnapshotStrategy` and `PostgresTopologySignature`. Names and namespaces are the same. If you
+  use one directly, reference the `.Squash` package and compile again.
+- **Upgrade a provider and its `.Squash` package together.** An earlier `.Squash` package does not
+  work with the new provider package, and NuGet does not prevent the combination. A project that only
+  runs migrations needs no code change, unless its own code uses `Microsoft.CodeAnalysis` without
+  referencing it.
+
+### Fixed
+
+- **The first Couchbase migration on a new cluster could fail with `empty vBucketMap [12003]`.** The
+  provider took a bucket that has no nodes yet for a healthy one, so it created the ledger index too
+  early. It now waits until the bucket has nodes.
+
 ## [4.2 / Postgres 5.1] — 2026-12-31 — Four new providers
 
 Adds providers for SQL Server, MySQL and MariaDB, DynamoDB, and Cassandra and ScyllaDB, each

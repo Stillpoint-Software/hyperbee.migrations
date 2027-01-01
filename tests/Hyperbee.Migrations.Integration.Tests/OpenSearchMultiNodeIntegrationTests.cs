@@ -54,6 +54,8 @@ namespace Hyperbee.Migrations.Integration.Tests;
 // is now manual-only (workflow_dispatch) for the same reason.
 
 [TestClass]
+// The multi-node classes share one static cluster, so the cleanup of one stops the cluster of the other.
+[DoNotParallelize]
 [TestCategory( "LocalOnly" )]
 public class OpenSearchMultiNodeIntegrationTests
 {
