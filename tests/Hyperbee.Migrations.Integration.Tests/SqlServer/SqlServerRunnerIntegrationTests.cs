@@ -104,10 +104,17 @@ public class SqlServerRunnerIntegrationTests
         var log = new SqlServerTestLog();
         await using var provider = database.Host( log: log, migrations: typeof( SlowScript ) );
 
-        using var shutdown = new CancellationTokenSource( TimeSpan.FromSeconds( 3 ) );
-        await provider.GetRequiredService<SqlServerMigrationRunner>().RunAsync( shutdown.Token );
+        using var shutdown = new CancellationTokenSource( TimeSpan.FromMinutes( 2 ) ); // only a limit, so a stuck run ends
+        var run = RunAsync( provider, shutdown.Token );
 
-        Assert.IsTrue( shutdown.IsCancellationRequested );
+        // The time to reach the script depends on the machine, so wait until the server runs its WAITFOR.
+        while ( !run.IsCompleted && await database.ScalarAsync<int>( "SELECT COUNT(*) FROM sys.dm_exec_requests WHERE database_id = DB_ID() AND wait_type = 'WAITFOR'" ) == 0 )
+            await Task.Delay( 50 );
+
+        Assert.IsFalse( run.IsCompleted, "the script must be running when the run is canceled" );
+        await shutdown.CancelAsync();
+        await run;
+
         Assert.IsFalse( await database.TableExistsAsync( "dbo.slow" ) );
         Assert.AreEqual( 0, await database.LedgerCountAsync() );
         Assert.AreEqual( 0, await database.ScalarAsync<int>( "SELECT COUNT(*) FROM migration.ledger_lock" ) );
